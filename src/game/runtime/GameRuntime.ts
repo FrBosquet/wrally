@@ -1,10 +1,12 @@
 import * as THREE from 'three'
 import { gameBridge } from '../bridge/GameBridge'
 import type {
+  CameraMode,
+  RacePhase,
   RuntimeCommand,
   RuntimeEvent,
-  RacePhase,
 } from '../bridge/bridgeTypes'
+import { InputSystem } from '../input/InputSystem'
 
 type RapierModule = typeof import('@dimforge/rapier3d-compat')
 
@@ -23,6 +25,10 @@ class GameRuntime {
   private world: import('@dimforge/rapier3d-compat').World | null = null
 
   private carBody: THREE.Mesh | null = null
+  private readonly inputSystem: InputSystem
+  private cameraMode: CameraMode = 'chase'
+  private readonly cameraOffsetChase = new THREE.Vector3(0, 3, 8)
+  private readonly targetCameraPos = new THREE.Vector3()
 
   private racePhase: RacePhase = 'idle'
   private elapsedMs = 0
@@ -46,6 +52,7 @@ class GameRuntime {
     this.renderer.setSize(width, height, false)
 
     this.setupScene()
+    this.inputSystem = new InputSystem()
     this.handleResize = this.handleResize.bind(this)
     window.addEventListener('resize', this.handleResize)
 
@@ -69,6 +76,7 @@ class GameRuntime {
       this.rafId = null
     }
     window.removeEventListener('resize', this.handleResize)
+    this.inputSystem.dispose()
     this.renderer.dispose()
     if (this.world) {
       this.world.free()
@@ -125,6 +133,8 @@ class GameRuntime {
     const dt = now - this.lastTime
     this.lastTime = now
 
+    const controls = this.inputSystem.getControlState()
+
     if (this.world) {
       // Step physics with a fixed timestep approximation
       this.world.step()
@@ -143,11 +153,12 @@ class GameRuntime {
       })
     }
 
-    // Simple placeholder telemetry: car sits still for now
+    // Simple placeholder telemetry: approximate speed from input for now
+    const approxSpeed = controls.throttle > 0 ? 40 : 0
     this.publish({
       type: 'telemetry.tick',
       nowMs: now,
-      speedKph: 0,
+      speedKph: approxSpeed,
       rpm: 0,
       gear: 0,
       position: { x: 0, y: 0, z: 0 },
@@ -156,11 +167,38 @@ class GameRuntime {
     })
 
     if (this.carBody) {
-      this.carBody.rotation.y += (0.001 * dt)
+      const steerRate = 0.002
+      const moveSpeed = 0.008
+
+      if (controls.steer !== 0) {
+        this.carBody.rotation.y -= controls.steer * steerRate * dt
+      }
+
+      const forwardInput = controls.throttle - controls.brake
+      if (forwardInput !== 0) {
+        const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.carBody.quaternion)
+        this.carBody.position.addScaledVector(forward, forwardInput * moveSpeed * dt)
+      }
+
+      this.updateCamera(dt)
     }
 
     this.renderer.render(this.scene, this.camera)
     this.rafId = requestAnimationFrame(this.loop)
+  }
+
+  private updateCamera(dt: number): void {
+    if (!this.carBody) return
+    if (this.cameraMode !== 'chase') return
+
+    this.targetCameraPos
+      .copy(this.cameraOffsetChase)
+      .applyQuaternion(this.carBody.quaternion)
+      .add(this.carBody.position)
+
+    const smoothing = 1 - Math.exp(-0.01 * dt)
+    this.camera.position.lerp(this.targetCameraPos, smoothing)
+    this.camera.lookAt(this.carBody.position)
   }
 
   private getCanvasSize(): { width: number; height: number } {
@@ -204,6 +242,10 @@ class GameRuntime {
       }
       case 'race.resume': {
         this.racePhase = 'running'
+        break
+      }
+      case 'camera.mode': {
+        this.cameraMode = command.mode
         break
       }
       default: {
