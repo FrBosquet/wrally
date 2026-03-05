@@ -1,0 +1,59 @@
+#root,
+.app-root,
+.game-container {
+  width: 100%;
+  height: 100%;
+}
+
+.app-root {
+  display: flex;
+}
+
+.game-container {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  background: #000;
+}
+
+.game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hud-root {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 1rem;
+  width: 100%;
+  box-sizing: border-box;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.hud-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.hud-pill {
+  pointer-events: auto;
+  background: rgba(15, 23, 42, 0.8);
+  border-radius: 999px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+  border: 1px solid rgba(148, 163, 184, 0.6);
+}
+
+.hud-error {
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: rgba(239, 68, 68, 0.9);
+  font-size: 0.85rem;
+}
