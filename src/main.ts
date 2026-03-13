@@ -1,8 +1,16 @@
 import "./style.css";
 
-const app = document.querySelector<HTMLDivElement>("#app");
+const canvas = document.querySelector<HTMLCanvasElement>("#webgl");
 
-if (app) {
-  app.textContent = "Wrally is running with Vite + TypeScript. And its awesome";
+if (canvas) {
+  // get canvas context
+  const context = canvas.getContext("webgl");
+  if (context) {
+    // set canvas background color to gray
+    context.clearColor(0.2, 0.2, 0.2, 1);
+    context.clear(context.COLOR_BUFFER_BIT);
+
+
+  }
 }
 
