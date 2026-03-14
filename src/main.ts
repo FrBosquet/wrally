@@ -1,4 +1,4 @@
-import { Cube } from "./Cube";
+import { Car } from "./Car";
 import { Light } from "./Light";
 import { Plane } from "./Plane";
 import { SceneManager } from "./SceneManager";
@@ -12,7 +12,8 @@ const sceneManager = new SceneManager(canvas);
 
 sceneManager.register(new Plane());
 sceneManager.register(new Light());
-sceneManager.register(new Cube());
+// sceneManager.register(new Cube());
+sceneManager.register(new Car());
 
 const observeViewport = new ResizeObserver(() => {
   sceneManager.resize(window.innerWidth, window.innerHeight);

@@ -11,6 +11,10 @@ export abstract class SceneObject {
     scene.add(...this.objects);
   }
 
+  async load(scene: Scene) {
+    this.addToScene(scene);
+  }
+
   update(_props: SceneObjectUpdateProps): void {
     // No-op; subclasses override when they need per-frame updates.
   }

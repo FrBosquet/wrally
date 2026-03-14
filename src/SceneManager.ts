@@ -42,8 +42,8 @@ export class SceneManager {
     this.update();
   }
 
-  register(object: SceneObject) {
-    object.addToScene(this.scene);
+  async register(object: SceneObject) {
+    await object.load(this.scene);
     this.objects.push(object);
   }
 }
