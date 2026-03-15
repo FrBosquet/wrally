@@ -1,8 +1,10 @@
+import { ColliderDesc, type RigidBody, RigidBodyDesc, type World } from "@dimforge/rapier3d-compat";
 import { BoxGeometry, Mesh, MeshStandardMaterial } from "three";
-import { SceneObject, type SceneObjectUpdateProps } from "./SceneObject";
+import { SceneObject } from "./SceneObject";
 
 export class Cube extends SceneObject {
   protected objects: [Mesh];
+  private rigidBody!: RigidBody;
 
   constructor() {
     super();
@@ -15,8 +17,21 @@ export class Cube extends SceneObject {
     this.objects = [cube];
   }
 
-  override update(props: SceneObjectUpdateProps): void {
-    const cube = this.objects[0];
-    cube.rotation.y = props.elapsedTime;
+  addToWorld(world: World) {
+    const rigidBodyDesc = RigidBodyDesc.dynamic()
+
+    rigidBodyDesc.setTranslation(0, 3, 0);
+
+    this.rigidBody = world.createRigidBody(rigidBodyDesc);
+
+    const colliderDesc = ColliderDesc.cuboid(0.5, 0.5, 0.5);
+
+    world.createCollider(colliderDesc, this.rigidBody);
+  }
+
+  override update(): void {
+    const translation = this.rigidBody.translation();
+
+    this.objects[0].position.set(translation.x, translation.y, translation.z);
   }
 }

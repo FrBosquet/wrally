@@ -1,3 +1,4 @@
+import type { World } from "@dimforge/rapier3d-compat";
 import type { Object3D, Scene } from "three";
 
 export interface SceneObjectUpdateProps {
@@ -11,8 +12,13 @@ export abstract class SceneObject {
     scene.add(...this.objects);
   }
 
-  async load(scene: Scene) {
+  addToWorld(_world: World) {
+    // No-op; subclasses override when they need to add to the world.
+  }
+
+  async load(scene: Scene, world: World) {
     this.addToScene(scene);
+    this.addToWorld(world);
   }
 
   update(_props: SceneObjectUpdateProps): void {

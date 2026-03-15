@@ -1,4 +1,5 @@
-import { Car } from "./Car";
+// import { Car } from "./Car";
+import { init } from "@dimforge/rapier3d-compat";
 import { Cube } from "./Cube";
 import { Light } from "./Light";
 import { Plane } from "./Plane";
@@ -7,25 +8,31 @@ import "./style.css";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#webgl");
 
-if (!canvas) throw new Error("Canvas not found");
 
-const sceneManager = new SceneManager(canvas);
+async function main() {
+  await init();
 
-sceneManager.register(new Plane());
-sceneManager.register(new Light());
-sceneManager.register(new Cube());
-sceneManager.register(new Car());
+  if (!canvas) throw new Error("Canvas not found");
+  const sceneManager = new SceneManager(canvas);
 
-const observeViewport = new ResizeObserver(() => {
-  sceneManager.resize(window.innerWidth, window.innerHeight);
-});
+  await sceneManager.register(new Plane());
+  await sceneManager.register(new Light());
+  await sceneManager.register(new Cube());
+  // await sceneManager.register(new Car());
 
-observeViewport.observe(window.document.body);
+  const observeViewport = new ResizeObserver(() => {
+    sceneManager.resize(window.innerWidth, window.innerHeight);
+  });
 
-const tick = () => {
-  sceneManager.update();
+  observeViewport.observe(window.document.body);
 
-  window.requestAnimationFrame(tick);
+  const tick = () => {
+    sceneManager.update();
+
+    window.requestAnimationFrame(tick);
+  };
+
+  tick();
 }
 
-tick();
+main();
