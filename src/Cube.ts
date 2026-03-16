@@ -1,13 +1,25 @@
 import { ColliderDesc, type RigidBody, RigidBodyDesc, type World } from "@dimforge/rapier3d-compat";
-import { BoxGeometry, Mesh, MeshStandardMaterial, type Vector3 } from "three";
+import type GUI from "lil-gui";
+import { BoxGeometry, type Color, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import { SceneObject } from "./SceneObject";
+
+type Props = {
+  name: string;
+  initialPosition: Vector3;
+  gui: GUI;
+}
 
 export class Cube extends SceneObject {
   protected objects: [Mesh];
   private rigidBody!: RigidBody;
   protected initialPosition: Vector3;
+  private gui: GUI;
 
-  constructor(initialPosition: Vector3) {
+  constructor({
+    name,
+    initialPosition = new Vector3(0, 0, 0),
+    gui,
+  }: Props) {
     super();
 
     const cubeGeometry = new BoxGeometry(1, 1, 1);
@@ -17,6 +29,15 @@ export class Cube extends SceneObject {
 
     this.objects = [cube];
     this.initialPosition = initialPosition;
+    this.gui = gui;
+
+    this.gui
+      .addColor({ color: 0x88ff77 }, 'color')
+      .name(`${name} color`)
+      .onChange((v: Color) => {
+        cubeMaterial.color.set(v);
+      });
+
   }
 
   addToWorld(world: World) {

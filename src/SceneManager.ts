@@ -2,6 +2,7 @@ import { World } from "@dimforge/rapier3d-compat";
 import { PCFShadowMap, PerspectiveCamera, Scene, Timer, Vector3, WebGLRenderer } from "three";
 import { OrbitControls } from "./lib/controls";
 import type { SceneObject } from "./SceneObject";
+
 export class SceneManager {
   private timer = new Timer();
   private scene = new Scene();
