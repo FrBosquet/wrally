@@ -1,19 +1,22 @@
 import { World } from "@dimforge/rapier3d-compat";
-import { PCFShadowMap, PerspectiveCamera, Scene, Timer, Vector3, WebGLRenderer } from "three";
+import type GUI from "lil-gui";
+import { PCFShadowMap, PerspectiveCamera, Scene, Timer, Vector2, Vector3, WebGLRenderer } from "three";
+import { Cube } from "./Cube";
 import { OrbitControls } from "./lib/controls";
 import type { SceneObject } from "./SceneObject";
-
 export class SceneManager {
   private timer = new Timer();
   private scene = new Scene();
-  private camera;
+  public camera;
   private orbitControls: OrbitControls;
   private static readonly CAMERA_STATE_KEY = "orbitCameraState";
   private renderer;
   private objects: SceneObject[] = [];
   private world: World;
+  private gui: GUI;
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, gui: GUI) {
+    this.gui = gui;
     this.renderer = new WebGLRenderer({ canvas });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
@@ -71,6 +74,31 @@ export class SceneManager {
     } catch (error) {
       console.warn("Failed to restore camera state", error);
     }
+  }
+
+  handleClick(event: MouseEvent) {
+    const mouse = new Vector2(
+      (event.clientX / window.innerWidth) * 2 - 1,
+      -(event.clientY / window.innerHeight) * 2 + 1,
+    );
+
+    const vector = new Vector3(mouse.x, mouse.y, 0.5)
+      .unproject(this.camera)
+      .sub(this.camera.position)
+      .normalize()
+      .multiplyScalar(10);
+
+    const initialSpeed = vector.clone();
+    const initialPosition = vector.clone().add(this.camera.position);
+
+    const cube = new Cube({
+      name: "Click cube",
+      initialPosition,
+      initialSpeed,
+      gui: this.gui,
+    });
+
+    this.register(cube);
   }
 
   update() {
