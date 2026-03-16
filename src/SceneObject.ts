@@ -1,5 +1,5 @@
 import type { World } from "@dimforge/rapier3d-compat";
-import type { Object3D, Scene } from "three";
+import type { Object3D, Scene, Vector3 } from "three";
 
 export interface SceneObjectUpdateProps {
   elapsedTime: number;
@@ -7,6 +7,7 @@ export interface SceneObjectUpdateProps {
 
 export abstract class SceneObject {
   protected abstract objects: Object3D[];
+  protected abstract initialPosition: Vector3;
 
   addToScene(scene: Scene) {
     scene.add(...this.objects);

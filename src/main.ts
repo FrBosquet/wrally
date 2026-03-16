@@ -1,5 +1,6 @@
 // import { Car } from "./Car";
 import { init } from "@dimforge/rapier3d-compat";
+import { Vector3 } from "three";
 import { Cube } from "./Cube";
 import { Light } from "./Light";
 import { Plane } from "./Plane";
@@ -15,9 +16,10 @@ async function main() {
   if (!canvas) throw new Error("Canvas not found");
   const sceneManager = new SceneManager(canvas);
 
-  await sceneManager.register(new Plane());
+  await sceneManager.register(new Plane(new Vector3(0, -3, 0)));
   await sceneManager.register(new Light());
-  await sceneManager.register(new Cube());
+  await sceneManager.register(new Cube(new Vector3(0, 3, 0)));
+  await sceneManager.register(new Cube(new Vector3(-0.5, 5, 0.2)));
   // await sceneManager.register(new Car());
 
   const observeViewport = new ResizeObserver(() => {
