@@ -8,6 +8,7 @@ export class SceneManager {
   private scene = new Scene();
   private camera;
   private orbitControls: OrbitControls;
+  private static readonly CAMERA_STATE_KEY = "orbitCameraState";
   private renderer;
   private objects: SceneObject[] = [];
   private world: World;
@@ -25,8 +26,51 @@ export class SceneManager {
     this.orbitControls = new OrbitControls(this.camera, canvas);
     this.orbitControls.enableDamping = true;
 
+    this.restoreCameraState();
+
+    this.orbitControls.addEventListener("end", () => {
+      this.saveCameraState();
+    });
+
     const gravity = new Vector3(0, -9.81, 0);
     this.world = new World(gravity);
+  }
+
+  private saveCameraState() {
+    try {
+      const state = {
+        position: this.camera.position.toArray(),
+        target: this.orbitControls.target.toArray(),
+      };
+      localStorage.setItem(SceneManager.CAMERA_STATE_KEY, JSON.stringify(state));
+    } catch (error) {
+      console.warn("Failed to save camera state", error);
+    }
+  }
+
+  private restoreCameraState() {
+    try {
+      const stored = localStorage.getItem(SceneManager.CAMERA_STATE_KEY);
+      if (!stored) return;
+
+      const parsed = JSON.parse(stored) as {
+        position?: number[];
+        target?: number[];
+      };
+
+      if (Array.isArray(parsed.position) && parsed.position.length === 3) {
+        this.camera.position.fromArray(parsed.position);
+      }
+
+      if (Array.isArray(parsed.target) && parsed.target.length === 3) {
+        this.orbitControls.target.fromArray(parsed.target);
+      }
+
+      this.camera.updateProjectionMatrix();
+      this.orbitControls.update();
+    } catch (error) {
+      console.warn("Failed to restore camera state", error);
+    }
   }
 
   update() {
