@@ -6,18 +6,21 @@ import { SceneObject } from "./SceneObject";
 type Props = {
   name: string;
   initialPosition: Vector3;
+  initialSpeed?: Vector3;
   gui: GUI;
 }
 
 export class Cube extends SceneObject {
   protected objects: [Mesh];
-  private rigidBody!: RigidBody;
   protected initialPosition: Vector3;
+  private rigidBody!: RigidBody;
   private gui: GUI;
+  private initialSpeed: Vector3;
 
   constructor({
     name,
     initialPosition = new Vector3(0, 0, 0),
+    initialSpeed = new Vector3(0, 0, 0),
     gui,
   }: Props) {
     super();
@@ -29,6 +32,7 @@ export class Cube extends SceneObject {
 
     this.objects = [cube];
     this.initialPosition = initialPosition;
+    this.initialSpeed = initialSpeed;
     this.gui = gui;
 
     this.gui
@@ -41,7 +45,10 @@ export class Cube extends SceneObject {
   }
 
   addToWorld(world: World) {
-    const rigidBodyDesc = RigidBodyDesc.dynamic()
+    const iS = this.initialSpeed;
+    const rigidBodyDesc = RigidBodyDesc
+      .dynamic()
+      .setLinvel(iS.x, iS.y, iS.z);
 
     const { x, y, z } = this.initialPosition;
     rigidBodyDesc.setTranslation(x, y, z);

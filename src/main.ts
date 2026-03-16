@@ -17,7 +17,7 @@ async function main() {
   await init();
 
   if (!canvas) throw new Error("Canvas not found");
-  const sceneManager = new SceneManager(canvas);
+  const sceneManager = new SceneManager(canvas, gui);
 
   await sceneManager.register(new Plane(new Vector3(0, -3, 0)));
   await sceneManager.register(new Light());
@@ -38,6 +38,10 @@ async function main() {
   });
 
   observeViewport.observe(window.document.body);
+
+  window.addEventListener('click', async (event) => {
+    sceneManager.handleClick(event);
+  });
 
   const tick = () => {
     sceneManager.update();
