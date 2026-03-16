@@ -1,11 +1,12 @@
 import { ColliderDesc, type World } from "@dimforge/rapier3d-compat";
-import { Mesh, MeshStandardMaterial, PlaneGeometry } from "three";
+import { Mesh, MeshStandardMaterial, PlaneGeometry, type Vector3 } from "three";
 import { SceneObject } from "./SceneObject";
 
 export class Plane extends SceneObject {
   protected objects: Array<Mesh>;
+  protected initialPosition: Vector3;
 
-  constructor() {
+  constructor(initialPosition: Vector3) {
     super();
 
     const planeGeometry = new PlaneGeometry(10, 10);
@@ -15,16 +16,17 @@ export class Plane extends SceneObject {
     plane.rotation.x = -Math.PI / 2;
 
     this.objects = [plane];
+    this.initialPosition = initialPosition;
   }
 
   addToWorld(world: World) {
     const HALF_HEIGHT = 0.1;
 
     const groundColliderDesc = ColliderDesc.cuboid(10, HALF_HEIGHT, 10);
-    groundColliderDesc.setTranslation(0, -3, 0);
+    const { x, y, z } = this.initialPosition;
+    groundColliderDesc.setTranslation(x, y, z);
     world.createCollider(groundColliderDesc)
 
-    const { x, y, z } = groundColliderDesc.translation;
     this.objects[0].position.set(x, y + HALF_HEIGHT, z);
   }
 }
