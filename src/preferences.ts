@@ -1,4 +1,7 @@
+import type { EngineId, Pipes } from './engines.ts'
 type Preferences = {
+  engine?:EngineId
+  pipes?:Partial<Record<EngineId,Pipes>>
   paved:boolean
   analog:boolean
   controls:Record<string,number|boolean>

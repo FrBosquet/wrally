@@ -1,0 +1,42 @@
+export type EngineId = 'i4'|'i6'|'turbo'
+export type Layout = 'left'|'right'|'dual'
+export type Pipes = {layout:Layout,diameter:number}
+export type Engine = {
+  id:EngineId, name:string, cylinders:number, torque:number, peak:number, width:number,
+  boost:number, pipes:Pipes
+}
+export const engines:Record<EngineId,Engine> = {
+  i4:{id:'i4',name:'I4 2.0',cylinders:4,torque:235,peak:4500,width:5600,boost:0,
+    pipes:{layout:'left',diameter:114}},
+  i6:{id:'i6',name:'I6 2.8',cylinders:6,torque:310,peak:4000,width:6100,boost:0,
+    pipes:{layout:'dual',diameter:100}},
+  turbo:{id:'turbo',name:'I4 2.0 Turbo',cylinders:4,torque:215,peak:4300,width:5600,boost:.72,
+    pipes:{layout:'left',diameter:130}}
+}
+
+export function boostTarget(rpm:number) {
+  const x = Math.max(0,Math.min(1,(rpm-1750)/1750))
+  return x*x*(3-2*x)
+}
+
+export function torqueAt(rpm:number,p=baseline,boost=boostTarget(rpm)) {
+  const {peak,width} = p.engine
+  const shape = 1-((rpm-peak)/width)**2
+  const limiter = Math.max(0,Math.min(1,(p.redline-rpm)/400))
+  return p.engine.torque*Math.max(0,shape)*limiter*(1+p.engine.boost*boost)
+}
+
+export const baseline = {engine:engines.i4,redline:7600,idleRpm:950}
+export function curve(engine:Engine) {
+  const config = {...baseline,engine}
+  const points = []
+  let torque = 0, power = 0, torqueAtRpm = 0, powerAtRpm = 0
+  for(let rpm=config.idleRpm;rpm<=config.redline;rpm++) {
+    const nm = torqueAt(rpm,config)
+    const cv = nm*rpm*Math.PI/30/735.49875
+    if(nm>torque) {torque=nm;torqueAtRpm=rpm}
+    if(cv>power) {power=cv;powerAtRpm=rpm}
+    if(rpm%50===0) points.push({rpm,nm,cv})
+  }
+  return {points,torque:Math.round(torque),power:Math.round(power),torqueAtRpm,powerAtRpm}
+}

@@ -1,3 +1,5 @@
+import { baseline, boostTarget, torqueAt } from './engines.ts'
+export { torqueAt } from './engines.ts'
 // SI units, except engine speed (rpm) and ratios. Positive yaw turns right.
 export const gravel = {
   mass: 1050, yawInertia: 1530, wheelbase: 2.48, frontWeight: .54, cgHeight: .49,
@@ -10,8 +12,8 @@ export const gravel = {
   diffLock: 28, slipResponse: 9, yawDamping: 1.55, recoveryDamping: 7,
   steeringAssist: 1, stabilityAssist: 1, tractionAssist: 1,
   counterSteer: .78, recoveryDrive: .48,
-  straightDrive: .88, torque: 235, finalDrive: 4.15, gears: [3.35,2.37,1.78,1.38,1.04],
-  wheelRadius: .315, shiftRpm: 7000, idleRpm: 950, redline: 7600,
+  straightDrive: .88, ...baseline, finalDrive: 4.15, gears: [3.35,2.37,1.78,1.38,1.04],
+  wheelRadius: .315, shiftRpm: 7000,
   rollingDrag: .3, linearDrag: .006, aeroDrag: .00072
 }
 // Same car and drivetrain. The paved surface builds lateral force sooner.
@@ -25,20 +27,13 @@ export type Input = { throttle:number, steer:number, slide:boolean, analogBrake?
 export function stationary() {
   return {x:0,z:0,yaw:0,vx:0,vz:0,turn:0,recovery:0,steer:0,gear:0,
     brakeHeld:false,pressure:0,frontLeftOmega:0,frontRightOmega:0,frontLeftSlip:0,frontRightSlip:0,absActive:false,
-    leftOmega:0,rightOmega:0,leftSlip:0,rightSlip:0,gas:0,rpm:gravel.idleRpm,
+    leftOmega:0,rightOmega:0,leftSlip:0,rightSlip:0,gas:0,boost:0,rpm:gravel.idleRpm,
     roll:0,rollRate:0,pitch:0,pitchRate:0,frontSlip:0,rearSlip:0}
 }
 // Fraction of each contact patch beyond the gravel, from zero to one.
 const onRoad = {frontLeft:0,frontRight:0,rearLeft:0,rearRight:0}
 type State = ReturnType<typeof stationary>
 const clamp = (x:number,max:number) => Math.max(-max,Math.min(max,x))
-
-// A broad torque peak followed by a soft limiter.
-export function torqueAt(rpm:number, p=gravel) {
-  const shape = 1-((rpm-4500)/5600)**2
-  const limiter = Math.min(1,(p.redline-rpm)/400)
-  return p.torque*Math.max(0,shape*limiter)
-}
 
 function engine(c:State, u:number, p:Setup) {
   const shaft = Math.abs(c.leftOmega+c.rightOmega)*.5*p.finalDrive*30/Math.PI
@@ -50,7 +45,9 @@ function engine(c:State, u:number, p:Setup) {
   const ratio = p.gears[c.gear]
   const launch = p.idleRpm+Math.abs(c.gas)*1350
   c.rpm = Math.max(launch,shaft*ratio)
-  return torqueAt(c.rpm,p)*ratio*p.finalDrive/p.wheelRadius
+  const target = p.engine.boost ? boostTarget(c.rpm)*Math.max(0,c.gas) : 0
+  c.boost += (target-c.boost)*dt/(target>c.boost ? .32 : .11)
+  return torqueAt(c.rpm,p,c.boost)*ratio*p.finalDrive/p.wheelRadius
 }
 
 // Release brake torque as measured braking slip approaches lock-up.

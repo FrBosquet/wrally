@@ -13,7 +13,7 @@ h2{font-size:18px;margin:32px 0 8px}span{font-weight:500;font-size:15px}
 <a href="./">← Volver al visor</a>
 <h1>Impero · Ajuste al diseño</h1>
 <p id="summary"></p>
-<header><button>V6</button><button class="active">V7</button>
+<header><button>V9</button><button class="active">V10</button>
 <span>○ Referencia &nbsp; <b style="color:#00695c">● Hasta 2 px</b> &nbsp; <b style="color:#b72f11">● Más de 2 px</b></span></header>
 <main></main>
 <p>Las distancias se miden en los píxeles de la lámina original, en horizontal o vertical según el contorno. Cada vista conserva su escala. Los puntos se eligieron a mano y se usaron para ajustar la malla. La media solo describe esas muestras.</p>
@@ -23,7 +23,7 @@ const average=(rows,i)=>(rows.reduce((n,r)=>n+Math.abs(r[4]-r[i]),0)/rows.length
 const sets=[data.filter(r=>!r[7]),data.filter(r=>r[7])]
 document.querySelector('#summary').textContent=sets.map((rows,i)=>
   rows.length+(i?' puntos nuevos del pilar B, la luneta y el alerón':' puntos originales')+
-  ' · V6 '+average(rows,5)+' px → V7 '+average(rows,6)+' px').join('   /   ')
+  ' · V9 '+average(rows,5)+' px → V10 '+average(rows,6)+' px').join('   /   ')
 function draw(index){
   const main=document.querySelector('main')
   main.replaceChildren()

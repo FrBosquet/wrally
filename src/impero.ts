@@ -44,3 +44,21 @@ export function rigImpero(model:T.Group) {
   }
   return {body,animate}
 }
+
+// V7 exports the pipe in body coordinates with a 114 mm tip at (-.46,.244).
+export function exhaustRig(model:T.Object3D) {
+  const left = model.getObjectByName('Exhaust')
+  if(!left?.parent) throw new Error('Missing Impero exhaust')
+  const right = left.clone()
+  right.name = 'ExhaustRight'
+  left.parent.add(right)
+  return ({layout,diameter}:import('./engines.ts').Pipes)=>{
+    const scale = diameter/114
+    for(const pipe of [left,right]) {
+      const side = pipe===left ? -1 : 1
+      pipe.visible = layout==='dual' || layout===(side<0?'left':'right')
+      pipe.scale.set(-side*scale,scale,1)
+      pipe.position.set(side*.46*(1-scale),.244*(1-scale),0)
+    }
+  }
+}

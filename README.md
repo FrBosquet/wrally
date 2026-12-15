@@ -45,11 +45,23 @@ The 120 Hz simulation uses four wheel contacts and rear-wheel drive with a sprun
 
 The scenery is still provisional. See [the plan](docs/PLAN.md) and [the visual target](docs/concepts/README.md).
 
+## Engine selection
+
+Press **M** or click **Motor** to pause and inspect the Impero. Drag to rotate the preview and move the pointer over the full-load curves to read torque and metric horsepower at a given rpm. Press **M** or Escape to return. IndexedDB remembers the engine and each engine's exhaust configuration.
+
+| Engine | Peak torque | Peak power | Default exhaust |
+| --- | ---: | ---: | --- |
+| 2.0 I4 | 235 Nm | 190 CV | Left, 114 mm |
+| 2.8 I6 | 310 Nm | 239 CV | Both sides, 100 mm |
+| 2.0 I4 Turbo | 370 Nm | 290 CV | Left, 130 mm |
+
+[Engine presets](src/engines.ts) drive both the chart and simulation. The turbo curve assumes steady full throttle. Boost builds from 1,750 to 3,500 rpm with a 0.32 s spool time constant and decays faster on lift. All three share the gearbox, mass and tyres. The I6 keeps its twin outlets. The fours allow left, right or twin outlets. Diameter is cosmetic.
+
 ## Vehicle baseline
 
 The 1,050 kg rear-drive prototype uses a 2.48 m wheelbase, 1.64 m track and 630 mm tyres. The visible McMillan Impero retains its authored 2.58 m wheelbase, with each axle 5 cm farther from the midpoint than its simulated counterpart.
 
-Peak torque is 235 Nm at 4,500 rpm and peak power is approximately 190 metric hp at 6,564 rpm. The five-speed automatic uses a 4.15 final drive. Driven wheel speed determines engine rpm with a simplified launch floor. The shift logic limits the influence of wheelspin. Shifts are instantaneous and reverse uses a separate force curve.
+The default 2.0 I4 delivers 235 Nm at 4,500 rpm and peak power is approximately 190 metric hp at 6,564 rpm. The five-speed automatic uses a 4.15 final drive. Driven wheel speed determines engine rpm with a simplified launch floor. The shift logic limits the influence of wheelspin. Shifts are instantaneous and reverse uses a separate force curve.
 
 The straight gravel test in `npm test` runs without corners or track boundaries. The baseline reaches 100 km/h in 6.84 seconds and 182 km/h in fifth. The HUD shows speed, gear and rpm rounded to the nearest 50. The tachometer turns red at 6,500 rpm.
 
