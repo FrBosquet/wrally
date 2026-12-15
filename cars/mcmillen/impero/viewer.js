@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const canvas = document.querySelector('canvas')
@@ -17,7 +18,10 @@ controls.enablePan = false
 controls.minDistance = 2
 controls.maxDistance = 20
 controls.maxPolarAngle = Math.PI/2
-scene.add(new T.HemisphereLight(0xfffaff,0xd4cdd0,1.36))
+const hemi=new T.HemisphereLight(0xfffaff,0xd4cdd0,1.36)
+scene.add(hemi)
+const studio=await new HDRLoader().loadAsync('./studio.hdr')
+studio.mapping=T.EquirectangularReflectionMapping
 const sun = new T.DirectionalLight(0xfff5e6,2.25)
 sun.position.set(-3,6,-4)
 const rim = new T.DirectionalLight(0xfff5ef,0.83)
@@ -32,6 +36,25 @@ const floor = new T.Mesh(new T.PlaneGeometry(30,30),new T.ShadowMaterial({opacit
 floor.rotation.x = -Math.PI/2
 floor.position.y = -.005
 floor.receiveShadow = true
+// Reuse the shadow receiver to soften the contact patch. The car is fixed
+// in world space while the camera orbits, so no additional mesh is needed.
+const contact={value:1}
+const tireContact={value:1}
+floor.material.onBeforeCompile=shader=>{
+  shader.uniforms.contact=contact
+  shader.uniforms.tireContact=tireContact
+  shader.vertexShader='varying vec2 ground;\n'+shader.vertexShader.replace(
+    '#include <begin_vertex>', '#include <begin_vertex>\n ground=position.xy;')
+  shader.fragmentShader='varying vec2 ground; uniform float contact,tireContact;\n'+shader.fragmentShader.replace(
+    '#include <tonemapping_fragment>',`
+      vec2 p=abs(ground);
+      vec2 axle=vec2(p.x-.824,min(abs(ground.y-1.36),abs(ground.y+1.22)));
+      float tires=exp(-dot(axle*vec2(6.6,4.5),axle*vec2(6.6,4.5)));
+      vec2 q=max(p-vec2(.48,1.54),vec2(0.));
+      float chassis=exp(-dot(q,q)*8.);
+      gl_FragColor.a=1.-(1.-gl_FragColor.a)*(1.-.33*chassis*contact)*(1.-.56*tires*tireContact);
+      #include <tonemapping_fragment>`)
+}
 scene.add(floor)
 const views = {'¾ frontal':[-3.4,1.12,-5.35],'¾ trasero':[-3.6,1.27,5.25],Perfil:[-1,0,0],Frente:[0,0,-1],Trasera:[0,0,1],Planta:[-.000001,1,0]}
 let current = '¾ frontal'
@@ -90,19 +113,50 @@ new ResizeObserver(()=>{
 function render(){renderer.render(scene,camera)}
 controls.addEventListener('change',render)
 renderer.setAnimationLoop(()=>{if(controls.autoRotate)controls.update()})
-const model=(await new GLTFLoader().loadAsync('./impero.glb')).scene
+const versions=await Promise.all(['./v5/impero.glb','./v6/impero.glb','./impero.glb'].map(async url=>
+  (await new GLTFLoader().loadAsync(url)).scene))
+let model=versions[2]
+let reflections=true
+function lighting(){
+  const active=reflections && model===versions[2]
+  scene.environment=active?studio:null
+  renderer.toneMapping=active ? T.NeutralToneMapping : T.NoToneMapping
+  scene.environmentIntensity=.68
+  hemi.intensity=active ? .94:1.36
+  sun.intensity=active ? 1.36:2.25
+  rim.intensity=active ? .51:.83
+}
+lighting()
 scene.add(model)
 const stats=document.querySelector('#stats')
 function count(){
+  contact.value=Number(model.getObjectByName('Body').visible)
+  tireContact.value=Number(model.getObjectByName('Wheel_FL').visible)
   let triangles=0
   model.traverseVisible(o=>{if(o.isMesh) triangles+=(o.geometry.index??o.geometry.attributes.position).count/3})
   render()
-  stats.textContent='4,30 m  /  '+model.children.filter(o=>o.visible).length+' piezas  /  '+triangles+' triángulos'
+  stats.textContent='V'+(5+versions.indexOf(model))+'  /  4,30 m  /  '+model.children.filter(o=>o.visible).length+' piezas  /  '+triangles+' triángulos'
 }
-model.traverse(o=>{
+for(const version of versions)version.traverse(o=>{
   if(!o.isMesh)return
+  if(o.material.transparent)o.material.envMapIntensity=1.36
+  if(o.material.map)o.material.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
   o.castShadow=!o.material.transparent && o.material.name!=="Intake"
   if(o.material.transparent)o.material.depthWrite=false
+})
+const versionButtons=[...document.querySelectorAll('#versions button')]
+versionButtons.forEach((button,index)=>{
+  button.onclick=()=>{
+    scene.remove(model)
+    model=versions[index]
+    lighting()
+    scene.add(model)
+    versionButtons.forEach(b=>{
+      b.classList.toggle('active',b===button)
+      b.setAttribute('aria-pressed',String(b===button))
+    })
+    count()
+  }
 })
 function toggle(group,name,initial,change){
   const label=document.createElement('label')
@@ -115,11 +169,13 @@ function toggle(group,name,initial,change){
 }
 const parts={Body:'Carrocería',Hood:'Capó',Door:'Puertas',Wheel:'Ruedas',Kit:'Bodykit',Splitter:'Splitter',Spoiler:'Alerón',Mudflap:'Faldones',Exhaust:'Escape',RollCage:'Jaula antivuelco',Interior:'Interior'}
 for(const [prefix,name] of Object.entries(parts)){
-  toggle('parts',name,true,v=>model.children.filter(o=>o.name.split('_')[0]===prefix).forEach(o=>o.visible=v))
+  toggle('parts',name,true,v=>versions.forEach(car=>car.children.filter(o=>o.name.split('_')[0]===prefix).forEach(o=>o.visible=v)))
 }
-toggle('tools','Ver malla',false,v=>model.traverse(o=>{if(o.isMesh)o.material.wireframe=v}))
+toggle('tools','Reflejos de estudio',true,v=>{reflections=v;lighting()})
+toggle('tools','Ver malla',false,v=>versions.forEach(car=>car.traverse(o=>{if(o.isMesh)o.material.wireframe=v})))
 toggle('tools','Giro automático',false,v=>{mix.value=0;compare();controls.autoRotate=v})
 document.querySelector('#reset').onclick=()=>{
+  versionButtons[2].click()
   for(const input of document.querySelectorAll('input[type=checkbox]')){
     input.checked=input.defaultChecked
     input.onchange()

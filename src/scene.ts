@@ -3,7 +3,7 @@ import { surfaceTexture } from './surfaces.ts'
 import { plantCoast } from './vegetation.ts'
 import { buildCoast, drivingHeight, grade, verge } from './terrain.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { gravel } from './vehicle.ts'
+import { axleCentre, imperoUrl, rigImpero } from './impero.ts'
 import * as T from 'three'
 import { heading, road, halfWidth, shoulder } from './drive.ts'
 
@@ -109,37 +109,26 @@ for(let i=0;i<20;i++) for(let j=0;j<2;j++) {
   tile.rotation.z = Math.atan(grade(world.x+.5,world.z)-grade(world.x-.5,world.z))
 }
 
-export const body = new T.Group()
-scene.add(body)
-const sprung = new T.Group()
-// The physics origin is the centre of mass, forward of the axle midpoint.
-const centre = gravel.wheelbase*(gravel.frontWeight-.5)
-sprung.position.set(0,.38,centre)
-body.add(sprung)
 const [model,focus] = await Promise.all([
-  new GLTFLoader().loadAsync('/models/costa.glb'),plantCoast(scene)
+  new GLTFLoader().loadAsync(imperoUrl),plantCoast(scene)
 ])
-const paint = new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-function part(name:string) {
-  const mesh = model.scene.getObjectByName(name)
-  if(!(mesh instanceof T.Mesh)) throw new Error('Missing vehicle part: '+name)
-  mesh.receiveShadow = true
-  mesh.material = paint
-  return mesh
-}
-const shell = part('Shell')
-shell.position.y = -.38
-sprung.add(shell)
-const tyre = part('Wheel')
-const wheels: {hub:T.Group, wheel:T.Mesh, side:number, front:boolean}[] = []
-for(const side of [-1,1]) {
-  for(const axle of [-1,1]) {
-    const hub = new T.Group()
-    const wheel = tyre.clone()
-    hub.position.set(side*gravel.track/2,gravel.wheelRadius+.01,centre+axle*gravel.wheelbase/2)
-    hub.add(wheel)
-    body.add(hub)
-    wheels.push({hub,wheel,side,front:axle<0})
+const rig = rigImpero(model.scene)
+export const body = rig.body
+scene.add(body)
+
+// Capture a single outdoor reflection probe for the car's PBR materials.
+const reflection = new T.WebGLCubeRenderTarget(128)
+export function captureCoast(renderer:T.WebGLRenderer) {
+  const probe = new T.CubeCamera(.2,280,reflection)
+  probe.position.set(0,grade(0,-18)+1.4,-18)
+  body.visible = false
+  scene.environment = null
+  try {
+    probe.update(renderer,scene)
+    scene.environment = reflection.texture
+    scene.environmentIntensity = .38
+  } finally {
+    body.visible = true
   }
 }
 
@@ -152,7 +141,7 @@ ctx.fillRect(13,10,102,108)
 const shadow = new T.Mesh(new T.PlaneGeometry(2.6,4.9),
   new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,opacity:.58,depthWrite:false}))
 shadow.rotation.x = -Math.PI/2
-shadow.position.set(-.09,.044,centre+.07)
+shadow.position.set(-.09,.044,axleCentre+.07)
 body.add(shadow)
 
 export function poseCar(car:import('./drive.ts').Car, elapsed:number) {
@@ -165,10 +154,5 @@ export function poseCar(car:import('./drive.ts').Car, elapsed:number) {
   focus.copy(body.position)
   focus.y += .7
   body.rotation.set(pitch,-yaw,roll,'YXZ')
-  sprung.rotation.set(car.pitch,0,car.roll)
-  for(const {hub,wheel,side,front} of wheels) {
-    if(front) hub.rotation.y = -car.steer
-    const omega = front ? (side<0 ? car.frontLeftOmega : car.frontRightOmega) : (side<0 ? car.leftOmega : car.rightOmega)
-    wheel.rotation.x -= omega*elapsed
-  }
+  rig.animate(car,elapsed)
 }

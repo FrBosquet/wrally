@@ -1,0 +1,46 @@
+import * as T from 'three'
+import { gravel } from './vehicle.ts'
+import type { Car } from './drive.ts'
+
+export const imperoUrl = new URL('../cars/mcmillen/impero/impero.glb',import.meta.url).href
+export const axleCentre = gravel.wheelbase*(gravel.frontWeight-.5)
+
+export function rigImpero(model:T.Group) {
+  model.traverse(part=>{
+    if(!(part instanceof T.Mesh)) return
+    part.receiveShadow = true
+    if(part.material.transparent) part.material.depthWrite = false
+  })
+  const body = new T.Group()
+  const sprung = new T.Group()
+  sprung.position.set(0,.38,axleCentre)
+  body.add(sprung)
+  const wheels = (['FL','FR','RL','RR'] as const).map(id=>{
+    const wheel = model.getObjectByName('Wheel_'+id)
+    if(!wheel) throw new Error('Missing Impero wheel '+id)
+    const hub = new T.Group()
+    hub.position.copy(wheel.position)
+    wheel.position.set(0,0,0)
+    hub.add(wheel)
+    body.add(hub)
+    const front = id[0]==='F', left = id[1]==='L'
+    const omega = front ? (left ? 'frontLeftOmega':'frontRightOmega') : (left ? 'leftOmega':'rightOmega')
+    return {hub,wheel,front,omega} as const
+  })
+  // Keep the authored wheelbase and align its midpoint with the physics axles.
+  const midpoint = wheels.reduce((sum,w)=>sum+w.hub.position.z,0)/4
+  model.position.set(0,.01-sprung.position.y,-midpoint)
+  sprung.add(model)
+  for(const {hub} of wheels) {
+    hub.position.z += axleCentre-midpoint
+    hub.position.y += .01
+  }
+  function animate(car:Car,elapsed:number) {
+    sprung.rotation.set(car.pitch,0,car.roll)
+    for(const {hub,wheel,front,omega} of wheels) {
+      if(front) hub.rotation.y = -car.steer
+      wheel.rotation.x -= car[omega]*elapsed
+    }
+  }
+  return {body,animate}
+}
