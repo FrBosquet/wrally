@@ -1,0 +1,96 @@
+# Wrally
+
+A keyboard-driven rally prototype on an 894 m gravel circuit. The first handoff focuses on the high chase camera, controlled slides and recovery. The in-game controls are in Spanish.
+
+## Run locally
+
+Use Node.js 24 and npm with a WebGL 2 desktop browser.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the URL Vite prints. The car starts at the checkered line. The first bend turns left after the straight. Lift off the throttle before turning and tap Space while steering to swing the rear out. Release Space and straighten up to regain grip.
+
+| Key | Action |
+| --- | --- |
+| W or ↑ | Accelerate |
+| S or ↓ | Brake. Once stopped, release and press again to reverse. |
+| A / D or ← / → | Steer |
+| Space | Handbrake |
+| R | Return to the road at the current position |
+| Enter | Restart at lap one |
+| T | Toggle gravel and asphalt without resetting the car |
+| Left mouse drag or right stick | Orbit the car. Release to return to the chase camera. |
+
+Cross the line to continue into the next lap. The 42 cm shoulder blends gravel and grass under each wheel. Each tyre has independent longitudinal slip and braking. Lateral slip angles are shared per axle. Grass retains 82% of gravel grip and adds rolling resistance in proportion to the number of wheels off the road. Going more than 13 m from the centerline automatically resets the car to the road. Stone walls and the first row of inland boulders use approximate collision shapes. Trees and marker posts remain decorative.
+
+## Checks
+
+- `npm test` runs the fixed-step simulation in Node. It checks braking and reverse, handbrake slip and grip recovery, resetting across the lap line, and a complete automated lap at moderate speed.
+- `npm run build` type-checks the source and writes a production bundle to `dist/`. Use `npm run preview` to serve it locally.
+- For a browser check, drive through the linked bends, slide and recover, resize the window, and restart. Check that the road stays visible as the car rotates and the HUD remains readable.
+
+## Handling
+
+The 120 Hz simulation uses four wheel contacts and rear-wheel drive with a sprung body. Edit the gravel preset in [vehicle.ts](src/vehicle.ts) to tune the car. [Drive.ts](src/drive.ts) handles course progress and recovery.
+
+- Steering changes front wheel angle. Front and rear slip angles generate lateral forces and a yaw moment. Acceleration and braking share each axle's grip budget with cornering.
+- Pitch spring and damper torque shifts normal load between axles. Roll responds to lateral acceleration. The wheels stay on the ground. Rear tyre loads respond to roll. Individual suspension travel is outside this model.
+- The car is rear-wheel drive with five automatic gears. Each rear wheel integrates torque, braking and tyre reaction at 720 Hz. A viscous limited-slip differential transfers torque toward the slower wheel. Longitudinal slip reduces available lateral grip.
+- To sustain a slide, release the handbrake, unwind the steering and pulse the throttle. Tap opposite lock to limit rotation. Lift to regain rear grip. Digital throttle is smoothed and the straight-line torque cap reserves lateral grip for steering corrections. The cap fades as rear slip angle increases from 0.09 to 0.21 radians.
+- To catch an established slide, steer against the rotation and release as the car lines up. Opposite lock increases steering range, limits drive torque and adds yaw damping that fades after release. The service brake limits each axle separately to preserve lateral grip during a slide. Space still locks the rear wheels.
+- To compare setups, enter the first left at the same speed. Hold throttle on one pass and lift before steering on the next. Compare exit position, nose rotation and recovery.
+
+The scenery is still provisional. See [the plan](docs/PLAN.md) and [the visual target](docs/concepts/README.md).
+
+## Vehicle baseline
+
+The 1,050 kg rear-drive prototype uses a 2.48 m wheelbase, 1.64 m track and 630 mm tyres. The roof sits at 1.40 m.
+
+Peak torque is 235 Nm at 4,500 rpm and peak power is approximately 190 metric hp at 6,564 rpm. The five-speed automatic uses a 4.15 final drive. Driven wheel speed determines engine rpm with a simplified launch floor. The shift logic limits the influence of wheelspin. Shifts are instantaneous and reverse uses a separate force curve.
+
+The straight gravel test in `npm test` runs without corners or track boundaries. The baseline reaches 100 km/h in 6.84 seconds and 182 km/h in fifth. The HUD shows speed, gear and rpm rounded to the nearest 50. The tachometer turns red at 6,500 rpm.
+
+## Braking and gamepads
+
+Open **Cuadro, sonido y ayudas** to set front bias (50–80%, default 60%) or toggle ABS and corner assistance independently. Keyboard braking reaches full pressure in 180 ms. Steering reduces the pressure ceiling to preserve cornering grip. The HUD shows requested pressure after assistance and highlights ABS when it intervenes. ABS monitors each wheel separately. The handbrake bypasses rear ABS.
+
+Press a button on a standard-mapped gamepad with the game tab focused. Use the left stick to steer, RT/R2 for throttle, LT/L2 for proportional braking and reverse, and A/cross for the handbrake. After stopping, release LT/L2 fully and squeeze again to reverse. Keyboard controls remain available. Trigger input skips the keyboard ramp and respects the same corner pressure ceiling.
+
+The three driving sliders range from 0% (off) to 100% (original tuning). Countersteering increases steering range and response when correcting a slide. Recovery reduces drive torque and damps rotation during recovery. Traction control limits acceleration torque to preserve lateral grip. Changes apply immediately. Press Escape to close the panel or use **Restablecer ajustes** to restore the digital dashboard and driving and brake defaults.
+
+## Instruments and saved preferences
+
+Click or press a key to unlock Web Audio, including when driving with a gamepad. The synthesized four-cylinder engine follows rpm, throttle and upshifts. Each contact contributes to rolling noise, loose gravel or tyre squeal. Contact speed into a wall or boulder controls impact strength, while speed along it controls scraping. Set **Motor** and **Ruedas e impactos** independently under **Sonido**. Set both to zero to mute the game.
+
+Choose **Digital** or **Analógico** in **Cuadro, sonido y ayudas**. The left analog dial shows thousands of rpm and the right dial shows km/h. Both layouts include gear, brake pressure and ABS status. IndexedDB stores the dashboard, surface, audio levels, driving aids and brake settings per browser origin in the wrally database. If storage is unavailable, the controls still work for the current page.
+
+## Regenerating the car
+
+The game loads [costa.glb](public/models/costa.glb) directly. Run the following from the repository root with Blender 5.3 to rebuild it. This overwrites the generated GLB.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python scripts/blender/build_car.py
+```
+
+The Blender script uses metres and points the nose along +Y. The GLB contains the vertex-painted Shell and one hub-centred Wheel. Three.js reuses the wheel geometry at all four corners and applies the simulation's steering, rotation, pitch and roll.
+
+## Coastal terrain
+
+The road follows a continuous world-space elevation profile from about 17 to 40 metres above sea level. The procedural mesh in [terrain.ts](src/terrain.ts) adds the interior slopes, limestone cliffs and shallow coastal waters. The car follows the grade visually and the camera uses terrain clearance during orbit. The handling simulation remains planar. Elevation does not add gravitational acceleration, or jumps. Automatic recovery remains at 13 metres from the centreline.
+
+## Mediterranean vegetation
+
+Rebuild the three pine variants with Blender 5.3 from the repository root.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python scripts/blender/build_pines.py
+```
+
+The game loads the generated [pines.glb](public/models/pines.glb) and instances the models in sectors alongside procedural scrub and grass. The sun shadow map is static. Request a shadow update if the scenery or lighting changes at runtime.
+
+## Road feedback
+
+The chase camera samples the grade from 4 metres behind to 14 metres ahead. It lowers smoothly on climbs at a constant orbit radius. Gravel, tarmac and hills use seeded textures. Limestone textures cover the walls, rocks and steep cliff faces. Each tyre leaves marks according to slip and emits dust on loose ground or smoke during heavy slip on asphalt. Trails use bounded buffers. Changing surfaces or restarting with Enter clears them.

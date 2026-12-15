@@ -1,0 +1,129 @@
+import * as T from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+
+const canvas = document.querySelector('canvas')
+const renderer = new T.WebGLRenderer({canvas, alpha:true, antialias:true})
+renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = T.PCFShadowMap
+const scene = new T.Scene()
+const perspective = new T.PerspectiveCamera(15,1,.05,90)
+const ortho = new T.OrthographicCamera(-1,1,1,-1,.05,90)
+let camera = perspective
+const controls = new OrbitControls(camera,canvas)
+controls.target.set(0,.68,0)
+controls.enablePan = false
+controls.minDistance = 2
+controls.maxDistance = 20
+controls.maxPolarAngle = Math.PI/2
+scene.add(new T.HemisphereLight(0xfffaff,0xd4cdd0,1.36))
+const sun = new T.DirectionalLight(0xfff5e6,2.25)
+sun.position.set(-3,6,-4)
+const rim = new T.DirectionalLight(0xfff5ef,0.83)
+rim.position.set(4,1.4,3)
+scene.add(rim)
+sun.castShadow = true
+sun.shadow.mapSize.set(2048,2048)
+sun.shadow.normalBias = .008
+Object.assign(sun.shadow.camera,{left:-4,right:4,top:4,bottom:-4})
+scene.add(sun)
+const floor = new T.Mesh(new T.PlaneGeometry(30,30),new T.ShadowMaterial({opacity:.16}))
+floor.rotation.x = -Math.PI/2
+floor.position.y = -.005
+floor.receiveShadow = true
+scene.add(floor)
+const views = {'¾ frontal':[-3.4,1.12,-5.35],'¾ trasero':[-3.6,1.27,5.25],Perfil:[-1,0,0],Frente:[0,0,-1],Trasera:[0,0,1],Planta:[-.000001,1,0]}
+let current = '¾ frontal'
+const mix=document.querySelector('#mix')
+const ref=document.querySelector('#ref')
+// Source pixel centers and pixels per metre. Anchor the ground in both elevations.
+const refs={Perfil:[1397,789-.68*696/4.3,696/4.3],Frente:[809,789-.68*220/1.33,220/1.33],Planta:[311,681,522/4.3]}
+function compare(){
+  const alpha=Number(mix.value)/100
+  ref.style.opacity=alpha
+  controls.enabled=!alpha
+  floor.visible=!alpha
+  if(!alpha)return
+  controls.autoRotate=false
+  const spin=document.querySelector('#tools label:last-child input')
+  if(spin)spin.checked=false
+  const [x,y,ppm]=refs[current]
+  const w=canvas.clientWidth,h=canvas.clientHeight
+  const scale=w/(2*ortho.right*ppm)
+  ref.style.backgroundSize=1774*scale+'px auto'
+  ref.style.backgroundPosition=(w/2-x*scale)+'px '+(h/2-y*scale)+'px'
+  const [cw,ch]=current==='Frente'?[340,250]:current==='Perfil'?[732,260]:[552,265]
+  ref.style.clipPath='inset('+Math.max(0,(h-ch*scale)/2)+'px '+Math.max(0,(w-cw*scale)/2)+'px)'
+}
+mix.oninput=()=>view(refs[current]?current:'Perfil')
+function view(name){
+  current=name
+  if(!refs[name])mix.value=0
+  camera=name.startsWith('¾')?perspective:ortho
+  controls.object=camera
+  const aspect=perspective.aspect
+  const width=name==='Frente'||name==='Trasera'?Math.max(2.6,2.4*aspect):Math.max(5.1,3.18*aspect)
+  Object.assign(ortho,{left:-width/2,right:width/2,top:width/aspect/2,bottom:-width/aspect/2,zoom:1})
+  ortho.updateProjectionMatrix()
+  const distance=Math.max(13.6,5.15/aspect/.263)
+  controls.maxDistance=Math.max(30,distance*2)
+  camera.position.copy(controls.target).add(new T.Vector3(...views[name]).setLength(Math.min(65,distance)))
+  compare()
+  controls.update()
+  render()
+  for(const button of document.querySelectorAll('nav button')) button.classList.toggle('active',button.textContent===name)
+}
+for(const name in views){
+  const button=document.createElement('button')
+  button.textContent=name
+  button.onclick=()=>view(name)
+  document.querySelector('nav').append(button)
+}
+controls.addEventListener('start',()=>document.querySelector('nav .active')?.classList.remove('active'))
+new ResizeObserver(()=>{
+  perspective.aspect=canvas.clientWidth/canvas.clientHeight
+  perspective.updateProjectionMatrix()
+  renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)
+  view(current)
+}).observe(canvas)
+function render(){renderer.render(scene,camera)}
+controls.addEventListener('change',render)
+renderer.setAnimationLoop(()=>{if(controls.autoRotate)controls.update()})
+const model=(await new GLTFLoader().loadAsync('./impero.glb')).scene
+scene.add(model)
+const stats=document.querySelector('#stats')
+function count(){
+  let triangles=0
+  model.traverseVisible(o=>{if(o.isMesh) triangles+=(o.geometry.index??o.geometry.attributes.position).count/3})
+  render()
+  stats.textContent='4,30 m  /  '+model.children.filter(o=>o.visible).length+' piezas  /  '+triangles+' triángulos'
+}
+model.traverse(o=>{
+  if(!o.isMesh)return
+  o.castShadow=!o.material.transparent && o.material.name!=="Intake"
+  if(o.material.transparent)o.material.depthWrite=false
+})
+function toggle(group,name,initial,change){
+  const label=document.createElement('label')
+  const input=document.createElement('input')
+  input.type='checkbox'
+  input.defaultChecked=initial
+  input.onchange=()=>{change(input.checked);count()}
+  label.append(name,input)
+  document.getElementById(group).append(label)
+}
+const parts={Body:'Carrocería',Hood:'Capó',Door:'Puertas',Wheel:'Ruedas',Kit:'Bodykit',Splitter:'Splitter',Spoiler:'Alerón',Mudflap:'Faldones',Exhaust:'Escape',RollCage:'Jaula antivuelco',Interior:'Interior'}
+for(const [prefix,name] of Object.entries(parts)){
+  toggle('parts',name,true,v=>model.children.filter(o=>o.name.split('_')[0]===prefix).forEach(o=>o.visible=v))
+}
+toggle('tools','Ver malla',false,v=>model.traverse(o=>{if(o.isMesh)o.material.wireframe=v}))
+toggle('tools','Giro automático',false,v=>{mix.value=0;compare();controls.autoRotate=v})
+document.querySelector('#reset').onclick=()=>{
+  for(const input of document.querySelectorAll('input[type=checkbox]')){
+    input.checked=input.defaultChecked
+    input.onchange()
+  }
+  view('¾ frontal')
+}
+count()

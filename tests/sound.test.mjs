@@ -1,0 +1,57 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {start,halfWidth} from '../src/drive.ts'
+import {tyreSound} from '../src/sound.ts'
+
+test('tyres stay quiet at rest and roll without squealing on a straight',()=>{
+  const car = start()
+  car.frontSlip = .3
+  assert.deepEqual(tyreSound(car,true),{roll:0,loose:0,dirt:0,squeal:0})
+  car.frontSlip = 0
+  car.vz = -14
+  assert.deepEqual(tyreSound(car,false),{roll:.5,loose:1,dirt:0,squeal:0})
+})
+
+test('all four wheels respond to spin and lock on each surface',()=>{
+  for(const key of ['frontLeftSlip','frontRightSlip','leftSlip','rightSlip']) {
+    const car = start()
+    car.vz = -16
+    for(const slip of [-1,1]) {
+      car[key] = slip
+      assert.equal(tyreSound(car,true).squeal,.5)
+      assert.equal(tyreSound(car,false).dirt,.5)
+    }
+  }
+})
+
+test('a slide over the asphalt edge mixes gravel and rubber',()=>{
+  const car = start()
+  car.x += halfWidth
+  car.vz = -20
+  car.rearSlip = .5
+  const mix = tyreSound(car,true)
+  assert.equal(mix.loose,.5)
+  assert.equal(mix.squeal,.5)
+  assert.equal(mix.dirt,.5)
+})
+
+import {resolveRoadside,walls} from '../src/roadside.ts'
+
+test('stone impacts separate approach and scraping speeds and ignore separating contacts',()=>{
+  const wall = walls[0]
+  function strike(normal,tangent) {
+    const car = start(2)
+    car.yaw = Math.atan2(wall.dx,-wall.dz)
+    car.x = wall.x+wall.dx*wall.length/2+wall.dz*1.38
+    car.z = wall.z+wall.dz*wall.length/2-wall.dx*1.38
+    car.vx = tangent*wall.dx-normal*wall.dz
+    car.vz = tangent*wall.dz+normal*wall.dx
+    const contact = {normal:0,tangent:0}
+    resolveRoadside(car,contact)
+    return contact
+  }
+  const direct = strike(12,0), brush = strike(1,12)
+  assert.ok(direct.normal>11 && direct.tangent<.01)
+  assert.ok(brush.normal<2 && brush.tangent>11)
+  assert.deepEqual(strike(-3,4),{normal:0,tangent:0})
+})

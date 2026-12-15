@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wrally · Costa Brava</title>
+  <style>
+    body { margin:0; color:#fff9ed; font: bold 14px Arial,sans-serif; background:#262321 }
+    canvas { display:block; cursor:grab; touch-action:none }
+    canvas:active { cursor:grabbing }
+    aside,footer,section { position:fixed; background:#18191ada; padding:12px 16px; border-left:5px solid #ff4624 }
+    aside { top:4%; left:3%; text-transform:uppercase; letter-spacing:2px }
+    #fps { position:absolute; top:calc(100% + 5px); left:-5px; background:#18191ada; padding:5px 9px; font:700 12px monospace; letter-spacing:1px; white-space:nowrap; pointer-events:none }
+    b { font-style:italic; font-size:21px; letter-spacing:-1px; margin-right:16px }
+    footer { max-width:35%; bottom:4%; left:3%; font-size:clamp(11px,1.1vw,15px); line-height:1.75 }
+    section { bottom:4%; right:3%; font-style:italic; font-size:15px; border:none; border-bottom:5px solid #ff4624 }
+    section { width:clamp(152px,16vw,246px); font-variant-numeric:tabular-nums }
+    .cluster { display:flex; align-items:baseline; gap:6px }
+    #gear { background:#ff552b; color:#18191a; font-size:clamp(26px,3vw,48px); text-align:center; width:1.2em; margin-right:auto }
+    .dial { margin:9px 0 5px; background:#ffffff32; transform:skewX(-12deg); mask:repeating-linear-gradient(90deg,black 0 calc(5% - 2px),transparent 0 5%) }
+    #bar { height:8px; background:#ffce85; transform-origin:left; transform:scaleX(0) }
+    small { display:block; font-size:11px; text-align:right; letter-spacing:1px }
+    strong { font-size:clamp(32px,4vw,70px); letter-spacing:-2px }
+    span { color:#ffb98a }
+    @media(max-width:900px) { footer { max-width:33% } aside,footer,section { padding:6px 9px } }
+    .surface { position:fixed; right:3%; top:4%; background:#18191ada; padding:4px; display:flex; gap:3px }
+    button { font:italic bold 14px Arial,sans-serif; padding:10px 14px; cursor:pointer; border:0; color:#fff9ed; background:none }
+    button:hover { background:#ffffff22 }
+    button[aria-pressed=true] { color:#18191a; background:#ffb98a }
+    button:focus-visible { outline:2px solid white }
+    kbd { align-self:center; border:1px solid #fff9ed88; border-radius:3px; padding:2px 5px; margin:0 6px }
+    @media(max-width:620px) { .surface { top:calc(4% + 56px) } }
+    details { position:fixed; top:calc(4% + 50px); right:3%; background:#18191aed; font-size:13px }
+    summary { cursor:pointer; padding:9px 13px; color:#ffcf9f }
+    details { z-index:1; max-width:94vw }
+    #settings { width:min(268px,94vw); max-height:calc(92vh - 220px); overflow:auto; border-top:1px solid #ffffff30 }
+    #settings label { display:block; margin:10px 15px; cursor:pointer }
+    #settings output { float:right; color:#ffb98a; font-variant-numeric:tabular-nums }
+    #settings em { display:block; color:#ded9cd; font:12px/1.3 Arial,sans-serif; margin-top:3px }
+    #settings h3 { margin:13px 15px 6px; color:#ffba86; font-size:11px; text-transform:uppercase; letter-spacing:2px }
+    #settings button { width:100%; border-top:1px solid #ffffff30; color:#ffcf9f; font-size:13px }
+    @media(max-width:620px) { #settings { max-height:calc(92vh - 265px) } }
+    input { accent-color:#ff752d; vertical-align:middle }
+    input[type=range] { display:block; width:100%; margin:4px 0 }
+    .braking { display:flex; align-items:center; gap:7px; font-size:10px; letter-spacing:1px; margin-top:7px }
+    .pressure { flex:1; background:#ffffff30 }
+    #pressure { height:5px; background:#ff7848; transform:scaleX(0); transform-origin:left }
+    #absLight { color:#bdb9b4 }
+    #absLight.active { color:#ffb13b }
+    @media(max-width:620px) { details { top:calc(4% + 105px) } }
+    #settings .modes { display:flex; background:#0f1111; margin:9px 14px; padding:3px }
+    #settings .modes button { border:0; padding:8px; color:#fff9ed }
+    #settings .modes button[aria-pressed=true] { color:#18191a }
+    #storageWarning { display:block; margin:10px 15px }
+    #storageWarning[hidden] { display:none }
+    #gauges { display:none }
+    section.analog { width:clamp(210px,30vw,378px); background:none; padding:0; border:none }
+    .analog #digital { display:none }
+    .analog #gauges { display:flex; position:relative; gap:2px; filter:drop-shadow(0 3px 4px #0006) }
+    #gauges svg { width:calc(50% - 1px); font:700 12px Arial,sans-serif; text-anchor:middle; dominant-baseline:central }
+    #analogGear { position:absolute; bottom:5%; left:50%; transform:translateX(-50%); background:#ff552b; color:#171818; font-size:clamp(22px,3vw,38px); text-align:center; width:1.2em; border:3px solid #18191a }
+    .analog .braking { margin:3px auto 0; width:75%; padding:6px 10px; background:#18191ae8 }
+    body:has(.analog) #settings { max-height:max(128px,calc(92vh - 140px - clamp(105px,15vw,189px))) }
+    @media(max-width:620px) {
+      section.analog { width:42vw }
+      body:has(.analog) #settings { max-height:max(120px,calc(92vh - 195px - 21vw)) }
+    }
+  </style>
+</head>
+<body>
+  <aside><b>WRALLY</b> Costa Brava · <span id="lap">Vuelta 1</span><span id="fps">— FPS</span></aside>
+  <div class="surface" role="group" aria-label="Superficie de pista">
+    <button id="gravel" aria-pressed="true">Tierra</button>
+    <button id="asphalt" aria-pressed="false">Asfalto</button>
+    <kbd title="Cambiar superficie">T</kbd>
+  </div>
+  <details>
+    <summary>Cuadro, sonido y ayudas</summary>
+    <form id="settings">
+    <h3>Cuadro de instrumentos</h3>
+    <div class="modes" role="group" aria-label="Cuadro de instrumentos">
+      <button type="button" id="digitalMode" aria-pressed="true">Digital</button>
+      <button type="button" id="analogMode" aria-pressed="false">Analógico</button>
+    </div>
+    <span id="storageWarning" hidden>El navegador no permite guardar los ajustes.</span>
+    <h3>Sonido</h3>
+    <label for="motorVolume">Motor <output for="motorVolume">65 %</output>
+      <input id="motorVolume" type="range" value="65">
+    </label>
+    <label for="tyreVolume">Ruedas e impactos <output for="tyreVolume">75 %</output>
+      <input id="tyreVolume" type="range" value="75">
+    </label>
+    <h3>Conducción</h3>
+    <label for="steeringAssist">Contravolante <output for="steeringAssist">100 %</output>
+      <em>Amplía y acelera el giro al corregir.</em>
+      <input id="steeringAssist" type="range" value="100">
+    </label>
+    <label for="stabilityAssist">Recuperación <output for="stabilityAssist">100 %</output>
+      <em>Modera el giro y el par al recuperar la línea.</em>
+      <input id="stabilityAssist" type="range" value="100">
+    </label>
+    <label for="tractionAssist">Control de tracción <output for="tractionAssist">100 %</output>
+      <em>Limita el patinaje al acelerar.</em>
+      <input id="tractionAssist" type="range" value="100">
+    </label>
+    <h3>Frenos</h3>
+    <label for="bias">Delante / detrás <output id="split" for="bias">60/40</output>
+      <input type="range" min="50" max="80" step="1" value="60" id="bias">
+    </label>
+    <label><input id="abs" type="checkbox" checked> ABS</label>
+    <label><input id="assist" type="checkbox" checked> Asistencia en curva</label>
+    <button id="restore" type="button">Restablecer ajustes</button>
+    </form>
+  </details>
+  <footer><span>WASD / Flechas</span> Conducir · <span>S / ↓</span> Frenar · En parado, otra vez para retroceder<br>
+    <span>Espacio</span> Freno de mano · <span>R</span> Volver a pista · <span>Intro</span> Reiniciar<br><span>Arrastrar</span> Orbitar cámara<div id="pad" hidden><span>Mando</span> Stick izq. dirección · Stick der. cámara · RT gas · LT freno · A / ✕ freno de mano<div id="audioHint">Haz clic para activar el sonido</div></div></footer>
+  <section aria-label="Instrumentación">
+    <div id="gauges"><output id="analogGear" aria-label="Marcha">1</output></div>
+    <div id="digital">
+    <div class="cluster"><output id="gear" aria-label="Marcha">1</output><strong id="speed">0</strong> km/h</div>
+    <div class="dial"><div id="bar"></div></div>
+    <small><span id="rpm">950</span> RPM</small>
+    </div>
+    <div class="braking">FRENO <div class="pressure"><div id="pressure"></div></div><span id="absLight">ABS</span></div>
+  </section>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
