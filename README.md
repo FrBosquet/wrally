@@ -47,7 +47,7 @@ The scenery is still provisional. See [the plan](docs/PLAN.md) and [the visual t
 
 ## Vehicle baseline
 
-The 1,050 kg rear-drive prototype uses a 2.48 m wheelbase, 1.64 m track and 630 mm tyres. The roof sits at 1.40 m.
+The 1,050 kg rear-drive prototype uses a 2.48 m wheelbase, 1.64 m track and 630 mm tyres. The visible McMillan Impero retains its authored 2.58 m wheelbase, with each axle 5 cm farther from the midpoint than its simulated counterpart.
 
 Peak torque is 235 Nm at 4,500 rpm and peak power is approximately 190 metric hp at 6,564 rpm. The five-speed automatic uses a 4.15 final drive. Driven wheel speed determines engine rpm with a simplified launch floor. The shift logic limits the influence of wheelspin. Shifts are instantaneous and reverse uses a separate force curve.
 
@@ -69,13 +69,9 @@ Choose **Digital** or **Analógico** in **Cuadro, sonido y ayudas**. The left an
 
 ## Regenerating the car
 
-The game loads [costa.glb](public/models/costa.glb) directly. Run the following from the repository root with Blender 5.3 to rebuild it. This overwrites the generated GLB.
+Vite bundles the current [McMillan Impero export](cars/mcmillen/impero/impero.glb) directly. Follow the [model workflow](cars/mcmillen/impero/README.md) to regenerate it. Reload the development page after exporting and rebuild for production.
 
-```sh
-blender --background --factory-startup --python-exit-code 1 --python scripts/blender/build_car.py
-```
-
-The Blender script uses metres and points the nose along +Y. The GLB contains the vertex-painted Shell and one hub-centred Wheel. Three.js reuses the wheel geometry at all four corners and applies the simulation's steering, rotation, pitch and roll.
+The model uses metres, Y up and the nose towards negative Z. Keep the four hub-centred nodes named Wheel_FL, Wheel_FR, Wheel_RL and Wheel_RR at the scene root. The game animates each wheel separately and applies pitch and roll to the remaining parts as a group. The original Costa assets remain available for reference.
 
 ## Coastal terrain
 

@@ -7,7 +7,7 @@ import { loadPreferences, savePreferences } from './preferences.ts'
 import { gamepad, readControls } from './controls.ts'
 import { gravel, asphalt } from './vehicle.ts'
 import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
-import { scene, poseCar, showAsphalt, body } from './scene.ts'
+import { captureCoast, scene, poseCar, showAsphalt, body } from './scene.ts'
 import { dt, road, speed, start, step } from './drive.ts'
 
 const renderer = new WebGLRenderer({antialias:true})
@@ -16,7 +16,11 @@ renderer.shadowMap.enabled = true
 renderer.shadowMap.type = PCFShadowMap
 renderer.shadowMap.autoUpdate = false
 renderer.shadowMap.needsUpdate = true
-renderer.domElement.addEventListener('webglcontextrestored',()=>{ renderer.shadowMap.needsUpdate = true })
+renderer.domElement.addEventListener('webglcontextrestored',()=>{
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.needsUpdate = true
+  captureCoast(renderer)
+})
 document.body.append(renderer.domElement)
 const camera = new PerspectiveCamera(54,1,.1,500)
 const trails = createTrails(scene)
@@ -123,6 +127,7 @@ for(const field of fields) {
 }
 selectMode(saved?.analog===true)
 selectSurface(saved?.paved===true)
+captureCoast(renderer)
 
 const keys = new Set<string>()
 let car = start(), chase = car.yaw, laps = 0
