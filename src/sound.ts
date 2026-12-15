@@ -1,5 +1,6 @@
 import type { Contact } from './roadside.ts'
 import { speed, wheelTerrain, type Car } from './drive.ts'
+import { engines, type Engine } from './engines.ts'
 import { gravel } from './vehicle.ts'
 
 const unit = (v:number)=>Math.min(1,Math.max(0,v))
@@ -86,18 +87,23 @@ export function createMix(ctx:BaseAudioContext) {
   const exhaust = gain(engine)
   const muffler = filter(exhaust,'lowpass',500,.8)
   const motor = ctx.createOscillator()
-  // One waveform spans two crank revolutions. Four uneven ignition pulses
-  // give the firing order a low growl under the dominant fourth harmonic.
-  const real = new Float32Array(97), imag = new Float32Array(97)
-  for(let n=1;n<real.length;n++) {
-    for(const [i,power] of [1,.81,.94,.76].entries()) {
-      const phase = n*(i*Math.PI/2+.012*Math.sin(i*4))
-      const weight = power*Math.exp(-n/33)/(1+n*.12)
-      real[n] += weight*Math.cos(phase)
-      imag[n] += weight*Math.sin(phase)
+  // One firing pulse per cylinder across two crank revolutions.
+  function firingOrder(pulses:number[]) {
+    const real = new Float32Array(97), imag = new Float32Array(97)
+    for(let n=1;n<real.length;n++) {
+      for(const [i,power] of pulses.entries()) {
+        const phase = n*(i*Math.PI*2/pulses.length+.012*Math.sin(i*4))
+        const weight = power*Math.exp(-n/33)/(1+n*.12)
+        real[n] += weight*Math.cos(phase)
+        imag[n] += weight*Math.sin(phase)
+      }
     }
+    return ctx.createPeriodicWave(real,imag)
   }
-  motor.setPeriodicWave(ctx.createPeriodicWave(real,imag))
+  const four = firingOrder([1,.81,.94,.76])
+  const six = firingOrder([1,.91,.86,.98,.89,.94])
+  let cylinders = 4
+  motor.setPeriodicWave(four)
   motor.connect(muffler)
   motor.start()
 
@@ -114,6 +120,7 @@ export function createMix(ctx:BaseAudioContext) {
     noise.connect(tone)
     return {level:level.gain,hz:tone.frequency}
   }
+  const turbo = band(engine,2300,22)
   const intake = band(engine,620,1.9)
   const roll = band(tyres,220,.85)
   const grit = band(tyres,1750,1.1)
@@ -174,8 +181,14 @@ export function createMix(ctx:BaseAudioContext) {
   function set(param:AudioParam,value:number,tau=.035) {
     param.setTargetAtTime(value,ctx.currentTime,tau)
   }
-  function update(car:Car,paved:boolean,contact?:Contact) {
+  function update(car:Car,paved:boolean,contact?:Contact,spec:Engine=engines.i4) {
     collision(contact)
+    if(spec.cylinders!==cylinders) {
+      cylinders = spec.cylinders
+      motor.setPeriodicWave(cylinders===6 ? six : four)
+    }
+    set(turbo.level,spec.boost ? .38*car.boost : 0)
+    set(turbo.hz,1550+2450*car.boost)
     const rpm = Math.min(gravel.redline,car.rpm)
     const rev = rpm/gravel.redline
     if(car.gear>gear) shiftUntil = ctx.currentTime+.085
@@ -231,8 +244,8 @@ export function drivingAudio() {
       wheels = w
       mix?.volume(m,w)
     },
-    update(car:Car,paved:boolean,contact?:Contact) {
-      if(context?.state==='running') mix?.update(car,paved,contact)
+    update(car:Car,paved:boolean,contact?:Contact,spec:Engine=engines.i4) {
+      if(context?.state==='running') mix?.update(car,paved,contact,spec)
     }
   }
 }

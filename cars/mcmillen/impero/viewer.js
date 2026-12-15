@@ -113,12 +113,12 @@ new ResizeObserver(()=>{
 function render(){renderer.render(scene,camera)}
 controls.addEventListener('change',render)
 renderer.setAnimationLoop(()=>{if(controls.autoRotate)controls.update()})
-const versions=await Promise.all(['./v5/impero.glb','./v6/impero.glb','./impero.glb'].map(async url=>
+const versions=await Promise.all(['./v5/impero.glb','./v6/impero.glb','./v7/impero.glb','./v8/impero.glb','./v9/impero.glb','./impero.glb'].map(async url=>
   (await new GLTFLoader().loadAsync(url)).scene))
-let model=versions[2]
+let model=versions.at(-1)
 let reflections=true
 function lighting(){
-  const active=reflections && model===versions[2]
+  const active=reflections && versions.indexOf(model)>=2
   scene.environment=active?studio:null
   renderer.toneMapping=active ? T.NeutralToneMapping : T.NoToneMapping
   scene.environmentIntensity=.68
@@ -140,7 +140,13 @@ function count(){
 for(const version of versions)version.traverse(o=>{
   if(!o.isMesh)return
   if(o.material.transparent)o.material.envMapIntensity=1.36
-  if(o.material.map)o.material.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
+  if(o.material.map && versions.indexOf(version)>=3){
+    const map=o.material.map
+    map.minFilter=map.magFilter=T.NearestFilter
+    map.generateMipmaps=false
+    map.anisotropy=1
+    map.needsUpdate=true
+  }else if(o.material.map)o.material.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
   o.castShadow=!o.material.transparent && o.material.name!=="Intake"
   if(o.material.transparent)o.material.depthWrite=false
 })
@@ -175,7 +181,7 @@ toggle('tools','Reflejos de estudio',true,v=>{reflections=v;lighting()})
 toggle('tools','Ver malla',false,v=>versions.forEach(car=>car.traverse(o=>{if(o.isMesh)o.material.wireframe=v})))
 toggle('tools','Giro automático',false,v=>{mix.value=0;compare();controls.autoRotate=v})
 document.querySelector('#reset').onclick=()=>{
-  versionButtons[2].click()
+  versionButtons.at(-1).click()
   for(const input of document.querySelectorAll('input[type=checkbox]')){
     input.checked=input.defaultChecked
     input.onchange()

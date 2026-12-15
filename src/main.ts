@@ -1,3 +1,6 @@
+import { lapDisplay, lapSession } from './laps.ts'
+import { createGarage } from './garage.ts'
+import { engines, type EngineId, type Pipes } from './engines.ts'
 import { drivingAudio } from './sound.ts'
 import { createTrails } from './trails.ts'
 import { grade, groundHeight } from './terrain.ts'
@@ -7,8 +10,8 @@ import { loadPreferences, savePreferences } from './preferences.ts'
 import { gamepad, readControls } from './controls.ts'
 import { gravel, asphalt } from './vehicle.ts'
 import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
-import { captureCoast, scene, poseCar, showAsphalt, body } from './scene.ts'
-import { dt, road, speed, start, step } from './drive.ts'
+import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt, body } from './scene.ts'
+import { dt, speed, start, step } from './drive.ts'
 
 const renderer = new WebGLRenderer({antialias:true})
 // Only static scenery casts into the sun map. The moving car has a contact shadow.
@@ -43,6 +46,7 @@ const pressure = document.querySelector<HTMLElement>('#pressure')!
 const absLight = document.querySelector<HTMLElement>('#absLight')!
 const audioHint = document.querySelector<HTMLElement>('#audioHint')!
 const padHint = document.querySelector<HTMLElement>('#pad')!
+let pipes:Partial<Record<EngineId,Pipes>> = {}
 let setup = {...gravel}
 let isPaved = false
 const settings = document.querySelector<HTMLFormElement>('#settings')!
@@ -65,7 +69,7 @@ function save() {
   const controls = Object.fromEntries(fields.map(field => [
     field.id, field.type==='checkbox' ? field.checked : field.valueAsNumber
   ]))
-  savePreferences({paved:isPaved,analog,controls})
+  savePreferences({engine:setup.engine.id,pipes,paved:isPaved,analog,controls})
 }
 for(const button of [digitalButton,analogButton]) {
   button.addEventListener('click',event => {
@@ -98,6 +102,8 @@ settings.addEventListener('pointerup',e => {
 })
 settings.querySelector('#restore')!.addEventListener('click',e => {
   settings.reset()
+  pipes = {}
+  applyEngine(engines.i4)
   selectMode(false)
   updateSettings()
   save()
@@ -106,7 +112,7 @@ settings.querySelector('#restore')!.addEventListener('click',e => {
 function selectSurface(paved:boolean) {
   if(isPaved!==paved) trails.reset(true)
   isPaved = paved
-  setup = {...(paved ? asphalt : gravel)}
+  setup = {...(paved ? asphalt : gravel),engine:setup.engine}
   updateSettings()
   showAsphalt(paved)
   dirtButton.setAttribute('aria-pressed',String(!paved))
@@ -130,8 +136,28 @@ selectSurface(saved?.paved===true)
 captureCoast(renderer)
 
 const keys = new Set<string>()
-let car = start(), chase = car.yaw, laps = 0
+let car = start(), chase = car.yaw, laps = lapSession()
+const garage = createGarage(displayCar,shadow,scene.environment,(engine,config)=>{
+  if(config) pipes[engine.id] = config
+  applyEngine(engine)
+  save()
+})
+function applyEngine(engine:typeof setup.engine) {
+  if(engine!==setup.engine) car.boost = 0
+  setup.engine = engine
+  const config = pipes[engine.id] ?? engine.pipes
+  setExhaust(config)
+  garage.select(engine,config)
+}
+pipes = saved?.pipes ?? {}
+applyEngine(saved?.engine && Object.hasOwn(engines,saved.engine) ? engines[saved.engine] : engines.i4)
+const idle = start()
 window.addEventListener('keydown', e => {
+  if(e.code==='KeyM' && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    if(!e.repeat) garage.toggle()
+    return
+  }
+  if(garage.dialog.open) return
   if(e.code==='Escape') {
     settings.closest('details')!.open = false
     return
@@ -145,7 +171,7 @@ window.addEventListener('keydown', e => {
   }
   keys.add(e.code)
   if(e.code === 'KeyR' || e.code === 'Enter') {
-    if(e.code === 'Enter') laps = 0
+    if(e.code === 'Enter') laps = lapSession()
     car = start(e.code === 'Enter' ? 0 : car.index)
     chase = car.yaw
     orbit.reset()
@@ -162,7 +188,7 @@ const gear = document.querySelector('#gear')!
 const analogGear = document.querySelector('#analogGear')!
 const rpm = document.querySelector('#rpm')!
 const bar = document.querySelector<HTMLElement>('#bar')!
-const lap = document.querySelector('#lap')!
+const showLaps = lapDisplay()
 const fps = document.querySelector('#fps')!
 let frames = 0, sampleStart = 0
 document.addEventListener('visibilitychange',()=>{ sampleStart = 0 })
@@ -181,6 +207,13 @@ renderer.setAnimationLoop(time => {
   const elapsed = Math.max(0,Math.min(.1,(time-prev)/1000))
   pending += elapsed
   prev = time
+  if(garage.dialog.open) {
+    keys.clear()
+    pending = 0
+    audio.update(idle,isPaved,undefined,setup.engine)
+    garage.render(renderer)
+    return
+  }
   const pad = gamepad()
   padHint.hidden = !pad
   audioHint.hidden = audio.active
@@ -189,7 +222,7 @@ renderer.setAnimationLoop(time => {
   while(pending >= dt) {
     step(car,input,setup,contact)
     trails.tick(car,isPaved)
-    laps = Math.max(laps,Math.floor(car.index/road.length))
+    laps.tick(car)
     // Bias the view toward travel during a slide without flipping in reverse.
     const forward = car.vx*Math.sin(car.yaw)-car.vz*Math.cos(car.yaw)
     const sideways = car.vx*Math.cos(car.yaw)+car.vz*Math.sin(car.yaw)
@@ -200,7 +233,7 @@ renderer.setAnimationLoop(time => {
   pressure.style.transform = 'scaleX('+car.pressure+')'
   absLight.classList.toggle('active',car.absActive)
   trails.update(elapsed,renderer.domElement.height)
-  audio.update(car,isPaved,contact)
+  audio.update(car,isPaved,contact,setup.engine)
   poseCar(car,elapsed)
   orbit.update(car.x,car.z,chase,elapsed,pad,body.position.y,groundHeight,grade)
   const kmh = speed(car)*3.6
@@ -212,6 +245,6 @@ renderer.setAnimationLoop(time => {
   rpm.textContent = String(Math.round(car.rpm/50)*50)
   bar.style.transform = 'scaleX('+Math.min(1,car.rpm/setup.redline)+')'
   bar.style.backgroundColor = car.rpm>=setup.shiftRpm-500 ? '#ff502d' : '#ffce85'
-  lap.textContent = 'Vuelta ' + (laps+1)
+  showLaps(laps)
   renderer.render(scene,camera)
 })

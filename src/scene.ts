@@ -3,7 +3,7 @@ import { surfaceTexture } from './surfaces.ts'
 import { plantCoast } from './vegetation.ts'
 import { buildCoast, drivingHeight, grade, verge } from './terrain.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { axleCentre, imperoUrl, rigImpero } from './impero.ts'
+import { axleCentre, imperoUrl, rigImpero, exhaustRig } from './impero.ts'
 import * as T from 'three'
 import { heading, road, halfWidth, shoulder } from './drive.ts'
 
@@ -112,6 +112,8 @@ for(let i=0;i<20;i++) for(let j=0;j<2;j++) {
 const [model,focus] = await Promise.all([
   new GLTFLoader().loadAsync(imperoUrl),plantCoast(scene)
 ])
+export const displayCar = model.scene.clone()
+export const setExhaust = exhaustRig(model.scene)
 const rig = rigImpero(model.scene)
 export const body = rig.body
 scene.add(body)
@@ -138,7 +140,7 @@ canvas.width = canvas.height = 128
 const ctx = canvas.getContext('2d')!
 ctx.filter = 'blur(6px)'
 ctx.fillRect(13,10,102,108)
-const shadow = new T.Mesh(new T.PlaneGeometry(2.6,4.9),
+export const shadow = new T.Mesh(new T.PlaneGeometry(2.6,4.9),
   new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,opacity:.58,depthWrite:false}))
 shadow.rotation.x = -Math.PI/2
 shadow.position.set(-.09,.044,axleCentre+.07)

@@ -62,7 +62,7 @@ def inspect_model(path):
                 triangles.append((node['name'],doc['materials'][p['material']]['name'],[xyz[k] for k in ids[i:i+3]]))
     assert len(triangles)<=5000
     print(len(triangles),'triangles')
-    if path.parent in (folder,folder/'v6'):
+    if path.parent in (folder,folder/'v9'):
         for name,side,low,peak in glass_sections(triangles):
             print(f'{name} side {side}: glass offsets {low:.2f} to {peak:.2f} mm')
             if path==folder/'impero.glb':
@@ -139,7 +139,7 @@ if __name__=='__main__':
         _,label,_,points=group
         print(group[0],label,stats([group])[1],[round(v-r,1) if v is not None else None for q,r,v in points])
     if len(sys.argv)==1:
-        baseline,_=inspect_model(folder/'v6/impero.glb')
+        baseline,_=inspect_model(folder/'v9/impero.glb')
         rows=[]
         for i,(before,after) in enumerate(zip(baseline,current)):
             view,label,edge,points=after
@@ -147,7 +147,7 @@ if __name__=='__main__':
             for (q,r,v),(line,target,old) in zip(points,before[3]):
                 assert (line,target)==(q,r) and v is not None and old is not None
                 rows.append([view,label,edge,q,r,old,v,i>=legacy])
-        for name,groups in [('V6',baseline),('V7',current)]:
+        for name,groups in [('V9',baseline),('V10',current)]:
             print(name,'original',stats(groups[:legacy]),'additional',stats(groups[legacy:]))
         (folder/'measurements.json').write_text(json.dumps(rows,ensure_ascii=False))
     else:

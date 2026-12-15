@@ -11,6 +11,25 @@
     aside,footer,section { position:fixed; background:#18191ada; padding:12px 16px; border-left:5px solid #ff4624 }
     aside { top:4%; left:3%; text-transform:uppercase; letter-spacing:2px }
     #fps { position:absolute; top:calc(100% + 5px); left:-5px; background:#18191ada; padding:5px 9px; font:700 12px monospace; letter-spacing:1px; white-space:nowrap; pointer-events:none }
+    #timing { position:absolute; left:-5px; top:calc(100% + 35px); background:#18191ada; pointer-events:none; font:700 14px monospace; letter-spacing:0; width:182px }
+    #timing > div,#timing li { display:flex; align-items:center; justify-content:space-between; padding:6px 10px; white-space:nowrap }
+    #timing > div { font-size:17px }
+    #timing span { font:bold 10px Arial; letter-spacing:.6px; color:#d5d4ce }
+    #timing > div span { color:#ffb98a }
+    #lapHistory { list-style:none; margin:0; padding:0 }
+    #lapHistory li { border-top:1px solid #ffffff24 }
+    #lapHistory .best,#lapHistory .best span { color:#88ebd6 }
+    #lapHistory .best { background:#79f1d514; box-shadow:inset 3px 0 #88ebd6 }
+    @media(max-width:620px) {
+      #timing { width:151px; font-size:12px }
+      #timing > div,#timing li { padding:5px }
+      #timing > div { font-size:14px }
+      #timing span { font-size:9px }
+    }
+    @media(max-height:460px) {
+      #timing > div,#timing li { padding-block:2px }
+      body:has(#lapHistory li:nth-child(3)) > footer { display:none }
+    }
     b { font-style:italic; font-size:21px; letter-spacing:-1px; margin-right:16px }
     footer { max-width:35%; bottom:4%; left:3%; font-size:clamp(11px,1.1vw,15px); line-height:1.75 }
     section { bottom:4%; right:3%; font-style:italic; font-size:15px; border:none; border-bottom:5px solid #ff4624 }
@@ -68,12 +87,44 @@
   </style>
 </head>
 <body>
-  <aside><b>WRALLY</b> Costa Brava · <span id="lap">Vuelta 1</span><span id="fps">— FPS</span></aside>
+  <aside><b>WRALLY</b> Costa Brava · <span id="lap">Vuelta 1</span><span id="fps">— FPS</span>
+    <div id="timing">
+      <div><span>Actual</span><div id="lapTime" role="timer">0:00.000</div></div>
+      <ol id="lapHistory" aria-label="Tiempos por vuelta"></ol>
+    </div>
+  </aside>
   <div class="surface" role="group" aria-label="Superficie de pista">
     <button id="gravel" aria-pressed="true">Tierra</button>
     <button id="asphalt" aria-pressed="false">Asfalto</button>
     <kbd title="Cambiar superficie">T</kbd>
   </div>
+  <button id="motorButton" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 20" aria-hidden="true"><path d="M6 5h10l3 4h3v7h-3v-3h-2v5H9l-3-4H3V7h3zM8 2h7m-3 0v3M1 7v7"/></svg>
+    Motor <span id="currentMotor"></span><kbd>M</kbd>
+  </button>
+  <dialog id="garage" aria-labelledby="garageTitle">
+    <div id="bench">
+      <header><h1 id="garageTitle">Motor</h1><h2>McMillan Impero</h2></header>
+      <div id="choices" role="group" aria-label="Motorización"></div>
+      <div id="peaks">
+        <div>Par máximo<output id="nm"></output><span id="nmRpm"></span></div>
+        <div>Potencia máxima<output id="cv"></output><span id="cvRpm"></span></div>
+      </div>
+      <figure>
+        <figcaption>Plena carga · RPM × 1000</figcaption>
+        <svg id="chart" viewBox="0 0 360 174" role="img" aria-label="Curvas de par en Nm y potencia en CV"></svg>
+      </figure>
+      <div id="pipes">
+        <h2>Escape</h2>
+        <select id="layout" aria-label="Disposición del escape">
+          <option value="left">Izquierdo</option><option value="right">Derecho</option><option value="dual">Doble lateral</option>
+        </select>
+        <label>Diámetro<input id="diameter" type="range" min="80" max="140" step="2"><output id="mm"></output></label>
+      </div>
+      <footer><button id="resume">Volver a pista <kbd>M</kbd></button></footer>
+    </div>
+    <div id="showroom"><div>McMillan<b>Impero</b></div><p>Arrastra para girar el coche</p></div>
+  </dialog>
   <details>
     <summary>Cuadro, sonido y ayudas</summary>
     <form id="settings">
