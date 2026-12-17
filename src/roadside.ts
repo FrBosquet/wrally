@@ -37,6 +37,8 @@ for(let i=0;i<road.length;i+=2) {
   const {offset,radius} = inlandRock(i,0)
   obstacles.push({...roadsidePoint(i,offset),dx:0,dz:0,length:0,radius:radius*.87})
 }
+// The steel start-line gantry posts stay put. Marker posts are in posts.ts.
+for(const side of [-1,1]) obstacles.push({...roadsidePoint(0,side*5.6),dx:0,dz:0,length:0,radius:.16})
 
 // Static broad phase. The car is represented by three overlapping discs.
 const nearby = road.map(p=>obstacles.filter(o=>Math.abs(p.x-o.x)<22 && Math.abs(p.z-o.z)<22))

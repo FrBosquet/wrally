@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { axleCentre, imperoUrl, rigImpero, exhaustRig } from './impero.ts'
 import * as T from 'three'
 import { heading, road, halfWidth, shoulder } from './drive.ts'
+import { layout, POST, type Posts } from './posts.ts'
 
 export const scene = new T.Scene()
 scene.background = new T.Color(0xa7d7eb)
@@ -72,8 +73,8 @@ export function showAsphalt(paved:boolean) {
 
 buildWalls(scene,grade)
 
-// Batch the repeated roadside markers.
-const props = new T.InstancedMesh(cube,new T.MeshLambertMaterial(),1500)
+// The start-line posts are fixed. The marker posts are knockable (posts.ts).
+const props = new T.InstancedMesh(cube,new T.MeshLambertMaterial(),4)
 const dummy = new T.Object3D()
 let count = 0
 function prop(i:number,offset:number,color:number,w:number,h:number,d:number,y:number) {
@@ -87,16 +88,67 @@ function prop(i:number,offset:number,color:number,w:number,h:number,d:number,y:n
   props.setColorAt(count++,new T.Color(color))
 }
 for (const side of [-1,1]) {
-  for(let i=10;i<road.length;i+=16) {
-    prop(i,side*5.9,0xfff1cc,.24,1,.24,.46)
-    prop(i,side*5.9,0xd43a1c,.25,.23,.25,.79)
-  }
   prop(0,side*5.6,0x28272a,.28,3,.28,1.5)
   prop(0,side*5.6,0xc82213,.32,1,.32,2.5)
 }
 props.count = count
 props.castShadow = props.receiveShadow = true
 scene.add(props)
+
+// Marker posts and their caps share one batch. They stay out of the static
+// sun map, which is not redrawn, and instead cast a shadow flattened onto the
+// ground beneath them along the sun's direction.
+const markers = new T.InstancedMesh(cube,new T.MeshLambertMaterial(),layout.length*2)
+markers.receiveShadow = true
+const shades = new T.InstancedMesh(cube,new T.MeshBasicMaterial({
+  color:0x1d2a3a,transparent:true,opacity:.42,depthWrite:false,
+  polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4
+}),layout.length)
+// Only the faces turned to the sun, so every shadow pixel is darkened once.
+shades.material.side = T.FrontSide
+const post = new T.Color(0xfff1cc), cap = new T.Color(0xd43a1c)
+for(let k=0;k<layout.length;k++) {
+  markers.setColorAt(2*k,post)
+  markers.setColorAt(2*k+1,cap)
+}
+// Flying posts leave the bounds computed for the first frame.
+markers.frustumCulled = shades.frustumCulled = false
+scene.add(markers,shades)
+const light = sun.position.clone().sub(sun.target.position).normalize().negate()
+const place = new T.Vector3(), turn = new T.Quaternion(), turnBefore = new T.Quaternion()
+const size = new T.Vector3(), lift = new T.Vector3(), matrix = new T.Matrix4(), flatten = new T.Matrix4()
+let drawn = -1
+// Draw the posts between the last two physics steps.
+export function drawPosts(posts:Posts,alpha:number) {
+  if(posts.version===drawn && !posts.anyFlying) return
+  drawn = posts.version
+  const {pose,last,floor} = posts
+  for(let k=0;k<posts.count;k++) {
+    const o = k*7
+    const f = posts.flying(k) ? alpha : 1
+    place.set(last[o],last[o+1],last[o+2]).lerp(lift.set(pose[o],pose[o+1],pose[o+2]),f)
+    turnBefore.fromArray(last,o+3)
+    turn.fromArray(pose,o+3)
+    turnBefore.slerp(turn,f)
+    matrix.compose(place,turnBefore,size.set(POST.width,POST.height,POST.width))
+    markers.setMatrixAt(2*k,matrix)
+    // Project onto the ground plane y = h + sx*(x-x0) + sz*(z-z0) along the light.
+    const h = floor[k*3]+.02, sx = floor[k*3+1], sz = floor[k*3+2]
+    const nx = -sx, nz = -sz, c = h-sx*pose[o]-sz*pose[o+2]
+    const dot = nx*light.x+light.y+nz*light.z
+    flatten.set(
+      1-light.x*nx/dot,-light.x/dot,-light.x*nz/dot,light.x*c/dot,
+      -light.y*nx/dot,1-light.y/dot,-light.y*nz/dot,light.y*c/dot,
+      -light.z*nx/dot,-light.z/dot,1-light.z*nz/dot,light.z*c/dot,
+      0,0,0,1)
+    shades.setMatrixAt(k,flatten.multiply(matrix))
+    lift.set(0,POST.cap.lift,0).applyQuaternion(turnBefore).add(place)
+    matrix.compose(lift,turnBefore,size.set(POST.cap.width,POST.cap.height,POST.cap.width))
+    markers.setMatrixAt(2*k+1,matrix)
+  }
+  markers.instanceMatrix.needsUpdate = shades.instanceMatrix.needsUpdate = true
+}
+
 const line = new T.Group()
 line.rotation.y = -heading(0)
 scene.add(line)
@@ -147,7 +199,7 @@ shadow.position.set(-.09,.044,axleCentre+.07)
 body.add(shadow)
 
 let pitch = 0, roll = 0
-export function poseCar(car:import('./drive.ts').Car, elapsed:number) {
+export function poseCar(car:import('./drive.ts').Car, elapsed:number, handbrake=false) {
   const {x,z,yaw,offset} = car
   const s = Math.sin(yaw), k = Math.cos(yaw)
   const height = (dx:number,dz:number) => drivingHeight(x+dx,z+dz,offset)
@@ -164,7 +216,7 @@ export function poseCar(car:import('./drive.ts').Car, elapsed:number) {
   focus.copy(body.position)
   focus.y += .7
   body.rotation.set(pitch,-yaw,roll,'YXZ')
-  rig.animate(car,elapsed)
+  rig.animate(car,elapsed,handbrake)
   // Leave the contact shadow on the ground, fading and spreading with height.
   const ground = height(0,0), clearance = Math.max(0,car.y-ground)
   shadow.position.y = .044-clearance

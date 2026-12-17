@@ -11,8 +11,9 @@ import { gamepad, readControls } from './controls.ts'
 import { padRumble } from './rumble.ts'
 import { gravel, asphalt } from './vehicle.ts'
 import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
-import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt } from './scene.ts'
-import { dt, speed, start, step, type Car } from './drive.ts'
+import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt, drawPosts } from './scene.ts'
+import { createPosts } from './posts.ts'
+import { dt, inReverse, speed, start, step, type Car } from './drive.ts'
 import { blend, capture, pose } from './interpolation.ts'
 import { stage } from './loading.ts'
 
@@ -151,6 +152,7 @@ await renderer.compileAsync(scene,camera)
 
 const keys = new Set<string>()
 let car = start(), chase = car.yaw, laps = lapSession()
+const posts = createPosts(), eye = {x:0,z:0,fx:0,fz:0}
 // Draw a blend of the last two physics steps. ?interpolate=0 draws the latest step.
 const interpolate = new URLSearchParams(location.search).get('interpolate')!=='0'
 const before = capture(car,chase,pose()), after = pose(), shown = pose()
@@ -190,7 +192,10 @@ window.addEventListener('keydown', e => {
   }
   keys.add(e.code)
   if(e.code === 'KeyR' || e.code === 'Enter') {
-    if(e.code === 'Enter') laps = lapSession()
+    if(e.code === 'Enter') {
+      laps = lapSession()
+      posts.reset()
+    }
     car = start(e.code === 'Enter' ? 0 : car.index)
     chase = car.yaw
     capture(car,chase,before)
@@ -243,10 +248,11 @@ renderer.setAnimationLoop(time => {
   audioHint.hidden = audio.active
   const input = readControls(keys,pad)
   const contact = {normal:0,tangent:0}
-  let landing = 0
+  let landing = 0, knock = 0
   while(pending >= dt) {
     capture(car,chase,before)
     step(car,input,setup,contact)
+    knock = Math.max(knock,posts.tick(car))
     trails.tick(car,isPaved)
     laps.tick(car)
     landing = Math.max(landing,car.landing)
@@ -257,7 +263,7 @@ renderer.setAnimationLoop(time => {
     chase += Math.atan2(Math.sin(delta),Math.cos(delta))*dt*5
     pending -= dt
   }
-  rumble.update(pad,{impact:contact.normal,scrape:contact.tangent,landing,abs:car.absActive},vibration.valueAsNumber/100,time)
+  rumble.update(pad,{impact:Math.max(contact.normal,.3*knock),scrape:contact.tangent,landing,abs:car.absActive},vibration.valueAsNumber/100,time)
   pressure.style.transform = 'scaleX('+car.pressure+')'
   absLight.classList.toggle('active',car.absActive)
   trails.update(elapsed,renderer.domElement.height)
@@ -268,6 +274,7 @@ renderer.setAnimationLoop(time => {
     behind:(oz*Math.cos(car.yaw)-ox*Math.sin(car.yaw))/reach,
     side:(ox*Math.cos(car.yaw)+oz*Math.sin(car.yaw))/reach
   })
+  audio.knock(knock)
   // Only the drawn car and camera use the blend. Sound, laps, trails and HUD read the simulation.
   let drawn = car, drawnChase = chase
   if(interpolate) {
@@ -276,13 +283,20 @@ renderer.setAnimationLoop(time => {
     drawnChase = shown.chase
   }
   // Follow the ground, not the car, so a jump lifts the car in the frame.
-  const ground = poseCar(drawn,elapsed)
+  const ground = poseCar(drawn,elapsed,input.slide)
   orbit.update(drawn.x,drawn.z,drawnChase,elapsed,pad,ground,groundHeight,grade)
+  camera.updateMatrixWorld()
+  const look = camera.matrixWorld.elements
+  eye.x = camera.position.x
+  eye.z = camera.position.z
+  eye.fx = -look[8]
+  eye.fz = -look[10]
+  posts.respawn(car,eye)
+  drawPosts(posts,interpolate ? pending/dt : 1)
   const kmh = speed(car)*3.6
   if(analog) updateGauges(car.rpm,kmh)
   readout.textContent = String(Math.round(kmh))
-  const forward = car.vx*Math.sin(car.yaw)-car.vz*Math.cos(car.yaw)
-  gear.textContent = forward < -.15 || (car.gas<0 && forward<=.15) ? 'R' : String(car.gear+1)
+  gear.textContent = inReverse(car) ? 'R' : String(car.gear+1)
   analogGear.textContent = gear.textContent
   rpm.textContent = String(Math.round(car.rpm/50)*50)
   bar.style.transform = 'scaleX('+Math.min(1,car.rpm/setup.redline)+')'
