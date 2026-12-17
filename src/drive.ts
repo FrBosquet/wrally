@@ -13,6 +13,11 @@ export type Car = ReturnType<typeof start>
 export function speed(c:Car) {
   return Math.hypot(c.vx,c.vz)
 }
+// Reverse is engaged while rolling backwards or while reverse throttle is held.
+export function inReverse(c:Car) {
+  const forward = c.vx*Math.sin(c.yaw)-c.vz*Math.cos(c.yaw)
+  return forward < -.15 || (c.gas<0 && forward<=.15)
+}
 
 // Distance to the centreline, projected onto nearby segments to avoid a
 // scalloped edge between metre samples.

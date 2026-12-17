@@ -11,7 +11,7 @@ import { gamepad, readControls } from './controls.ts'
 import { gravel, asphalt } from './vehicle.ts'
 import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
 import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt } from './scene.ts'
-import { dt, speed, start, step, type Car } from './drive.ts'
+import { dt, inReverse, speed, start, step, type Car } from './drive.ts'
 import { blend, capture, pose } from './interpolation.ts'
 import { stage } from './loading.ts'
 
@@ -266,13 +266,12 @@ renderer.setAnimationLoop(time => {
     drawnChase = shown.chase
   }
   // Follow the ground, not the car, so a jump lifts the car in the frame.
-  const ground = poseCar(drawn,elapsed)
+  const ground = poseCar(drawn,elapsed,input.slide)
   orbit.update(drawn.x,drawn.z,drawnChase,elapsed,pad,ground,groundHeight,grade)
   const kmh = speed(car)*3.6
   if(analog) updateGauges(car.rpm,kmh)
   readout.textContent = String(Math.round(kmh))
-  const forward = car.vx*Math.sin(car.yaw)-car.vz*Math.cos(car.yaw)
-  gear.textContent = forward < -.15 || (car.gas<0 && forward<=.15) ? 'R' : String(car.gear+1)
+  gear.textContent = inReverse(car) ? 'R' : String(car.gear+1)
   analogGear.textContent = gear.textContent
   rpm.textContent = String(Math.round(car.rpm/50)*50)
   bar.style.transform = 'scaleX('+Math.min(1,car.rpm/setup.redline)+')'

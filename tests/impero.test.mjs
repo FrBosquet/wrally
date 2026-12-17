@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Group,Vector3} from 'three'
-import {imperoUrl,rigImpero,axleCentre} from '../src/impero.ts'
+import {Group,Vector3,Mesh,MeshStandardMaterial,Texture,BufferGeometry,Float32BufferAttribute} from 'three'
+import {imperoUrl,rigImpero,axleCentre,lensMask,lampTarget,lampLevel,brakeThreshold} from '../src/impero.ts'
 import {start} from '../src/drive.ts'
 
 test('Impero export keeps all four hubs aligned during steering, spin and body roll',()=>{
@@ -32,4 +32,71 @@ test('Impero export keeps all four hubs aligned during steering, spin and body r
     const p = wheel.getWorldPosition(new Vector3())
     assert.ok(p.distanceTo(new Vector3(i%2 ? .824 : -.824,.32,axleCentre+(i<2 ? -1.29 : 1.29)))<.001)
   }
+})
+
+// Texels sampled from the Impero tail texture: amber indicator, red lenses,
+// the pinker upper red lens, the white reverse lens and the dark housing.
+const texel = {amber:[222,102,2],red:[192,35,31],pink:[154,51,49],white:[181,165,156],housing:[29,26,26]}
+function rgba(...colours) {
+  return Uint8ClampedArray.from(colours.flatMap(c=>[...c,255]))
+}
+
+test('Tail lamp mask lights red lenses for braking and the white lens for reverse',()=>{
+  const mask = lensMask(rgba(texel.amber,texel.red,texel.pink,texel.white,texel.housing))
+  const [amber,red,pink,white,housing] = [0,1,2,3,4].map(i=>[mask[i*4],mask[i*4+1]])
+  assert.deepEqual(amber,[0,0])
+  assert.deepEqual(housing,[0,0])
+  assert.ok(red[0]>200 && red[1]===0)
+  assert.ok(pink[0]>150 && pink[1]===0)
+  assert.ok(white[0]===0 && white[1]===255)
+})
+
+test('Lamps switch on above light pedal pressure or with the handbrake and fade smoothly',()=>{
+  assert.equal(lampTarget(0,false),0)
+  assert.equal(lampTarget(brakeThreshold/2,false),0)
+  assert.equal(lampTarget(.3,false),1)
+  assert.equal(lampTarget(0,true),1)
+  let level = 0
+  for(let t=0;t<.016;t+=1/120) level = lampLevel(level,1,1/120)
+  assert.ok(level>.3 && level<.6)
+  for(let t=0;t<.1;t+=1/120) level = lampLevel(level,1,1/120)
+  assert.ok(level>.97)
+  level = lampLevel(level,0,.016)
+  assert.ok(level>.7 && level<.9)
+})
+
+test('The driven Impero gets its own tail lamp material and garage clones keep the original',()=>{
+  const map = new Texture({data:rgba(texel.amber,texel.red,texel.white,texel.housing),width:4,height:1})
+  const tail = new MeshStandardMaterial({name:'Tail',map})
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position',new Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3))
+  geometry.setAttribute('uv',new Float32BufferAttribute([0,0,1,0,0,1],2))
+  const model = new Group()
+  model.add(new Mesh(geometry,tail))
+  for(const id of ['FL','FR','RL','RR']) {
+    const wheel = new Group()
+    wheel.name = 'Wheel_'+id
+    model.add(wheel)
+  }
+  const garage = model.clone()
+  const {animate,lamps} = rigImpero(model)
+  const lamp = model.children[0].material
+  assert.notEqual(lamp,tail)
+  assert.equal(garage.children[0].material,tail)
+  assert.equal(tail.emissiveMap,null)
+  assert.ok(lamp.emissiveMap)
+  // The shader patch reads both mask channels through shared uniforms.
+  const shader = {uniforms:{},fragmentShader:'void main() {\n#include <emissivemap_fragment>\n}'}
+  lamp.onBeforeCompile(shader)
+  assert.match(shader.fragmentShader,/brakeRadiance\*lampMask\.r\+reverseRadiance\*lampMask\.g/)
+  const key = lamp.customProgramCacheKey()
+  const car = start()
+  animate(Object.assign(car,{pressure:1}),.5)
+  assert.ok(shader.uniforms.brakeRadiance.value.r>2)
+  assert.equal(shader.uniforms.reverseRadiance.value.r,0)
+  animate(Object.assign(car,{pressure:0,gas:-.5}),.5)
+  assert.ok(shader.uniforms.brakeRadiance.value.r<.01)
+  assert.ok(shader.uniforms.reverseRadiance.value.g>1)
+  assert.equal(lamp.customProgramCacheKey(),key)
+  assert.ok(lamps.material===lamp)
 })

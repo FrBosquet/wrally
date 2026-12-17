@@ -1,9 +1,180 @@
 import * as T from 'three'
 import { gravel } from './vehicle.ts'
-import type { Car } from './drive.ts'
+import { inReverse, type Car } from './drive.ts'
 
 export const imperoUrl = new URL('../cars/mcmillan/1986 Impero/models/impero.glb',import.meta.url).href
 export const axleCentre = gravel.wheelbase*(gravel.frontWeight-.5)
+
+// Lamps switch on like a filament: they rise in about 25 ms and fade in
+// about 70 ms. Brake lamps light above a light pedal touch or with the handbrake.
+export const brakeThreshold = .05
+export const brakeGlow = 2.2
+export const reverseGlow = 1.3
+export function lampTarget(pressure:number,handbrake:boolean) {
+  return handbrake || pressure>brakeThreshold ? 1 : 0
+}
+export function lampLevel(level:number,target:number,elapsed:number) {
+  const tau = target>level ? .025 : .07
+  return target+(level-target)*Math.exp(-elapsed/tau)
+}
+
+// The tail texture shows the whole lamp: amber indicator, red lenses and a
+// white reverse lens. The mask keeps the red lenses in its red channel and the
+// reverse lens in its green channel. Red lenses are saturated with green close
+// to blue. Amber carries far more green than blue. The reverse lens is bright
+// and unsaturated.
+export function lensMask(rgba:ArrayLike<number>) {
+  const mask = new Uint8ClampedArray(rgba.length)
+  const unit = (n:number)=>Math.max(0,Math.min(1,n))
+  for(let i=0;i<rgba.length;i+=4) {
+    const r = rgba[i], g = rgba[i+1], b = rgba[i+2], top = Math.max(r,1)
+    const saturation = (r-Math.min(g,b))/top
+    const red = unit(((r-Math.max(g,b))/top-.35)/.2)*unit((.2-(g-b)/top)/.1)*unit((r-60)/40)
+    const white = unit((.25-saturation)/.1)*unit((Math.min(r,g,b)-90)/40)
+    mask[i] = Math.round(255*red*(.6+.4*r/255))
+    mask[i+1] = Math.round(255*white)
+    mask[i+3] = 255
+  }
+  return mask
+}
+
+// Read texels from a decoded image, or from a DataTexture-style RGBA buffer.
+function texels(image:any):Uint8ClampedArray|undefined {
+  if(!image?.width || !image?.height) return
+  if(image.data?.length===image.width*image.height*4) return Uint8ClampedArray.from(image.data)
+  if(typeof document==='undefined') return
+  const canvas = document.createElement('canvas')
+  canvas.width = image.width
+  canvas.height = image.height
+  const ctx = canvas.getContext('2d',{willReadFrequently:true})
+  if(!ctx) return
+  ctx.drawImage(image,0,0)
+  return ctx.getImageData(0,0,image.width,image.height).data
+}
+
+// Mask-weighted centre of one lens on each side of the car, found by sampling
+// every tail triangle in its texture space.
+function lensCentres(geometry:T.BufferGeometry,mask:Uint8ClampedArray,width:number,height:number,channel:number) {
+  const position = geometry.getAttribute('position'), uv = geometry.getAttribute('uv')
+  const count = geometry.index?.count ?? position.count
+  const vertex = (n:number)=>geometry.index ? geometry.index.getX(n) : n
+  const sides = [-1,1].map(()=>({sum:new T.Vector3(),weight:0}))
+  const p = new T.Vector3(), corner = [new T.Vector3(),new T.Vector3(),new T.Vector3()]
+  const steps = 6
+  for(let n=0;n+2<count;n+=3) {
+    const ids = [vertex(n),vertex(n+1),vertex(n+2)]
+    ids.forEach((id,k)=>corner[k].fromBufferAttribute(position,id))
+    for(let i=0;i<steps;i++) for(let j=0;i+j<steps;j++) {
+      const b1 = (i+1/3)/steps, b2 = (j+1/3)/steps, b0 = 1-b1-b2
+      if(b0<0) continue
+      const u = b0*uv.getX(ids[0])+b1*uv.getX(ids[1])+b2*uv.getX(ids[2])
+      const v = b0*uv.getY(ids[0])+b1*uv.getY(ids[1])+b2*uv.getY(ids[2])
+      const x = Math.min(width-1,Math.max(0,Math.floor(u*width)))
+      const y = Math.min(height-1,Math.max(0,Math.floor(v*height)))
+      const weight = mask[(y*width+x)*4+channel]/255
+      if(!weight) continue
+      p.set(0,0,0).addScaledVector(corner[0],b0).addScaledVector(corner[1],b1).addScaledVector(corner[2],b2)
+      const side = sides[p.x<0 ? 0 : 1]
+      side.sum.addScaledVector(p,weight)
+      side.weight += weight
+    }
+  }
+  return sides.filter(side=>side.weight>0).map(side=>side.sum.divideScalar(side.weight))
+}
+
+// A soft additive halo stands in for bloom, which the renderer does not use.
+function haloTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 64
+  const ctx = canvas.getContext('2d')!
+  const glow = ctx.createRadialGradient(32,32,0,32,32,32)
+  glow.addColorStop(0,'rgba(255,255,255,1)')
+  glow.addColorStop(.25,'rgba(255,255,255,.45)')
+  glow.addColorStop(1,'rgba(255,255,255,0)')
+  ctx.fillStyle = glow
+  ctx.fillRect(0,0,64,64)
+  const texture = new T.CanvasTexture(canvas)
+  texture.colorSpace = T.SRGBColorSpace
+  return texture
+}
+
+const brakeColour = new T.Color(1,.012,.008)
+const reverseColour = new T.Color(1,.93,.82)
+
+// Give the driven car its own tail material so clones such as the garage
+// preview keep the original. The mask, shader patch and halos exist before the
+// first render and only uniform values change, so lamps never build a program.
+function tailLamps(model:T.Object3D) {
+  let lamp:T.MeshStandardMaterial|undefined
+  const brake = {value:new T.Color(0,0,0)}, reverse = {value:new T.Color(0,0,0)}
+  const halos:{material:T.SpriteMaterial,peak:number}[] = []
+  model.traverse(part=>{
+    if(!(part instanceof T.Mesh) || part.material.name!=='Tail') return
+    if(!lamp) {
+      const source = part.material as T.MeshStandardMaterial
+      const pixels = texels(source.map?.image)
+      lamp = source.clone()
+      if(!source.map || !pixels) {
+        console.warn('Impero tail texture is unreadable. Its lamps stay dark.')
+      } else {
+        const {width,height} = source.map.image as {width:number,height:number}
+        const lens = lensMask(pixels)
+        const mask = new T.DataTexture(lens,width,height)
+        // Match the source sampling: nearest texels, clamped, no Y flip.
+        for(const key of ['wrapS','wrapT','magFilter','minFilter','flipY','channel'] as const) {
+          (mask as any)[key] = source.map[key]
+        }
+        mask.generateMipmaps = false
+        mask.needsUpdate = true
+        lamp.emissiveMap = mask
+        lamp.emissive.setRGB(1,1,1)
+        // Each mask channel gets its own radiance, so brake and reverse lamps
+        // switch independently within one material.
+        lamp.onBeforeCompile = shader=>{
+          shader.uniforms.brakeRadiance = brake
+          shader.uniforms.reverseRadiance = reverse
+          shader.fragmentShader = 'uniform vec3 brakeRadiance;\nuniform vec3 reverseRadiance;\n'+
+            shader.fragmentShader.replace('#include <emissivemap_fragment>',
+              `vec4 lampMask = texture2D( emissiveMap, vEmissiveMapUv );
+              totalEmissiveRadiance = brakeRadiance*lampMask.r+reverseRadiance*lampMask.g;`)
+        }
+        lamp.customProgramCacheKey = ()=>'impero-tail-lamps'
+        if(typeof document!=='undefined') {
+          const texture = haloTexture()
+          for(const [channel,colour,peak,size] of [[0,0xff2a1a,.55,.42],[1,0xfff1dc,.4,.3]] as const) {
+            const material = new T.SpriteMaterial({map:texture,color:colour,blending:T.AdditiveBlending,
+              transparent:true,depthWrite:false,opacity:0})
+            halos.push({material,peak})
+            for(const centre of lensCentres(part.geometry,lens,width,height,channel)) {
+              const sprite = new T.Sprite(material)
+              sprite.name = channel ? 'ReverseHalo' : 'BrakeHalo'
+              // Sit just behind the lens so the body hides it from the front.
+              sprite.position.copy(centre).add(new T.Vector3(0,0,.06))
+              sprite.scale.setScalar(size)
+              part.add(sprite)
+            }
+          }
+        }
+      }
+    }
+    part.material = lamp
+  })
+  let braking = 0, reversing = 0
+  return {
+    material:lamp,
+    update(pressure:number,handbrake:boolean,backwards:boolean,elapsed:number) {
+      braking = lampLevel(braking,lampTarget(pressure,handbrake),elapsed)
+      reversing = lampLevel(reversing,backwards ? 1 : 0,elapsed)
+      brake.value.copy(brakeColour).multiplyScalar(brakeGlow*braking)
+      reverse.value.copy(reverseColour).multiplyScalar(reverseGlow*reversing)
+      if(halos.length) {
+        halos[0].material.opacity = halos[0].peak*braking
+        halos[1].material.opacity = halos[1].peak*reversing
+      }
+      return {braking,reversing}
+    }
+  }
+}
 
 export function rigImpero(model:T.Group) {
   model.traverse(part=>{
@@ -11,6 +182,7 @@ export function rigImpero(model:T.Group) {
     part.receiveShadow = true
     if(part.material.transparent) part.material.depthWrite = false
   })
+  const lamps = tailLamps(model)
   const body = new T.Group()
   const sprung = new T.Group()
   sprung.position.set(0,.38,axleCentre)
@@ -35,7 +207,8 @@ export function rigImpero(model:T.Group) {
     hub.position.z += axleCentre-midpoint
     hub.position.y += .01
   }
-  function animate(car:Car,elapsed:number) {
+  function animate(car:Car,elapsed:number,handbrake=false) {
+    lamps.update(car.pressure,handbrake,inReverse(car),elapsed)
     sprung.rotation.set(car.pitch,0,car.roll)
     // The body rises as a crest unloads the springs and sinks on a landing.
     sprung.position.y = .38+Math.max(-.07,Math.min(.05,(1-car.load)*.05))
@@ -44,7 +217,7 @@ export function rigImpero(model:T.Group) {
       wheel.rotation.x -= car[omega]*elapsed
     }
   }
-  return {body,animate}
+  return {body,animate,lamps}
 }
 
 // V7 exports the pipe in body coordinates with a 114 mm tip at (-.46,.244).
