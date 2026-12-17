@@ -17,7 +17,7 @@ export type View = {behind:number,side:number}
 export function tyreSound(car:Car,paved:boolean) {
   const velocity = speed(car)
   const road = wheelTerrain(car)
-  let dirt = 0, squeal = 0, loose = 0
+  let dirt = 0, squeal = 0, loose = 0, turf = 0
   function tyre(angle:number,slip:number,grass:number) {
     const fraction = paved ? grass : 1
     const lateral = unit((Math.abs(angle)-.075)*4)*unit(velocity/6)
@@ -26,12 +26,13 @@ export function tyreSound(car:Car,paved:boolean) {
     dirt += fraction*scrub
     squeal += (1-fraction)*scrub
     loose += fraction
+    turf += grass
   }
   tyre(car.frontSlip,car.frontLeftSlip,road.frontLeft)
   tyre(car.frontSlip,car.frontRightSlip,road.frontRight)
   tyre(car.rearSlip,car.leftSlip,road.rearLeft)
   tyre(car.rearSlip,car.rightSlip,road.rearRight)
-  return {roll:unit(velocity/28),loose:loose/4,dirt:Math.sqrt(dirt/4),squeal:Math.sqrt(squeal/4)}
+  return {roll:unit(velocity/28),loose:loose/4,grass:turf/4,dirt:Math.sqrt(dirt/4),squeal:Math.sqrt(squeal/4)}
 }
 
 // The car meeting a concrete block: a heavy body thump with a falling pitch,
@@ -399,6 +400,7 @@ export function createMix(ctx:BaseAudioContext) {
       set(p.get('dirt')!,t.dirt,.03)
       set(p.get('roll')!,t.roll,.05)
       set(p.get('loose')!,t.loose,.05)
+      set(p.get('grass')!,t.grass,.05)
     }
   }
   function volume(motor:number,wheels:number) {
