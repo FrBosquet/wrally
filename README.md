@@ -4,7 +4,7 @@ A keyboard-driven rally prototype on an 894 m gravel circuit. The first handoff 
 
 ## Run locally
 
-Use Node.js 24 and npm with a WebGL 2 desktop browser.
+Use Node.js 24 and npm with a WebGL 2 desktop browser. Models, Blender scenes and images are stored in [Git LFS](https://git-lfs.com). Install it before cloning, or run `git lfs pull` afterwards.
 
 ```sh
 npm ci
