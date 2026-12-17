@@ -28,7 +28,8 @@ Cross the line to continue into the next lap. The 42 cm shoulder blends gravel a
 
 ## Checks
 
-- `npm test` runs the fixed-step simulation in Node. It checks braking and reverse, handbrake slip and grip recovery, resetting across the lap line, and a complete automated lap at moderate speed.
+- `npm test` runs the fixed-step simulation in Node. It checks braking and reverse, handbrake slip and grip recovery, resetting across the lap line, climbs and descents, crests and jumps, and a complete automated lap at moderate speed.
+- GitHub Actions runs `npm test` and `npm run build` on pushes to main and on pull requests.
 - `npm run build` type-checks the source and writes a production bundle to `dist/`. Use `npm run preview` to serve it locally.
 - For a browser check, drive through the linked bends, slide and recover, resize the window, and restart. Check that the road stays visible as the car rotates and the HUD remains readable.
 
@@ -83,11 +84,15 @@ Choose **Digital** or **Analógico** in **Cuadro, sonido y ayudas**. The left an
 
 Vite bundles the current [McMillan Impero export](cars/mcmillen/impero/impero.glb) directly. Follow the [model workflow](cars/mcmillen/impero/README.md) to regenerate it. Reload the development page after exporting and rebuild for production.
 
-The model uses metres, Y up and the nose towards negative Z. Keep the four hub-centred nodes named Wheel_FL, Wheel_FR, Wheel_RL and Wheel_RR at the scene root. The game animates each wheel separately and applies pitch and roll to the remaining parts as a group. The original Costa assets remain available for reference.
+The model uses metres, Y up and the nose towards negative Z. Keep the four hub-centred nodes named Wheel_FL, Wheel_FR, Wheel_RL and Wheel_RR at the scene root. The game animates each wheel separately and applies pitch and roll to the remaining parts as a group.
 
 ## Coastal terrain
 
-The road follows a continuous world-space elevation profile from about 17 to 40 metres above sea level. The procedural mesh in [terrain.ts](src/terrain.ts) adds the interior slopes, limestone cliffs and shallow coastal waters. The car follows the grade visually and the camera uses terrain clearance during orbit. The handling simulation remains planar. Elevation does not add gravitational acceleration, or jumps. Automatic recovery remains at 13 metres from the centreline.
+The road follows a continuous world-space elevation profile from about 17 to 40 metres above sea level. The procedural mesh in [terrain.ts](src/terrain.ts) adds the interior slopes, limestone cliffs and shallow coastal waters. The camera uses terrain clearance during orbit. Automatic recovery remains at 13 metres from the centreline.
+
+Gravity pulls the car along the gradient, so climbs slow it and descents speed it up. A climb also moves load onto the driven rear wheels. A car at rest holds on a slope until it moves again. Crests lighten the tyres in proportion to speed squared, so the car runs wide over a brow taken quickly. When the ground drops away faster than gravity, the car leaves the ground and follows a ballistic arc. In the air the tyres carry no load, the body pitches with the trajectory, and the trails stop. Touchdown adds load in proportion to the closing speed and plays an impact above 1.2 m/s.
+
+Two jumps are shaped into the terrain. The bigger one sits on the sea straight and the smaller one comes before a bend. At 40 km/h the car rolls over the larger one. At 85 km/h it flies more than 12 metres. Tyre forces are still computed in the horizontal plane, and the wheels have no individual suspension travel.
 
 ## Mediterranean vegetation
 
