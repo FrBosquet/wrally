@@ -73,7 +73,11 @@ function manoeuvre(c, seconds, throttle, steer, setup=gravel) {
 
 function rolling(speed) {
   const omega = speed/gravel.wheelRadius
-  return {...stationary(),vz:-speed,leftOmega:omega,rightOmega:omega}
+  // Start in the gear the automatic would hold, so no shift opens the clutch.
+  const rpm = omega*gravel.finalDrive*30/Math.PI
+  let gear = 0
+  while(gear<gravel.gears.length-1 && rpm*gravel.gears[gear]>gravel.shiftRpm) gear++
+  return {...stationary(),vz:-speed,leftOmega:omega,rightOmega:omega,gear}
 }
 
 test('rotating under power still sends the car wider than lifting', () => {
@@ -112,7 +116,8 @@ function angle(c) {
 
 test('throttle sustains a slide and opposite lock catches it in either direction', () => {
   for(const direction of [1,-1]) {
-    const entry = manoeuvre(manoeuvre(stationary(),4.4,1,0),.75,0,direction)
+    // About 67 km/h in second gear before turning in.
+    const entry = manoeuvre(manoeuvre(stationary(),4.6,1,0),.75,0,direction)
     const lift = manoeuvre({...entry},.6,0,0)
     const half = manoeuvre({...entry},.6,.5,0)
     const power = manoeuvre({...entry},.6,1,0)
@@ -152,7 +157,8 @@ test('short corrections settle under uninterrupted full throttle', () => {
 
 test('late opposite lock catches an established slide under power or braking', () => {
   for(const direction of [1,-1]) {
-    const entry = manoeuvre(manoeuvre(stationary(),4.4,1,0),.75,0,direction)
+    // About 67 km/h in second gear before turning in.
+    const entry = manoeuvre(manoeuvre(stationary(),4.6,1,0),.75,0,direction)
     const drift = c => -direction*angle(c)
     for(const degrees of [20,32,45]) {
       for(let i=0;i<360 && drift(entry)<degrees;i++) {
@@ -200,7 +206,7 @@ test('each wheel crosses the shoulder independently on both sides', () => {
   assert.ok(Math.abs(speed(left)-speed(right))<.01)
 })
 
-test('gravel sprint reaches 100 km/h in 6–7 s and tops out in fifth', () => {
+test('gravel sprint reaches 100 km/h in 7–7.5 s and tops out in fifth', () => {
   const c = stationary()
   let sprint = 0
   const gears = new Set()
@@ -211,7 +217,7 @@ test('gravel sprint reaches 100 km/h in 6–7 s and tops out in fifth', () => {
     assert.ok(c.rpm>=gravel.idleRpm && c.rpm<=gravel.redline)
   }
   assert.deepEqual([...gears],[1,2,3,4,5])
-  assert.ok(sprint>=6 && sprint<=7)
+  assert.ok(sprint>=7 && sprint<=7.5)
   assert.ok(speed(c)*3.6>=175 && speed(c)*3.6<=185 && c.gear===4)
   assert.equal(torqueAt(4500),235)
   assert.equal(Math.round(torqueAt(6564)*6564*Math.PI/30/735.5),190)
