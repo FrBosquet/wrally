@@ -37,6 +37,8 @@ export function rigImpero(model:T.Group) {
   }
   function animate(car:Car,elapsed:number) {
     sprung.rotation.set(car.pitch,0,car.roll)
+    // The body rises as a crest unloads the springs and sinks on a landing.
+    sprung.position.y = .38+Math.max(-.07,Math.min(.05,(1-car.load)*.05))
     for(const {hub,wheel,front,omega} of wheels) {
       if(front) hub.rotation.y = -car.steer
       wheel.rotation.x -= car[omega]*elapsed

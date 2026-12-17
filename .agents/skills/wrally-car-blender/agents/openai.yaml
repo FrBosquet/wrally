@@ -1,0 +1,4 @@
+interface:
+  display_name: "WRALLY · Blender"
+  short_description: "Modela y revisa coches modulares de WRALLY"
+  default_prompt: "Usa $wrally-car-blender para modelar y revisar el coche desde su lámina."

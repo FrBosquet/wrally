@@ -3,6 +3,7 @@ import {asphalt, gravel, integrate, stationary, torqueAt} from '../src/vehicle.t
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {dt, halfWidth, heading, wheelTerrain, road, sample, speed, start, step} from '../src/drive.ts'
+import {jumps} from '../src/terrain.ts'
 
 function run(car, seconds, throttle, steer=0, slide=false) {
   for(let i=0;i<seconds/dt;i++) step(car,{throttle,steer,slide})
@@ -12,7 +13,8 @@ function run(car, seconds, throttle, steer=0, slide=false) {
 test('holding the brake keeps the car stopped until release and a new press', () => {
   const car = run(start(),3,1)
   assert.ok(speed(car)>12 && car.index>10)
-  run(car,1.5,-1)
+  // The start is downhill, so stopping takes longer than on level ground.
+  run(car,2,-1)
   assert.ok(speed(car)<2)
   run(car,1,-1)
   assert.equal(speed(car),0)
@@ -280,7 +282,105 @@ test('the gap on the left allows passage up to the inland rocks',()=>{
   car.vz = -10*Math.sin(car.yaw)
   car.x += .8*car.vx
   car.z += .8*car.vz
-  run(car,50*dt,0)
+  // The inland bank rises, so the slide takes a little longer to reach the rocks.
+  run(car,70*dt,0)
   assert.ok(car.offset>10 && car.offset<12)
   assert.ok(car.vx>=0)
+})
+
+const climbing = (rise,load=1) => ({slopeX:0,slopeZ:-rise,load})
+function coast(c, seconds, ground, throttle=0, steer=0) {
+  for(let i=0;i<seconds/dt;i++) integrate(c,{throttle,steer,slide:false},undefined,gravel,ground)
+  return c
+}
+
+test('climbs slow the car and descents carry it faster than level ground', () => {
+  const level = speed(coast(rolling(20),3,climbing(0)))
+  const uphill = speed(coast(rolling(20),3,climbing(.12)))
+  const downhill = speed(coast(rolling(20),3,climbing(-.12)))
+  assert.ok(uphill<level-2.5 && downhill>level+2.5)
+  // A climb moves load rearward, so the driven wheels can put down more torque.
+  const launch = ground => coast(stationary(),.4,ground,1).vz
+  assert.ok(launch(climbing(.15))-launch(climbing(0)) > -.4*9.81*.15)
+})
+
+test('a parked car holds on a gradient and rolls back once it moves', () => {
+  const parked = coast(stationary(),2,climbing(.15))
+  assert.equal(speed(parked),0)
+  const rolled = coast({...stationary(),vz:.5},2,climbing(.15))
+  assert.ok(rolled.vz>1.5)
+})
+
+test('a crest unloads the tyres and the car runs wide', () => {
+  const turn = load => coast(rolling(20),.6,climbing(0,load),0,1)
+  const loaded = turn(1), light = turn(.4)
+  assert.ok(Math.abs(light.yaw)<Math.abs(loaded.yaw)*.8)
+  const flying = turn(0)
+  assert.ok(Math.abs(flying.yaw)<.01)
+})
+
+test('crests lighten the car at speed but not at a cruise', () => {
+  const crest = (v) => {
+    const car = start(860)
+    car.vx = v*Math.sin(car.yaw)
+    car.vz = -v*Math.cos(car.yaw)
+    car.leftOmega = car.rightOmega = car.frontLeftOmega = car.frontRightOmega = v/gravel.wheelRadius
+    let lightest = 1
+    for(let i=0;i<.5/dt;i++) {
+      step(car,{throttle:0,steer:0,slide:false})
+      lightest = Math.min(lightest,car.load)
+    }
+    return lightest
+  }
+  assert.ok(crest(36)<.5 && crest(12)>.85)
+})
+
+test('an airborne car follows a ballistic arc and lands with extra load', () => {
+  const car = start(100)
+  car.vx = 20*Math.sin(car.yaw)
+  car.vz = -20*Math.cos(car.yaw)
+  car.y += 1.2
+  car.airborne = true
+  car.load = 0
+  const yaw = car.yaw, top = car.y
+  let flight = 0, landing = 0, drop = 0
+  while(car.airborne && flight<2) {
+    const contact = {normal:0,tangent:0}
+    step(car,{throttle:1,steer:1,slide:false},gravel,contact)
+    flight += dt
+    if(car.airborne) drop = top-car.y
+    landing = contact.normal
+  }
+  assert.ok(flight>.25 && flight<.6)
+  assert.ok(Math.abs(drop-9.81*(flight-dt)**2/2)<.05)
+  assert.ok(Math.abs(car.yaw-yaw)<.02)
+  assert.ok(car.landing>4 && car.load>2 && landing>6)
+  step(car,{throttle:0,steer:0,slide:false})
+  assert.ok(!car.airborne)
+})
+
+test('the stage jump launches a quick car and lets a slow one roll over', () => {
+  const attempt = kmh => {
+    const v = kmh/3.6, car = start(jumps[0].index-45)
+    car.vx = v*Math.sin(car.yaw)
+    car.vz = -v*Math.cos(car.yaw)
+    car.leftOmega = car.rightOmega = car.frontLeftOmega = car.frontRightOmega = v/gravel.wheelRadius
+    let flight = 0, from, to, landing = 0
+    while(car.index<jumps[0].index+45) {
+      const p = sample(car.index+Math.max(6,Math.round(speed(car)*.45)))
+      const steer = Math.max(-1,Math.min(1,3*Math.sin(Math.atan2(p.x-car.x,car.z-p.z)-car.yaw)))
+      step(car,{throttle:Number(speed(car)<v),steer,slide:false})
+      if(car.airborne) {
+        from ??= {x:car.x,z:car.z}
+        to = {x:car.x,z:car.z}
+        flight += dt
+      }
+      landing = Math.max(landing,car.landing)
+    }
+    return {flight,distance:from ? Math.hypot(to.x-from.x,to.z-from.z) : 0,landing}
+  }
+  assert.equal(attempt(40).flight,0)
+  const quick = attempt(85), quicker = attempt(95)
+  assert.ok(quick.flight>.5 && quick.distance>12)
+  assert.ok(quicker.distance>quick.distance && quicker.landing>quick.landing)
 })

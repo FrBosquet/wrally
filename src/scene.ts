@@ -146,15 +146,29 @@ shadow.rotation.x = -Math.PI/2
 shadow.position.set(-.09,.044,axleCentre+.07)
 body.add(shadow)
 
+let pitch = 0, roll = 0
 export function poseCar(car:import('./drive.ts').Car, elapsed:number) {
   const {x,z,yaw,offset} = car
   const s = Math.sin(yaw), k = Math.cos(yaw)
   const height = (dx:number,dz:number) => drivingHeight(x+dx,z+dz,offset)
-  const pitch = Math.atan((height(s,-k)-height(-s,k))/2)
-  const roll = Math.atan((height(k,s)-height(-k,-s))/2)
-  body.position.set(x,height(0,0),z)
+  // In the air the chassis follows its trajectory and keeps its last roll.
+  const forward = car.vx*s-car.vz*k
+  const targetPitch = car.airborne ? Math.atan2(car.vy,Math.max(3,Math.abs(forward)))
+    : Math.atan((height(s,-k)-height(-s,k))/2)
+  const targetRoll = car.airborne ? roll : Math.atan((height(k,s)-height(-k,-s))/2)
+  // Ease only out of a flight. Grounded poses track the surface exactly.
+  const ease = car.airborne || Math.abs(targetPitch-pitch)>.02 ? 1-Math.exp(-elapsed*14) : 1
+  pitch += (targetPitch-pitch)*ease
+  roll += (targetRoll-roll)*ease
+  body.position.set(x,car.y,z)
   focus.copy(body.position)
   focus.y += .7
   body.rotation.set(pitch,-yaw,roll,'YXZ')
   rig.animate(car,elapsed)
+  // Leave the contact shadow on the ground, fading and spreading with height.
+  const ground = height(0,0), clearance = Math.max(0,car.y-ground)
+  shadow.position.y = .044-clearance
+  shadow.scale.setScalar(1+.12*clearance)
+  shadow.material.opacity = .58*Math.max(.25,1-.3*clearance)
+  return ground
 }
