@@ -10,7 +10,7 @@ import { loadPreferences, savePreferences } from './preferences.ts'
 import { gamepad, readControls } from './controls.ts'
 import { gravel, asphalt } from './vehicle.ts'
 import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
-import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt, body } from './scene.ts'
+import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt } from './scene.ts'
 import { dt, speed, start, step } from './drive.ts'
 
 const renderer = new WebGLRenderer({antialias:true})
@@ -234,8 +234,9 @@ renderer.setAnimationLoop(time => {
   absLight.classList.toggle('active',car.absActive)
   trails.update(elapsed,renderer.domElement.height)
   audio.update(car,isPaved,contact,setup.engine)
-  poseCar(car,elapsed)
-  orbit.update(car.x,car.z,chase,elapsed,pad,body.position.y,groundHeight,grade)
+  // Follow the ground, not the car, so a jump lifts the car in the frame.
+  const ground = poseCar(car,elapsed)
+  orbit.update(car.x,car.z,chase,elapsed,pad,ground,groundHeight,grade)
   const kmh = speed(car)*3.6
   if(analog) updateGauges(car.rpm,kmh)
   readout.textContent = String(Math.round(kmh))

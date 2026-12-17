@@ -24,11 +24,17 @@ export const asphalt = {
 export type Setup = typeof gravel
 export const dt = 1/120
 export type Input = { throttle:number, steer:number, slide:boolean, analogBrake?:boolean }
+export const gravity = 9.81
+// Surface gradient (rise per metre along world x and z) and normal load as a
+// fraction of the car's weight. Zero load means the wheels are off the ground.
+export type Ground = { slopeX:number, slopeZ:number, load:number }
+const level:Ground = {slopeX:0,slopeZ:0,load:1}
 export function stationary() {
   return {x:0,z:0,yaw:0,vx:0,vz:0,turn:0,recovery:0,steer:0,gear:0,
     brakeHeld:false,pressure:0,frontLeftOmega:0,frontRightOmega:0,frontLeftSlip:0,frontRightSlip:0,absActive:false,
     leftOmega:0,rightOmega:0,leftSlip:0,rightSlip:0,gas:0,boost:0,rpm:gravel.idleRpm,
-    roll:0,rollRate:0,pitch:0,pitchRate:0,frontSlip:0,rearSlip:0}
+    roll:0,rollRate:0,pitch:0,pitchRate:0,frontSlip:0,rearSlip:0,
+    y:0,vy:0,load:1,airborne:false,landing:0}
 }
 // Fraction of each contact patch beyond the gravel, from zero to one.
 const onRoad = {frontLeft:0,frontRight:0,rearLeft:0,rearRight:0}
@@ -112,7 +118,7 @@ function rearAxle(c:State, p:Setup, u:number, drive:number, brake:number, handbr
   return {x,y,moment}
 }
 
-export function integrate(c:State, input:Input, terrain=onRoad, p=gravel) {
+export function integrate(c:State, input:Input, terrain=onRoad, p=gravel, ground=level) {
   const frontGrass = (terrain.frontLeft+terrain.frontRight)/2
   const rearGrass = (terrain.rearLeft+terrain.rearRight)/2
   const s = Math.sin(c.yaw), k = Math.cos(c.yaw)
@@ -140,11 +146,15 @@ export function integrate(c:State, input:Input, terrain=onRoad, p=gravel) {
   c.frontSlip = Math.atan2(frontV*b-u*a,Math.max(3,Math.abs(u*b+frontV*a)))
   c.rearSlip = Math.atan2(v-rearArm*c.turn,Math.max(3,speed))
 
-  const weight = p.mass*9.81
+  const weight = p.mass*gravity
+  // Crests unload the tyres and compressions load them. A climb moves load rearward.
+  const support = weight*ground.load
+  const climb = ground.slopeX*s-ground.slopeZ*k
   const pitchMoment = c.pitch<0 && (c.pressure>0 || input.throttle*u<0)
     ? p.diveStiffness*c.pitch+p.diveDamping*c.pitchRate
     : p.pitchStiffness*c.pitch+p.pitchDamping*c.pitchRate
-  const frontLoad = weight*p.frontWeight-clamp(pitchMoment/p.wheelbase,weight*.25)
+  const frontLoad = support*(p.frontWeight-climb*p.cgHeight/p.wheelbase)
+    -clamp(pitchMoment/p.wheelbase,support*.25)
   const grass = (frontGrass+rearGrass)/2
   const gripLoss = p.surfaceGrip-p.grassGrip
   const power = engine(c,u,p)
@@ -171,7 +181,7 @@ export function integrate(c:State, input:Input, terrain=onRoad, p=gravel) {
   // Back off the service brakes as the car slides across its direction of travel.
   // Limit each axle separately because pitching forward unloads the rear tyres.
   const halfFront = frontLoad*p.frontGrip/2
-  const halfRear = (weight-frontLoad)*p.rearGrip/2
+  const halfRear = (support-frontLoad)*p.rearGrip/2
   const loadShift = clamp(c.roll*3,.55)
   const leftLimit = halfRear*(1+loadShift)*(p.surfaceGrip-gripLoss*terrain.rearLeft)
   const rightLimit = halfRear*(1-loadShift)*(p.surfaceGrip-gripLoss*terrain.rearRight)
@@ -211,8 +221,12 @@ export function integrate(c:State, input:Input, terrain=onRoad, p=gravel) {
   const damping = p.yawDamping+surfaceDamping+p.stabilityAssist*p.recoveryDamping*(c.turn*slip<0 ? recovery : rebound)
   c.turn += dt*((frontArm*side-rearArm*rear.y+rear.moment+brakeMoment)/p.yawInertia-damping*c.turn)
   c.yaw += dt*c.turn
-  c.vx += dt*(ax*s+ay*k)
-  c.vz += dt*(-ax*k+ay*s)
+  // Gravity along the surface. A car left alone at rest holds on the gradient.
+  const lean = 1+ground.slopeX**2+ground.slopeZ**2
+  const parked = !input.throttle && !input.slide && Math.hypot(u,v)<.3
+  const downhill = parked ? 0 : gravity/lean
+  c.vx += dt*(ax*s+ay*k-downhill*ground.slopeX)
+  c.vz += dt*(-ax*k+ay*s-downhill*ground.slopeZ)
   if(c.brakeHeld && stopped) {
     c.vx = c.vz = c.turn = 0
     c.leftOmega = c.rightOmega = c.frontLeftOmega = c.frontRightOmega = 0

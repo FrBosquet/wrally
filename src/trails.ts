@@ -88,6 +88,10 @@ export function createTrails(scene:T.Scene) {
     const s = Math.sin(car.yaw), k = Math.cos(car.yaw)
 
     for(const wheel of wheels) {
+      if(car.airborne) {
+        wheel.alpha = wheel.travel = 0
+        continue
+      }
       const arm = gravel.wheelbase*(gravel.frontWeight-Number(wheel.front))
       const side = wheel.side*gravel.track/2
       const x = car.x-s*arm+k*side, z = car.z+k*arm+s*side

@@ -50,7 +50,7 @@ function plot(engine:Engine) {
   }
 }
 
-export function createGarage(car:T.Group,ground:T.Object3D,environment:T.Texture|null,
+export function createGarage(car:T.Group,ground:T.Mesh<T.BufferGeometry,T.Material>,environment:T.Texture|null,
                              change:(engine:Engine,pipes?:Pipes)=>void) {
   const dialog = element('garage') as HTMLDialogElement
   const layout = element('layout') as HTMLSelectElement
@@ -67,7 +67,10 @@ export function createGarage(car:T.Group,ground:T.Object3D,environment:T.Texture
   rim.position.set(3,3,-4)
   const floor = new T.Mesh(new T.PlaneGeometry(100,100),new T.MeshLambertMaterial({color:0x393a3e}))
   floor.rotation.x = -Math.PI/2
+  // Own material: the stage shadow fades while the car is in the air.
   const shadow = ground.clone()
+  shadow.material = ground.material.clone()
+  shadow.scale.setScalar(1)
   shadow.position.set(0,.01,0)
   preview.add(car,shadow,floor,light,rim,new T.HemisphereLight(0xfffaff,0xd4cdd0,1.4))
   const pipes = exhaustRig(car)
