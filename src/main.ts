@@ -8,6 +8,7 @@ import { orbitCamera } from './orbit.ts'
 import { updateGauges } from './instruments.ts'
 import { loadPreferences, savePreferences } from './preferences.ts'
 import { gamepad, readControls } from './controls.ts'
+import { padRumble } from './rumble.ts'
 import { gravel, asphalt } from './vehicle.ts'
 import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
 import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt } from './scene.ts'
@@ -55,6 +56,8 @@ const settings = document.querySelector<HTMLFormElement>('#settings')!
 const audio = drivingAudio()
 const motorVolume = document.querySelector<HTMLInputElement>('#motorVolume')!
 const tyreVolume = document.querySelector<HTMLInputElement>('#tyreVolume')!
+const vibration = document.querySelector<HTMLInputElement>('#vibration')!
+const rumble = padRumble()
 const shiftTime = document.querySelector<HTMLInputElement>('#shiftTime')!
 const assists = ['steeringAssist','stabilityAssist','tractionAssist'] as const
 const fields = Array.from(settings.querySelectorAll('input'))
@@ -89,7 +92,7 @@ function updateSettings() {
   }
   setup.shiftTime = shiftTime.valueAsNumber/1000
   settings.querySelector('output[for="shiftTime"]')!.textContent = shiftTime.value+' ms'
-  for(const slider of [motorVolume,tyreVolume]) {
+  for(const slider of [motorVolume,tyreVolume,vibration]) {
     settings.querySelector('output[for="'+slider.id+'"]')!.textContent = slider.value+' %'
   }
   audio.volume(motorVolume.valueAsNumber,tyreVolume.valueAsNumber)
@@ -197,6 +200,9 @@ window.addEventListener('keydown', e => {
 })
 window.addEventListener('keyup', e => keys.delete(e.code))
 window.addEventListener('blur', () => keys.clear())
+// Never leave the motors running while the game cannot see the pad.
+window.addEventListener('blur',rumble.stop)
+document.addEventListener('visibilitychange',rumble.stop)
 document.querySelector('summary')!.addEventListener('click',e => {
   if(e.detail) (e.currentTarget as HTMLElement).blur()
 })
@@ -226,6 +232,7 @@ renderer.setAnimationLoop(time => {
   prev = time
   if(garage.dialog.open) {
     keys.clear()
+    rumble.stop()
     pending = 0
     audio.update(idle,isPaved,undefined,setup.engine)
     garage.render(renderer)
@@ -236,11 +243,13 @@ renderer.setAnimationLoop(time => {
   audioHint.hidden = audio.active
   const input = readControls(keys,pad)
   const contact = {normal:0,tangent:0}
+  let landing = 0
   while(pending >= dt) {
     capture(car,chase,before)
     step(car,input,setup,contact)
     trails.tick(car,isPaved)
     laps.tick(car)
+    landing = Math.max(landing,car.landing)
     // Bias the view toward travel during a slide without flipping in reverse.
     const forward = car.vx*Math.sin(car.yaw)-car.vz*Math.cos(car.yaw)
     const sideways = car.vx*Math.cos(car.yaw)+car.vz*Math.sin(car.yaw)
@@ -248,6 +257,7 @@ renderer.setAnimationLoop(time => {
     chase += Math.atan2(Math.sin(delta),Math.cos(delta))*dt*5
     pending -= dt
   }
+  rumble.update(pad,{impact:contact.normal,scrape:contact.tangent,landing,abs:car.absActive},vibration.valueAsNumber/100,time)
   pressure.style.transform = 'scaleX('+car.pressure+')'
   absLight.classList.toggle('active',car.absActive)
   trails.update(elapsed,renderer.domElement.height)
