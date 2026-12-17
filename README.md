@@ -80,11 +80,23 @@ Press a button on a standard-mapped gamepad with the game tab focused. Use the l
 
 The three driving sliders range from 0% (off) to 100% (original tuning). Countersteering increases steering range and response when correcting a slide. Recovery reduces drive torque and damps rotation during recovery. Traction control limits acceleration torque to preserve lateral grip. Changes apply immediately. Press Escape to close the panel or use **Restablecer ajustes** to restore the digital dashboard and driving and brake defaults.
 
+### Vibration
+
+Standard-mapped pads with rumble motors vibrate through the Gamepad API's `dual-rumble` effect. [Rumble.ts](src/rumble.ts) maps each frame's peak events to the two motors:
+
+- Wall and boulder impacts scale with closing speed. Soft taps only buzz the light motor briefly. Hard hits drive the heavy motor at full strength for up to 300 ms.
+- Landings thump mainly on the heavy motor and grow with the touchdown closing speed. A gentle settle over a crest stays faint, and the big jump on the sea straight lands near full strength.
+- Scraping along a wall and ABS intervention add a light, short buzz that renews while it lasts.
+
+A playing effect is not restarted on every frame. Only a clearly stronger event replaces it. Vibration stops when the pad disconnects, the window loses focus or the engine dialog opens. Set **Vibración** under **Mando** in **Cuadro, sonido y ayudas** from 0% (off) to 100%. The default is 80%.
+
+Browser support, according to MDN's compatibility data in December 2026: Chrome, Edge and other Chromium-based browsers support `dual-rumble`, and Safari supports it from 16.4. Firefox does not implement `playEffect`, so pads never vibrate there. Browsers without the API ignore vibration. The pad must also have rumble motors and a driver that exposes them, and some Bluetooth pads on some platforms do not.
+
 ## Instruments and saved preferences
 
 Click or press a key to unlock Web Audio, including when driving with a gamepad. The synthesized engine fires one pressure pulse per cylinder through a header pipe and muffler chamber, so idle stays uneven and the six runs smoother than the fours. At low revs, gas bouncing back up the header adds a gurgle between firings. At high revs, the upper firing harmonics open into a scream. The engine grows louder with revs while its low shelf thins out. Upshifts cut the ignition for up to 50 ms as the clutch opens, then the engine runs on without load while the revs fall, each gear lands with a heavy steel knock, a hot engine can pop on a lift, and the limiter skips firings. Downshifts blip the throttle and the airbox adds an induction roar under load. Straight-cut gears whine with the selected pair. The turbo whistles and rushes air as boost builds, vents through a blow-off valve when the throttle closes on boost, and its anti-lag pops on a lift. Sound only: anti-lag does not hold boost in the simulation. Wind noise grows with the square of speed. When the camera orbits to the front, the exhaust drops and dulls, the intake grows and the outlet side mirrors. Each contact contributes to rolling noise, loose gravel or tyre squeal. On gravel, stones crack under the tread and hit the wheel arches over a low rumble. On asphalt, the rubber sticks and slips, so the squeal is a rough screech with random pitch and level chatter. Contact speed into a wall or boulder controls impact strength, while speed along it controls scraping. An impact is a heavy body thump, a short run of crunching panels and some debris; soft taps stay dull. Scraping grinds in rough grains over a low rumble. Set **Motor** and **Ruedas e impactos** independently under **Sonido**. Set both to zero to mute the game.
 
-Choose **Digital** or **Analógico** in **Cuadro, sonido y ayudas**. The left analog dial shows thousands of rpm and the right dial shows km/h. Both layouts include gear, brake pressure and ABS status. IndexedDB stores the dashboard, surface, audio levels, driving aids and brake settings per browser origin in the wrally database. If storage is unavailable, the controls still work for the current page.
+Choose **Digital** or **Analógico** in **Cuadro, sonido y ayudas**. The left analog dial shows thousands of rpm and the right dial shows km/h. Both layouts include gear, brake pressure and ABS status. IndexedDB stores the dashboard, surface, audio levels, vibration strength, driving aids and brake settings per browser origin in the wrally database. If storage is unavailable, the controls still work for the current page.
 
 ## Regenerating the car
 
