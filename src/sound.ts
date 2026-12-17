@@ -6,8 +6,8 @@ import { engineVoice } from './engine-voice.ts'
 import { tyreVoice } from './tyre-voice.ts'
 
 const unit = (v:number)=>Math.min(1,Math.max(0,v))
-// Levels for the wall impact and grind, relative to the tyre bus.
-const CRASH = 1.7, GRIND = .7
+// Levels for the wall impact, grind and marker post knock, relative to the tyre bus.
+const CRASH = 1.7, GRIND = .7, KNOCK = 1.5
 // Engine bus lift over the tyres and wind.
 const PRESENCE = 1
 // Camera direction from the car: behind is 1 from the rear, -1 from the
@@ -99,6 +99,40 @@ function wallGrind(ctx:BaseAudioContext) {
       pcm[(start+j)%pcm.length] += amp*low*Math.sin(Math.PI*j/length)
     }
   }
+  return clip
+}
+
+// A hollow plastic marker post struck by the bumper: a sharp snap, the tube
+// ringing briefly in its first few modes, a dull knock of the base and a
+// rattle as the post clatters off the bodywork.
+function postKnock(ctx:BaseAudioContext) {
+  const rate = ctx.sampleRate
+  const clip = ctx.createBuffer(1,Math.ceil(rate*.32),rate)
+  const pcm = clip.getChannelData(0)
+  const tube = [
+    // Hz, amplitude, decay per second
+    [430,.42,26],[1180,.3,38],[2270,.2,55],[3650,.12,80]
+  ].map(([hz,amp,decay])=>[hz*(.94+.12*Math.random()),amp,decay,Math.random()*Math.PI*2])
+  let snap = 0
+  for(let i=0;i<pcm.length;i++) {
+    const t = i/rate
+    let ring = 0
+    for(const [hz,amp,decay,phase] of tube) ring += amp*Math.sin(Math.PI*2*hz*t+phase)*Math.exp(-decay*t)
+    const thud = .8*Math.sin(Math.PI*2*(150*t+.5*(1-Math.exp(-60*t))))*Math.exp(-34*t)
+    const n = Math.random()*2-1
+    const crack = 1.3*(n-snap)*Math.exp(-420*t)
+    snap = n
+    pcm[i] = Math.min(1,t*8000)*(ring+thud+crack)
+  }
+  // Rattle: the post bouncing off the bumper and bonnet.
+  for(let k=0;k<2+Math.floor(Math.random()*3);k++) {
+    const at = Math.round(rate*(.04+.16*Math.random())), amp = .12+.18*Math.random()
+    for(let j=0;j<rate*.03 && at+j<pcm.length;j++) {
+      const t = j/rate
+      pcm[at+j] += amp*Math.sin(Math.PI*2*tube[0][0]*1.1*t)*Math.exp(-90*t)+amp*.6*(Math.random()*2-1)*Math.exp(-300*t)
+    }
+  }
+  for(let i=0;i<pcm.length;i++) pcm[i] = Math.tanh(1.2*pcm[i])
   return clip
 }
 
@@ -279,6 +313,26 @@ export function createMix(ctx:BaseAudioContext) {
     source.onended = ()=>level.disconnect()
     source.start()
   }
+  // Marker posts: louder and brighter the faster the bumper meets them.
+  const knocks = [postKnock(ctx),postKnock(ctx),postKnock(ctx)]
+  let nextKnock = 0
+  function knock(closing:number) {
+    const now = ctx.currentTime
+    if(closing<1 || now<nextKnock) return
+    nextKnock = now+.05
+    const strength = unit(closing/25)
+    const source = ctx.createBufferSource()
+    const tone = ctx.createBiquadFilter()
+    tone.type = 'lowpass'
+    tone.frequency.value = 1400+6000*strength
+    const level = gain(tyres)
+    level.gain.value = KNOCK*(.35+.65*Math.sqrt(strength))
+    source.buffer = knocks[Math.floor(Math.random()*knocks.length)]
+    source.playbackRate.value = 1.08-.12*strength+.06*Math.random()
+    source.connect(tone).connect(level)
+    source.onended = ()=>level.disconnect()
+    source.start()
+  }
   // Straight-cut gears whine at the mesh frequency of the selected pair.
   const gearbox = ctx.createOscillator()
   gearbox.type = 'triangle'
@@ -406,7 +460,7 @@ export function createMix(ctx:BaseAudioContext) {
     set(tyres.gain,wheels/100)
     set(master.gain,.56)
   }
-  return {update,volume,pipes,ready}
+  return {update,volume,pipes,knock,ready}
 }
 
 export function drivingAudio() {
@@ -442,6 +496,9 @@ export function drivingAudio() {
     pipes(config:Pipes) {
       outlets = config
       mix?.pipes(config)
+    },
+    knock(closing:number) {
+      if(context?.state==='running') mix?.knock(closing)
     }
   }
 }
