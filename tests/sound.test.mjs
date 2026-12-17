@@ -6,10 +6,10 @@ import {tyreSound} from '../src/sound.ts'
 test('tyres stay quiet at rest and roll without squealing on a straight',()=>{
   const car = start()
   car.frontSlip = .3
-  assert.deepEqual(tyreSound(car,true),{roll:0,loose:0,dirt:0,squeal:0})
+  assert.deepEqual(tyreSound(car,true),{roll:0,loose:0,grass:0,dirt:0,squeal:0})
   car.frontSlip = 0
   car.vz = -14
-  assert.deepEqual(tyreSound(car,false),{roll:.5,loose:1,dirt:0,squeal:0})
+  assert.deepEqual(tyreSound(car,false),{roll:.5,loose:1,grass:0,dirt:0,squeal:0})
 })
 
 test('all four wheels respond to spin and lock on each surface',()=>{
@@ -31,6 +31,7 @@ test('a slide over the asphalt edge mixes gravel and rubber',()=>{
   car.rearSlip = .5
   const mix = tyreSound(car,true)
   assert.equal(mix.loose,.5)
+  assert.equal(mix.grass,.5)
   assert.equal(mix.squeal,.5)
   assert.equal(mix.dirt,.5)
 })
