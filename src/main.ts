@@ -3,6 +3,7 @@ import { createGarage } from './garage.ts'
 import { engines, type EngineId, type Pipes } from './engines.ts'
 import { drivingAudio } from './sound.ts'
 import { createTrails } from './trails.ts'
+import { createNeedles } from './needles.ts'
 import { grade, groundHeight } from './terrain.ts'
 import { orbitCamera } from './orbit.ts'
 import { updateGauges } from './instruments.ts'
@@ -31,6 +32,7 @@ renderer.domElement.addEventListener('webglcontextrestored',()=>{
 document.body.append(renderer.domElement)
 const camera = new PerspectiveCamera(54,1,.1,500)
 const trails = createTrails(scene)
+const needles = createNeedles(scene)
 const orbit = orbitCamera(renderer.domElement,camera)
 function resize() {
   renderer.setPixelRatio(Math.min(2,devicePixelRatio))
@@ -267,6 +269,8 @@ renderer.setAnimationLoop(time => {
   pressure.style.transform = 'scaleX('+car.pressure+')'
   absLight.classList.toggle('active',car.absActive)
   trails.update(elapsed,renderer.domElement.height)
+  needles.hit(contact,car)
+  needles.update(elapsed,renderer.domElement.height)
   // Where the camera sits around the car, from the previous frame.
   const ox = camera.position.x-car.x, oz = camera.position.z-car.z
   const reach = Math.hypot(ox,oz) || 1
