@@ -3,7 +3,7 @@
 
 // Peak events of one rendered frame, in m/s like the physics reports them.
 export type Feel = {
-  impact:number   // closing speed into a wall or boulder (contact.normal)
+  impact:number   // closing speed into a wall, boulder, pine trunk or marker post
   scrape:number   // speed along it (contact.tangent)
   landing:number  // peak touchdown closing speed (car.landing) over the frame's steps
   abs?:boolean    // ABS released brake pressure on the last step

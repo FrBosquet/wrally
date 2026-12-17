@@ -6,8 +6,10 @@ import { engineVoice } from './engine-voice.ts'
 import { tyreVoice } from './tyre-voice.ts'
 
 const unit = (v:number)=>Math.min(1,Math.max(0,v))
-// Levels for the wall impact and grind, relative to the tyre bus.
-const CRASH = 1.7, GRIND = .7
+// Levels for the wall impact, grind and marker post knock, relative to the tyre bus.
+const CRASH = 1.7, GRIND = .7, KNOCK = 1.5
+// Levels for a pine strike: the trunk thump and the shaken crown.
+const TRUNK = 1.6, RUSTLE = 1.1
 // Engine bus lift over the tyres and wind.
 const PRESENCE = 1
 // Camera direction from the car: behind is 1 from the rear, -1 from the
@@ -17,7 +19,7 @@ export type View = {behind:number,side:number}
 export function tyreSound(car:Car,paved:boolean) {
   const velocity = speed(car)
   const road = wheelTerrain(car)
-  let dirt = 0, squeal = 0, loose = 0
+  let dirt = 0, squeal = 0, loose = 0, turf = 0
   function tyre(angle:number,slip:number,grass:number) {
     const fraction = paved ? grass : 1
     const lateral = unit((Math.abs(angle)-.075)*4)*unit(velocity/6)
@@ -26,12 +28,13 @@ export function tyreSound(car:Car,paved:boolean) {
     dirt += fraction*scrub
     squeal += (1-fraction)*scrub
     loose += fraction
+    turf += grass
   }
   tyre(car.frontSlip,car.frontLeftSlip,road.frontLeft)
   tyre(car.frontSlip,car.frontRightSlip,road.frontRight)
   tyre(car.rearSlip,car.leftSlip,road.rearLeft)
   tyre(car.rearSlip,car.rightSlip,road.rearRight)
-  return {roll:unit(velocity/28),loose:loose/4,dirt:Math.sqrt(dirt/4),squeal:Math.sqrt(squeal/4)}
+  return {roll:unit(velocity/28),loose:loose/4,grass:turf/4,dirt:Math.sqrt(dirt/4),squeal:Math.sqrt(squeal/4)}
 }
 
 // The car meeting a concrete block: a heavy body thump with a falling pitch,
@@ -77,6 +80,87 @@ function wallImpact(ctx:BaseAudioContext) {
   return clip
 }
 
+// The car striking a pine: a dull, short thump through the trunk with a few
+// heavily damped wooden modes, a light bumper crunch, then the trunk creaking
+// as it rocks back (stick-slip pulses ringing a narrow resonance).
+function treeKnock(ctx:BaseAudioContext) {
+  const rate = ctx.sampleRate
+  const clip = ctx.createBuffer(1,Math.ceil(rate*.75),rate)
+  const pcm = clip.getChannelData(0)
+  const modes = [
+    // Hz, amplitude, decay per second
+    [128,.42,24],[203,.36,30],[329,.27,40],[471,.17,55],[688,.1,75]
+  ].map(([hz,amp,decay])=>[hz*(.94+.12*Math.random()),amp,decay,Math.random()*Math.PI*2])
+  let dull = 0
+  for(let i=0;i<pcm.length;i++) {
+    const t = i/rate
+    let ring = 0
+    for(const [hz,amp,decay,phase] of modes) ring += amp*Math.sin(Math.PI*2*hz*t+phase)*Math.exp(-decay*t)
+    const thump = 1.3*Math.sin(Math.PI*2*(60*t+1.1*(1-Math.exp(-28*t))))*Math.exp(-15*t)
+    dull += ((Math.random()*2-1)-dull)*.22
+    pcm[i] = Math.min(1,t*4000)*(thump+ring+.8*dull*Math.exp(-90*t))
+  }
+  // Bumper plastics giving a little.
+  for(let at=0;at<.06;at+=-Math.log(1-Math.random())*.008) {
+    let low = 0
+    const start = Math.round(at*rate), amp = (1-at/.07)*(.15+.25*Math.random())
+    for(let j=0;j<.02*rate;j++) {
+      low += ((Math.random()*2-1)-low)*.3
+      pcm[start+j] += amp*low*Math.exp(-300*j/rate)
+    }
+  }
+  // Creak: the trunk rocking against its roots.
+  const pitch = .9+.25*Math.random()
+  for(let at=.08;at<.5;at+=(1/38+(at-.08)/8)*(.8+.4*Math.random())) {
+    const start = Math.round(at*rate), amp = .2*Math.sin(Math.PI*(at-.08)/.42)
+    for(let j=0;j<.03*rate && start+j<pcm.length;j++) {
+      const t = j/rate
+      pcm[start+j] += amp*Math.exp(-110*t)*(Math.sin(Math.PI*2*520*pitch*t)+.6*Math.sin(Math.PI*2*870*pitch*t))
+    }
+  }
+  for(let i=0;i<pcm.length;i++) pcm[i] = Math.tanh(1.2*pcm[i])
+  return clip
+}
+
+// The crown thrashing after a strike: a swell of needle hiss made of many
+// short grains, with a few twigs ticking as they fall.
+function canopyRustle(ctx:BaseAudioContext) {
+  const rate = ctx.sampleRate
+  const clip = ctx.createBuffer(1,Math.ceil(rate*1.8),rate)
+  const pcm = clip.getChannelData(0)
+  const swell = (t:number)=>(1-Math.exp(-t/.07))*Math.exp(-t/.5)
+  // Band-limited hiss: the difference of a bright and a dull one-pole filter.
+  let bright = 0, dark = 0
+  for(let i=0;i<pcm.length;i++) {
+    const n = Math.random()*2-1
+    bright += (n-bright)*.55
+    dark += (n-dark)*.1
+    pcm[i] = .18*(bright-dark)*swell(i/rate)
+  }
+  for(let k=0;k<700;k++) {
+    const at = -Math.log(1-Math.random())*.45
+    if(at>1.7) continue
+    const start = Math.round(at*rate), length = Math.round(rate*(.004+.02*Math.random()))
+    const amp = .5*swell(at)*(.3+.7*Math.random())
+    let hi = 0, lo = 0
+    for(let j=0;j<length && start+j<pcm.length;j++) {
+      const n = Math.random()*2-1
+      hi += (n-hi)*.7
+      lo += (n-lo)*.2
+      pcm[start+j] += amp*(hi-lo)*Math.sin(Math.PI*j/length)
+    }
+  }
+  for(let k=0;k<5+Math.floor(Math.random()*6);k++) {
+    const start = Math.round((.2+1.3*Math.random())*rate), hz = 1800+1600*Math.random()
+    const amp = .12+.18*Math.random()
+    for(let j=0;j<.03*rate && start+j<pcm.length;j++) {
+      const t = j/rate
+      pcm[start+j] += amp*Math.sin(Math.PI*2*hz*t)*Math.exp(-260*t)
+    }
+  }
+  return clip
+}
+
 // Grinding along a wall: scattered grains of rough contact over a low rumble.
 function wallGrind(ctx:BaseAudioContext) {
   const rate = ctx.sampleRate
@@ -99,6 +183,40 @@ function wallGrind(ctx:BaseAudioContext) {
       pcm[(start+j)%pcm.length] += amp*low*Math.sin(Math.PI*j/length)
     }
   }
+  return clip
+}
+
+// A hollow plastic marker post struck by the bumper: a sharp snap, the tube
+// ringing briefly in its first few modes, a dull knock of the base and a
+// rattle as the post clatters off the bodywork.
+function postKnock(ctx:BaseAudioContext) {
+  const rate = ctx.sampleRate
+  const clip = ctx.createBuffer(1,Math.ceil(rate*.32),rate)
+  const pcm = clip.getChannelData(0)
+  const tube = [
+    // Hz, amplitude, decay per second
+    [430,.42,26],[1180,.3,38],[2270,.2,55],[3650,.12,80]
+  ].map(([hz,amp,decay])=>[hz*(.94+.12*Math.random()),amp,decay,Math.random()*Math.PI*2])
+  let snap = 0
+  for(let i=0;i<pcm.length;i++) {
+    const t = i/rate
+    let ring = 0
+    for(const [hz,amp,decay,phase] of tube) ring += amp*Math.sin(Math.PI*2*hz*t+phase)*Math.exp(-decay*t)
+    const thud = .8*Math.sin(Math.PI*2*(150*t+.5*(1-Math.exp(-60*t))))*Math.exp(-34*t)
+    const n = Math.random()*2-1
+    const crack = 1.3*(n-snap)*Math.exp(-420*t)
+    snap = n
+    pcm[i] = Math.min(1,t*8000)*(ring+thud+crack)
+  }
+  // Rattle: the post bouncing off the bumper and bonnet.
+  for(let k=0;k<2+Math.floor(Math.random()*3);k++) {
+    const at = Math.round(rate*(.04+.16*Math.random())), amp = .12+.18*Math.random()
+    for(let j=0;j<rate*.03 && at+j<pcm.length;j++) {
+      const t = j/rate
+      pcm[at+j] += amp*Math.sin(Math.PI*2*tube[0][0]*1.1*t)*Math.exp(-90*t)+amp*.6*(Math.random()*2-1)*Math.exp(-300*t)
+    }
+  }
+  for(let i=0;i<pcm.length;i++) pcm[i] = Math.tanh(1.2*pcm[i])
   return clip
 }
 
@@ -249,8 +367,37 @@ export function createMix(ctx:BaseAudioContext) {
   const grindTone = filter(grindLevel,'bandpass',800,.9)
   grind.connect(grindTone)
   grind.start()
+  const thumps = [treeKnock(ctx),treeKnock(ctx)]
+  const rustles = [canopyRustle(ctx),canopyRustle(ctx)]
+  function play(clip:AudioBuffer,volume:number,rate:number,cutoff:number) {
+    const source = ctx.createBufferSource()
+    const level = gain(tyres)
+    const tone = ctx.createBiquadFilter()
+    tone.type = 'lowpass'
+    tone.frequency.value = cutoff
+    tone.connect(level)
+    level.gain.value = volume
+    source.buffer = clip
+    source.playbackRate.value = rate
+    source.connect(tone)
+    source.onended = ()=>level.disconnect()
+    source.start()
+  }
+  // Trunk strikes report apart from stone, so a tree never sounds like a wall.
+  let nextTree = 0
+  function treeHit(strike:number) {
+    const now = ctx.currentTime
+    if(strike<1 || now<nextTree) return
+    nextTree = now+.25
+    const strength = unit((strike-1)/13)
+    const pick = (clips:AudioBuffer[])=>clips[Math.floor(Math.random()*clips.length)]
+    play(pick(thumps),TRUNK*(.3+.7*Math.sqrt(strength)),1.04-.12*strength+.05*Math.random(),500+4500*strength)
+    // Light taps barely stir the crown.
+    if(strength>.04) play(pick(rustles),RUSTLE*strength**.7,.92+.16*Math.random(),5000+5000*strength)
+  }
   let nextHit = 0, scrapeUntil = 0
   function collision(contact?:Contact) {
+    treeHit(contact?.strike ?? 0)
     const now = ctx.currentTime
     const slide = unit(((contact?.tangent ?? 0)-1)/15)
     if(slide>0) {
@@ -276,6 +423,26 @@ export function createMix(ctx:BaseAudioContext) {
     source.buffer = crashes[Math.floor(Math.random()*crashes.length)]
     source.playbackRate.value = 1.06-.14*strength+.05*Math.random()
     source.connect(tone)
+    source.onended = ()=>level.disconnect()
+    source.start()
+  }
+  // Marker posts: louder and brighter the faster the bumper meets them.
+  const knocks = [postKnock(ctx),postKnock(ctx),postKnock(ctx)]
+  let nextKnock = 0
+  function knock(closing:number) {
+    const now = ctx.currentTime
+    if(closing<1 || now<nextKnock) return
+    nextKnock = now+.05
+    const strength = unit(closing/25)
+    const source = ctx.createBufferSource()
+    const tone = ctx.createBiquadFilter()
+    tone.type = 'lowpass'
+    tone.frequency.value = 1400+6000*strength
+    const level = gain(tyres)
+    level.gain.value = KNOCK*(.35+.65*Math.sqrt(strength))
+    source.buffer = knocks[Math.floor(Math.random()*knocks.length)]
+    source.playbackRate.value = 1.08-.12*strength+.06*Math.random()
+    source.connect(tone).connect(level)
     source.onended = ()=>level.disconnect()
     source.start()
   }
@@ -399,6 +566,7 @@ export function createMix(ctx:BaseAudioContext) {
       set(p.get('dirt')!,t.dirt,.03)
       set(p.get('roll')!,t.roll,.05)
       set(p.get('loose')!,t.loose,.05)
+      set(p.get('grass')!,t.grass,.05)
     }
   }
   function volume(motor:number,wheels:number) {
@@ -406,7 +574,7 @@ export function createMix(ctx:BaseAudioContext) {
     set(tyres.gain,wheels/100)
     set(master.gain,.56)
   }
-  return {update,volume,pipes,ready}
+  return {update,volume,pipes,knock,ready}
 }
 
 export function drivingAudio() {
@@ -442,6 +610,9 @@ export function drivingAudio() {
     pipes(config:Pipes) {
       outlets = config
       mix?.pipes(config)
+    },
+    knock(closing:number) {
+      if(context?.state==='running') mix?.knock(closing)
     }
   }
 }

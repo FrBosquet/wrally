@@ -2,13 +2,16 @@ import { lapSession } from './laps.ts'
 import { createGarage } from './garage.ts'
 import { drivingAudio } from './sound.ts'
 import { createTrails } from './trails.ts'
+import { createNeedles } from './needles.ts'
 import { grade, groundHeight } from './terrain.ts'
 import { orbitCamera } from './orbit.ts'
 import { gamepad, readControls } from './controls.ts'
 import { padRumble } from './rumble.ts'
 import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
-import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt } from './scene.ts'
+import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt, drawPosts } from './scene.ts'
+import { createPosts } from './posts.ts'
 import { dt, start, step, type Car } from './drive.ts'
+import type { Contact } from './roadside.ts'
 import { blend, capture, pose } from './interpolation.ts'
 import { stage } from './loading.ts'
 import { createHud } from './hud.ts'
@@ -29,6 +32,7 @@ renderer.domElement.addEventListener('webglcontextrestored',()=>{
 document.body.append(renderer.domElement)
 const camera = new PerspectiveCamera(54,1,.1,500)
 const trails = createTrails(scene)
+const needles = createNeedles(scene)
 const orbit = orbitCamera(renderer.domElement,camera)
 function resize() {
   renderer.setPixelRatio(Math.min(2,devicePixelRatio))
@@ -67,6 +71,7 @@ captureCoast(renderer)
 await renderer.compileAsync(scene,camera)
 
 let car = start(), chase = car.yaw, laps = lapSession()
+const posts = createPosts(), eye = {x:0,z:0,fx:0,fz:0}
 // Draw a blend of the last two physics steps. ?interpolate=0 draws the latest step.
 const interpolate = new URLSearchParams(location.search).get('interpolate')!=='0'
 const before = capture(car,chase,pose()), after = pose(), shown = pose()
@@ -79,7 +84,10 @@ const keys = listenKeys(() => garage.dialog.open, action => {
   else if(action==='closeSettings') settings.close()
   else if(action==='surface') settings.toggleSurface()
   else {
-    if(action==='restart') laps = lapSession()
+    if(action==='restart') {
+      laps = lapSession()
+      posts.reset()
+    }
     car = start(action==='restart' ? 0 : car.index)
     chase = car.yaw
     capture(car,chase,before)
@@ -108,11 +116,12 @@ renderer.setAnimationLoop(time => {
   const pad = gamepad()
   hud.hints(!!pad,audio.active)
   const input = readControls(keys,pad)
-  const contact = {normal:0,tangent:0}
-  let landing = 0
+  const contact:Contact = {normal:0,tangent:0}
+  let landing = 0, knock = 0
   while(pending >= dt) {
     capture(car,chase,before)
     step(car,input,setup,contact)
+    knock = Math.max(knock,posts.tick(car))
     trails.tick(car,isPaved)
     laps.tick(car)
     landing = Math.max(landing,car.landing)
@@ -123,8 +132,10 @@ renderer.setAnimationLoop(time => {
     chase += Math.atan2(Math.sin(delta),Math.cos(delta))*dt*5
     pending -= dt
   }
-  rumble.update(pad,{impact:contact.normal,scrape:contact.tangent,landing,abs:car.absActive},settings.vibration,time)
+  rumble.update(pad,{impact:Math.max(contact.normal,contact.strike ?? 0,.3*knock),scrape:contact.tangent,landing,abs:car.absActive},settings.vibration,time)
   trails.update(elapsed,renderer.domElement.height)
+  needles.hit(contact,car)
+  needles.update(elapsed,renderer.domElement.height)
   // Where the camera sits around the car, from the previous frame.
   const ox = camera.position.x-car.x, oz = camera.position.z-car.z
   const reach = Math.hypot(ox,oz) || 1
@@ -132,6 +143,7 @@ renderer.setAnimationLoop(time => {
     behind:(oz*Math.cos(car.yaw)-ox*Math.sin(car.yaw))/reach,
     side:(ox*Math.cos(car.yaw)+oz*Math.sin(car.yaw))/reach
   })
+  audio.knock(knock)
   // Only the drawn car and camera use the blend. Sound, laps, trails and HUD read the simulation.
   let drawn = car, drawnChase = chase
   if(interpolate) {
@@ -142,6 +154,14 @@ renderer.setAnimationLoop(time => {
   // Follow the ground, not the car, so a jump lifts the car in the frame.
   const ground = poseCar(drawn,elapsed,input.slide)
   orbit.update(drawn.x,drawn.z,drawnChase,elapsed,pad,ground,groundHeight,grade)
+  camera.updateMatrixWorld()
+  const look = camera.matrixWorld.elements
+  eye.x = camera.position.x
+  eye.z = camera.position.z
+  eye.fx = -look[8]
+  eye.fz = -look[10]
+  posts.respawn(car,eye)
+  drawPosts(posts,interpolate ? pending/dt : 1)
   hud.update(car,setup,laps)
   renderer.render(scene,camera)
 })
