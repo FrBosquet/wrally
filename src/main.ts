@@ -53,6 +53,7 @@ const settings = document.querySelector<HTMLFormElement>('#settings')!
 const audio = drivingAudio()
 const motorVolume = document.querySelector<HTMLInputElement>('#motorVolume')!
 const tyreVolume = document.querySelector<HTMLInputElement>('#tyreVolume')!
+const shiftTime = document.querySelector<HTMLInputElement>('#shiftTime')!
 const assists = ['steeringAssist','stabilityAssist','tractionAssist'] as const
 const fields = Array.from(settings.querySelectorAll('input'))
 const digitalButton = document.querySelector<HTMLButtonElement>('#digitalMode')!
@@ -84,6 +85,8 @@ function updateSettings() {
     setup[key] = slider.valueAsNumber/100
     settings.querySelector('output[for="'+key+'"]')!.textContent = slider.value+' %'
   }
+  setup.shiftTime = shiftTime.valueAsNumber/1000
+  settings.querySelector('output[for="shiftTime"]')!.textContent = shiftTime.value+' ms'
   for(const slider of [motorVolume,tyreVolume]) {
     settings.querySelector('output[for="'+slider.id+'"]')!.textContent = slider.value+' %'
   }
@@ -147,6 +150,7 @@ function applyEngine(engine:typeof setup.engine) {
   setup.engine = engine
   const config = pipes[engine.id] ?? engine.pipes
   setExhaust(config)
+  audio.pipes(config)
   garage.select(engine,config)
 }
 pipes = saved?.pipes ?? {}
@@ -233,7 +237,13 @@ renderer.setAnimationLoop(time => {
   pressure.style.transform = 'scaleX('+car.pressure+')'
   absLight.classList.toggle('active',car.absActive)
   trails.update(elapsed,renderer.domElement.height)
-  audio.update(car,isPaved,contact,setup.engine)
+  // Where the camera sits around the car, from the previous frame.
+  const ox = camera.position.x-car.x, oz = camera.position.z-car.z
+  const reach = Math.hypot(ox,oz) || 1
+  audio.update(car,isPaved,contact,setup.engine,{
+    behind:(oz*Math.cos(car.yaw)-ox*Math.sin(car.yaw))/reach,
+    side:(ox*Math.cos(car.yaw)+oz*Math.sin(car.yaw))/reach
+  })
   // Follow the ground, not the car, so a jump lifts the car in the frame.
   const ground = poseCar(car,elapsed)
   orbit.update(car.x,car.z,chase,elapsed,pad,ground,groundHeight,grade)
