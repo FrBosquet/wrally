@@ -62,7 +62,7 @@ def inspect_model(path):
                 triangles.append((node['name'],doc['materials'][p['material']]['name'],[xyz[k] for k in ids[i:i+3]]))
     assert len(triangles)<=5000
     print(len(triangles),'triangles')
-    if path.parent in (folder,folder/'v9'):
+    if path.parent==folder:
         for name,side,low,peak in glass_sections(triangles):
             print(f'{name} side {side}: glass offsets {low:.2f} to {peak:.2f} mm')
             if path==folder/'impero.glb':
@@ -120,7 +120,7 @@ def inspect_model(path):
     trace('plan','windscreen','left',[(66,226),(88,218),(115,216),(142,215),(174,216),(199,219),(217,225)],'Body','Glass')
     trace('plan','rear screen','right',[(77,516),(105,519),(141,520),(177,519),(202,516)],'Body','Glass')
     
-    # Freeze the original set separately from additional V6 review points.
+    # Freeze the original set separately from additional review points.
     legacy=len(groups)
     trace('side','B pillar','right',[(57,1467),(66,1466),(76,1465),(87,1464),(98,1463)],'Door_L','Glass')
     trace('plan','rear header','left',[(84,451),(99,451),(120,451),(141,451),(162,451),(181,451),(197,451)],'Body','Glass')
@@ -139,16 +139,10 @@ if __name__=='__main__':
         _,label,_,points=group
         print(group[0],label,stats([group])[1],[round(v-r,1) if v is not None else None for q,r,v in points])
     if len(sys.argv)==1:
-        baseline,_=inspect_model(folder/'v9/impero.glb')
         rows=[]
-        for i,(before,after) in enumerate(zip(baseline,current)):
-            view,label,edge,points=after
-            assert before[:3]==after[:3] and len(before[3])==len(points)
-            for (q,r,v),(line,target,old) in zip(points,before[3]):
-                assert (line,target)==(q,r) and v is not None and old is not None
-                rows.append([view,label,edge,q,r,old,v,i>=legacy])
-        for name,groups in [('V9',baseline),('V10',current)]:
-            print(name,'original',stats(groups[:legacy]),'additional',stats(groups[legacy:]))
-        (folder/'measurements.json').write_text(json.dumps(rows,ensure_ascii=False))
-    else:
-        print('original',stats(current[:legacy]),'additional',stats(current[legacy:]))
+        for i,(view,label,edge,points) in enumerate(current):
+            for q,r,v in points:
+                assert v is not None,(view,label,q,'no intersection')
+                rows.append([view,label,edge,q,r,v,i>=legacy])
+        (folder.parent/'specs'/'measurements.json').write_text(json.dumps(rows,ensure_ascii=False))
+    print('original',stats(current[:legacy]),'additional',stats(current[legacy:]))

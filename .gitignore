@@ -1,5 +1,6 @@
 node_modules/
 dist/
 .DS_Store
+*.blend[0-9]*
 
 /.design-backup/

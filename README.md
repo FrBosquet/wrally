@@ -82,7 +82,7 @@ Choose **Digital** or **Analógico** in **Cuadro, sonido y ayudas**. The left an
 
 ## Regenerating the car
 
-Vite bundles the current [McMillan Impero export](cars/mcmillen/impero/impero.glb) directly. Follow the [model workflow](cars/mcmillen/impero/README.md) to regenerate it. Reload the development page after exporting and rebuild for production.
+Vite bundles the current [McMillan Impero export](cars/mcmillan/1986%20Impero/models/impero.glb) directly. Follow the [model workflow](cars/mcmillan/1986%20Impero/models/README.md) to regenerate it. Reload the development page after exporting and rebuild for production.
 
 The model uses metres, Y up and the nose towards negative Z. Keep the four hub-centred nodes named Wheel_FL, Wheel_FR, Wheel_RL and Wheel_RR at the scene root. The game animates each wheel separately and applies pitch and roll to the remaining parts as a group.
 

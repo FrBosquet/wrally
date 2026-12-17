@@ -2,7 +2,7 @@ import * as T from 'three'
 import { gravel } from './vehicle.ts'
 import type { Car } from './drive.ts'
 
-export const imperoUrl = new URL('../cars/mcmillen/impero/impero.glb',import.meta.url).href
+export const imperoUrl = new URL('../cars/mcmillan/1986 Impero/models/impero.glb',import.meta.url).href
 export const axleCentre = gravel.wheelbase*(gravel.frontWeight-.5)
 
 export function rigImpero(model:T.Group) {

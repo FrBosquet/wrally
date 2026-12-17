@@ -6,42 +6,28 @@
 body{margin:4vw auto;max-width:1100px;padding:0 20px;background:#f7f6f2;color:#292927;font:16px/1.5 system-ui}
 h1{letter-spacing:-.05em;margin-bottom:0}p{max-width:75ch}a{color:inherit}
 header{position:sticky;top:0;background:#f7f6f2;padding:12px 0;z-index:1}
-button{border:0;border-radius:6px;padding:10px 15px;font-weight:bold;cursor:pointer;margin-right:8px}
-.active{color:white;background:#292927}svg{display:block;width:100%;border-radius:8px}
+svg{display:block;width:100%;border-radius:8px}
 h2{font-size:18px;margin:32px 0 8px}span{font-weight:500;font-size:15px}
 </style>
 <a href="./">← Volver al visor</a>
 <h1>Impero · Ajuste al diseño</h1>
 <p id="summary"></p>
-<header><button>V9</button><button class="active">V10</button>
-<span>○ Referencia &nbsp; <b style="color:#00695c">● Hasta 2 px</b> &nbsp; <b style="color:#b72f11">● Más de 2 px</b></span></header>
+<header><span>○ Referencia &nbsp; <b style="color:#00695c">● Hasta 2 px</b> &nbsp; <b style="color:#b72f11">● Más de 2 px</b></span></header>
 <main></main>
 <p>Las distancias se miden en los píxeles de la lámina original, en horizontal o vertical según el contorno. Cada vista conserva su escala. Los puntos se eligieron a mano y se usaron para ajustar la malla. La media solo describe esas muestras.</p>
 <script type="module">
-const data=await (await fetch('./measurements.json')).json()
-const average=(rows,i)=>(rows.reduce((n,r)=>n+Math.abs(r[4]-r[i]),0)/rows.length).toFixed(2)
-const sets=[data.filter(r=>!r[7]),data.filter(r=>r[7])]
-document.querySelector('#summary').textContent=sets.map((rows,i)=>
-  rows.length+(i?' puntos nuevos del pilar B, la luneta y el alerón':' puntos originales')+
-  ' · V9 '+average(rows,5)+' px → V10 '+average(rows,6)+' px').join('   /   ')
-function draw(index){
-  const main=document.querySelector('main')
-  main.replaceChildren()
+const data=await (await fetch('../specs/measurements.json')).json()
+const average=rows=>(rows.reduce((n,r)=>n+Math.abs(r[4]-r[5]),0)/rows.length).toFixed(2)
+document.querySelector('#summary').textContent=data.length+' puntos · Error medio '+average(data)+' px'
+const main=document.querySelector('main')
   for(const [id,title,start,width] of [['side','Perfil',1030,735],['front','Alzado',626,366],['plan','Planta',25,570]]){
     const rows=data.filter(row=>row[0]===id)
-    const points=rows.map(([,label,edge,q,r,...values])=>{
-      const v=values[index],err=Math.abs(v-r)
+    const points=rows.map(([,label,edge,q,r,v])=>{
+      const err=Math.abs(v-r)
       const [x,y,a,b]=['left','right'].includes(edge)?[r,q,v,q]:[q,r,q,v]
       const color=err<=2?'#007969':'#cd3715'
       return `<g><title>${err.toFixed(2)} px</title><path stroke="${color}" d="M${x} ${y} L${a} ${b}"/><circle cx="${x}" cy="${y}" r="2.4" fill="none" stroke="#18181a" stroke-width=".7"/><circle cx="${a}" cy="${b}" r="1.75" fill="${color}" stroke="white" stroke-width=".45"/></g>`
     })
-    main.insertAdjacentHTML('beforeend',`<h2>${title} · ${average(rows,index+5)} px <span> / ${rows.length} muestras</span></h2><svg viewBox="${start} 0 ${width} 270"><image href="./design.png" y="-540" width="1774" height="887"/>${points.join('')}</svg>`)
+    main.insertAdjacentHTML('beforeend',`<h2>${title} · ${average(rows)} px <span> / ${rows.length} muestras</span></h2><svg viewBox="${start} 0 ${width} 270"><image href="../design/design.png" y="-540" width="1774" height="887"/>${points.join('')}</svg>`)
   }
-}
-document.querySelectorAll('button').forEach((button,i)=>button.onclick=()=>{
-  document.querySelector('.active').classList.remove('active')
-  button.classList.add('active')
-  draw(i)
-})
-draw(1)
 </script></html>

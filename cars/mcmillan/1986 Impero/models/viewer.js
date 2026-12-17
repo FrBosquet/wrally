@@ -113,12 +113,10 @@ new ResizeObserver(()=>{
 function render(){renderer.render(scene,camera)}
 controls.addEventListener('change',render)
 renderer.setAnimationLoop(()=>{if(controls.autoRotate)controls.update()})
-const versions=await Promise.all(['./v5/impero.glb','./v6/impero.glb','./v7/impero.glb','./v8/impero.glb','./v9/impero.glb','./impero.glb'].map(async url=>
-  (await new GLTFLoader().loadAsync(url)).scene))
-let model=versions.at(-1)
+const model=(await new GLTFLoader().loadAsync('./impero.glb')).scene
 let reflections=true
 function lighting(){
-  const active=reflections && versions.indexOf(model)>=2
+  const active=reflections
   scene.environment=active?studio:null
   renderer.toneMapping=active ? T.NeutralToneMapping : T.NoToneMapping
   scene.environmentIntensity=.68
@@ -135,34 +133,20 @@ function count(){
   let triangles=0
   model.traverseVisible(o=>{if(o.isMesh) triangles+=(o.geometry.index??o.geometry.attributes.position).count/3})
   render()
-  stats.textContent='V'+(5+versions.indexOf(model))+'  /  4,30 m  /  '+model.children.filter(o=>o.visible).length+' piezas  /  '+triangles+' triángulos'
+  stats.textContent='4,30 m  /  '+model.children.filter(o=>o.visible).length+' piezas  /  '+triangles+' triángulos'
 }
-for(const version of versions)version.traverse(o=>{
+model.traverse(o=>{
   if(!o.isMesh)return
   if(o.material.transparent)o.material.envMapIntensity=1.36
-  if(o.material.map && versions.indexOf(version)>=3){
+  if(o.material.map){
     const map=o.material.map
     map.minFilter=map.magFilter=T.NearestFilter
     map.generateMipmaps=false
     map.anisotropy=1
     map.needsUpdate=true
-  }else if(o.material.map)o.material.map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
+  }
   o.castShadow=!o.material.transparent && o.material.name!=="Intake"
   if(o.material.transparent)o.material.depthWrite=false
-})
-const versionButtons=[...document.querySelectorAll('#versions button')]
-versionButtons.forEach((button,index)=>{
-  button.onclick=()=>{
-    scene.remove(model)
-    model=versions[index]
-    lighting()
-    scene.add(model)
-    versionButtons.forEach(b=>{
-      b.classList.toggle('active',b===button)
-      b.setAttribute('aria-pressed',String(b===button))
-    })
-    count()
-  }
 })
 function toggle(group,name,initial,change){
   const label=document.createElement('label')
@@ -175,13 +159,12 @@ function toggle(group,name,initial,change){
 }
 const parts={Body:'Carrocería',Hood:'Capó',Door:'Puertas',Wheel:'Ruedas',Kit:'Bodykit',Splitter:'Splitter',Spoiler:'Alerón',Mudflap:'Faldones',Exhaust:'Escape',RollCage:'Jaula antivuelco',Interior:'Interior'}
 for(const [prefix,name] of Object.entries(parts)){
-  toggle('parts',name,true,v=>versions.forEach(car=>car.children.filter(o=>o.name.split('_')[0]===prefix).forEach(o=>o.visible=v)))
+  toggle('parts',name,true,v=>model.children.filter(o=>o.name.split('_')[0]===prefix).forEach(o=>o.visible=v))
 }
 toggle('tools','Reflejos de estudio',true,v=>{reflections=v;lighting()})
-toggle('tools','Ver malla',false,v=>versions.forEach(car=>car.traverse(o=>{if(o.isMesh)o.material.wireframe=v})))
+toggle('tools','Ver malla',false,v=>model.traverse(o=>{if(o.isMesh)o.material.wireframe=v}))
 toggle('tools','Giro automático',false,v=>{mix.value=0;compare();controls.autoRotate=v})
 document.querySelector('#reset').onclick=()=>{
-  versionButtons.at(-1).click()
   for(const input of document.querySelectorAll('input[type=checkbox]')){
     input.checked=input.defaultChecked
     input.onchange()

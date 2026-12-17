@@ -1,7 +1,8 @@
-"""Rebuild the sixth Impero study with Blender 5.3 in background mode."""
+"""Rebuild the eighth Impero study with Blender 5.3 in background mode."""
 from math import sin, cos, tau
 from pathlib import Path
 import bpy
+import numpy as np
 from mathutils import Vector
 
 root = Path(__file__).resolve().parent
@@ -10,49 +11,196 @@ bpy.context.preferences.filepaths.save_version = 0
 paint, dark, rubber, steel, red = 'F4E4C9','1F2026','303036','939397','CD2524'
 materials = {}
 
-def material(key, pixels=None):
+def material(key, img=None):
     if key in materials:
         return materials[key]
     m = materials[key] = bpy.data.materials.new(key)
     m.use_nodes = True
     tree = m.node_tree
     shader = tree.nodes.get('Principled BSDF')
-    shader.inputs['Roughness'].default_value = .64
-    if pixels:
-        w,h,rows = pixels
-        img = bpy.data.images.new(key,w,h)
-        img.pixels[:] = [v/255 for row in rows[::-1] for c in row for v in bytes.fromhex(c+'FF')]
-        img.pack()
+    if key in (paint,'DoorPaint','Bonnet'):
+        shader.inputs['Roughness'].default_value=.285
+        shader.inputs['Metallic'].default_value=.10
+        shader.inputs['Coat Weight'].default_value=.38
+        shader.inputs['Coat Roughness'].default_value=.22
+    elif key in ('Grille','Tail','Rim','Hub',steel):
+        shader.inputs['Roughness'].default_value=.32
+        shader.inputs['Metallic'].default_value=.32
+    else:
+        shader.inputs['Roughness'].default_value=.69
+    if img is not None:
         tex = tree.nodes.new('ShaderNodeTexImage')
         tex.image = img
         tex.interpolation = 'Closest'
+        tex.extension = 'EXTEND'
         tex.location = (-600,300)
         tree.links.new(tex.outputs[0],shader.inputs['Base Color'])
     else:
         color = '354A60' if key=='Glass' else key
         m.diffuse_color = tuple((n/255)**2.2 for n in bytes.fromhex(color)) + (1,)
         shader.inputs['Base Color'].default_value = m.diffuse_color
-        if key=='Glass':
-            shader.inputs['Alpha'].default_value = .62
-            shader.inputs['Roughness'].default_value = .22
+    if key in ('Glass','Windscreen'):
+        if img:
+            tree.links.new(tex.outputs['Alpha'],shader.inputs['Alpha'])
+        else:
+            shader.inputs['Alpha'].default_value=.73
+        shader.inputs['Roughness'].default_value=.15
+        shader.inputs['Metallic'].default_value=.29
+        shader.inputs['Coat Weight'].default_value=.46
+        shader.inputs['Coat Roughness'].default_value=.115
     return m
 
-# Pixel artwork is packed into the blend and exported with the GLB.
-def bitmap(name,w,h,fn):
-    material(name,(w,h,[[fn(x,y) for x in range(w)] for y in range(h)]))
-def fascia(x,y):
-    x=min(x,127-x)
-    if 3<=x<25 and 2<=y<18:
-        if x in (3,24) or y in (2,17): return steel
-        return ('FDF5D8','DAD7CB','B5B5B7')[(x%3==0)+(y>12 or y<5)]
-    return '494748' if x>=28 and y%3==1 else dark
-bitmap('Cowl',12,32,lambda x,y: '887E70' if 1<x<10 and y%4==1 else
-       ('C8B89D' if x in (0,11) or y%4==2 else paint))
-bitmap('Grille',128,20,fascia)
-bitmap('Handle',24,6,lambda x,y: steel if y==1 and 1<x<22 else dark)
-bitmap('Tail',30,14,lambda x,y: dark if x%10==0 or x==29 or y in (0,7,13)
-       else ('F79020' if x<10 else 'E4D9C9' if x>=20 and y>7 else 'CB2020'))
-bitmap('Intake',64,6,lambda x,y: dark if y else '564E47')
+# The five-view sheet supplies albedo detail. Sample in sRGB and reserve
+# surface reflections for the material, so they move as the camera turns.
+sheet=bpy.data.images.load(str(root.parent/'design'/'design.png'))
+W,H=sheet.size
+assert (W,H)==(1774,887)
+pixels=np.empty(W*H*4,np.float32)
+sheet.pixels.foreach_get(pixels)
+pixels=pixels.reshape(H,W,4)[::-1,:,:3]
+bpy.data.images.remove(sheet)
+
+def sample(x,y):
+    i,j=np.floor(x).astype(int),np.floor(y).astype(int)
+    dx,dy=(x-i)[...,None],(y-j)[...,None]
+    return (1-dy)*((1-dx)*pixels[j,i]+dx*pixels[j,i+1])+dy*((1-dx)*pixels[j+1,i]+dx*pixels[j+1,i+1])
+
+def pixel_map(rgba):
+    # Average each source block once. Runtime sampling uses nearest texels.
+    h,w,_=rgba.shape
+    return rgba.reshape(h//2,2,w//2,2,4).mean(axis=(1,3))
+
+def bake(name,w,h,corners,grade=None):
+    v,u=np.mgrid[0:h,0:w]
+    u,v=(u+.5)/w,(v+.5)/h
+    a,b,c,d=np.asarray(corners)
+    def coord(i):
+        return (a[i]*(1-u)+b[i]*u)*(1-v)+(d[i]*(1-u)+c[i]*u)*v
+    rgb=sample(coord(0),coord(1))
+    if grade:
+        rgb=grade(rgb,u,v)
+    rgba=np.ones((h,w,4),np.float32)
+    rgba[:,:,:3]=np.clip(rgb[::-1],0,1)
+    img=bpy.data.images.new(name,w//2,h//2,alpha=False)
+    img.pixels.foreach_set(pixel_map(rgba).ravel())
+    img.update()
+    img.pack()
+    material(name,img)
+
+def crop(name,w,h,x0,y0,x1,y1,grade=None):
+    bake(name,w,h,[(x0,y0),(x1,y0),(x1,y1),(x0,y1)],grade)
+
+crop('Grille',256,32,678,673,941,704)
+crop('Intake',128,8,732,735,887,744)
+bake('Tail',96,40,[(1355,287),(1439,282),(1439,317),(1351,322)])
+# Map only local contrast onto the ivory hood. Suppress the broad baked
+# lighting gradient, keep stamped ribs, panel gaps and small highlights.
+def hood_detail(rgb,u,v):
+    lum=rgb.mean(axis=2)
+    blurred=sum(np.roll(lum,k,axis=1) for k in range(-7,8))/15
+    fade=np.clip(np.minimum.reduce([u,1-u,v,1-v])*18,0,1)
+    gain=1+fade*np.clip(1.65*(lum-blurred),-.19,.07)
+    return gain[...,None]*np.array([.957,.894,.788])
+bake('Bonnet',192,144,[(81,590),(81,773),(199,766),(199,596)],hood_detail)
+# Keep the shallow relief and the recess behind the handle on the door.
+def door_detail(rgb,u,v):
+    lum=rgb.mean(axis=2)
+    mask=np.clip(np.minimum.reduce([u,1-u,v,1-v])*9,0,1)
+    # Replace baked lighting behind the handle before sampling its metal inset.
+    lum=np.where((v<.17)&(u>.79),lum[:,60:61],lum)
+    gain=1+mask*np.clip((lum-lum[:,60:61])*.68+(lum-np.roll(lum,3,axis=0))*.63,-.24,.10)
+    door=gain[...,None]*np.array([.957,.894,.788])
+    handle=sample(1434+np.clip((u-.816)/.146,0,1)*29,660+np.clip((v-.139)/.083,0,1)*7)
+    return np.where(((u>.816)&(u<.962)&(v>.139)&(v<.222))[...,None],handle,door)
+crop('DoorPaint',192,96,1278,650,1466,744,door_detail)
+
+# Polar sidewall UVs follow the rotating mesh. Keep the hub and spokes
+# as geometry; only the outer tire, lip and cap use the source artwork.
+crop('Sidewall',100,100,1128,690,1226,788,lambda rgb,u,v: np.clip(rgb*.84,.055,.225))
+crop('Rim',66,66,1144,706,1210,772,lambda rgb,u,v: np.clip(rgb,.42,1))
+crop('Hub',14,14,1171,733,1183,745)
+# Lift the clearer of the two wiper silhouettes from the front three-quarter view. Keep
+# the glass alpha outside the blades, without baking the seats into it.
+def windscreen():
+    rows,cols=np.mgrid[0:80,0:256]
+    u,v=cols/255,rows/79
+    # Place the sampled blade twice to keep the arm pivots
+    # aligned to the bottom gasket on both halves of the windshield.
+    right=u>.48
+    t=np.where(right,(u-.48)/.44,(u-.045)/.405)
+    x=443+102*t
+    y=196+2*t
+    pivot=np.maximum(t-.41,0)
+    distance=(v-np.where(right,.875,.862))*55
+    source=sample(x,y+distance)
+    mask=np.clip((.258-source.mean(axis=2))*15,0,1)
+    mask*=np.clip((distance+3.1)*1.5,0,1)*np.clip(2.4+11*pivot-distance,0,1)
+    mask*=np.clip(2.6+distance-19*pivot,0,1)+(t<.67)*(distance<2.0)
+    mask=np.clip(mask,0,1)*(t>0)*(t<1)
+    rgba=np.ones((80,256,4),np.float32)
+    rgba[:,:,:3]=np.array([.207,.29,.376])*(1-mask[...,None])+source*mask[...,None]
+    rgba[:,:,3]=.73+.27*mask
+    img=bpy.data.images.new('Windscreen',128,40,alpha=True)
+    img.pixels.foreach_set(pixel_map(rgba[::-1]).ravel())
+    img.update()
+    img.pack()
+    material('Windscreen',img)
+windscreen()
+del pixels
+
+def projected(name,origin,c,points):
+    if c==paint and name=='Hood' and min(p[2] for p in points)>.64:
+        return 'Bonnet',[(.5+x/1.49,(y-.78)/1.31) for x,y,z in points]
+    if c==paint and name.startswith('Door') and max(z for x,y,z in points)<.855:
+        return 'DoorPaint',[(.5+(.15-y)/1.20,(z-.27)/.59) for x,y,z in points]
+    if name.startswith('Wheel'):
+        radius={rubber:.31,dark:.31,paint:.205,'E0CCAE':.205,steel:.038}.get(c)
+        r=min(((y-origin[1])**2+(z-origin[2])**2)**.5 for x,y,z in points)
+        if c==steel or (r>.17 and radius and min(abs(x)-.824 for x,y,z in points)>.08):
+            key='Hub' if c==steel else 'Sidewall' if radius==.31 else 'Rim'
+            return key,[(.5+(y-origin[1])/(2*radius),.5+(z-origin[2])/(2*radius)) for x,y,z in points]
+    return c,None
+
+def studio():
+    # Linear radiance map with softboxes, a low horizon and overhead strips.
+    w,h=512,256
+    el,az=np.mgrid[0:h,0:w]
+    el=((el+.5)/h-.5)*tau/2
+    az=((az+.5)/w-.5)*tau
+    rgba=np.ones((h,w,4),np.float32)
+    sky=.075+.46*np.maximum(0,np.sin(el))
+    rgba[:,:,:3]=sky[...,None]*[.90,.94,1.04]
+    def panel(center,elevation,width,height,power,tint):
+        x=np.sin((az-center)*.5)*2/width
+        y=(el-elevation)/height
+        strength=power*np.exp(-x**8-y**8)
+        rgba[:,:,:3]+=strength[...,None]*tint
+    for i in range(4):
+        panel(i*tau/4+.37,.38,.54,.085,3.8,[.92,.96,1])
+        panel(i*tau/4-.61,.73,.126,.42,3.7,[.95,.98,1])
+    # Narrow tilted panels move across the glass as the viewer orbits.
+    for angle,height in ((.10,1.03),(3.04,1.03),(-1.45,.58),(1.72,.58)):
+        x=np.sin((az-angle)/2)*2
+        y=el-height-.23*x
+        rgba[:,:,:3]+=(2.7*np.exp(-(x/.41)**8-(y/.062)**6))[...,None]*[.8,.91,1]
+    panel(.47,1.28,.116,.30,4.0,[.84,.93,1])
+    panel(-1.35,1.11,.84,.19,3.25,[1,.96,.90])
+    panel(1.9,1.04,.93,.12,3.15,[1,.97,.94])
+    env=bpy.data.images.new('Impero studio',w,h,float_buffer=True)
+    env.pixels.foreach_set(rgba.ravel())
+    env.filepath_raw=str(root/'studio.hdr')
+    env.file_format='HDR'
+    env.save()
+    env.pack()
+    world=bpy.data.worlds.new('Studio')
+    world.use_nodes=True
+    nodes=world.node_tree.nodes
+    light=nodes.new('ShaderNodeTexEnvironment')
+    light.image=env
+    light.location=(-570,300)
+    world.node_tree.links.new(light.outputs[0],nodes.get('Background').inputs[0])
+    bpy.context.scene.world=world
+studio()
 
 faces=[]
 uvs={}
@@ -90,18 +238,46 @@ def fit(name,x,y,z):
         y+=.016*min(1,(abs(x)/.91)**2)*min(1,max(0,(-y-1.78)/.22))
     return (x,y,z)
 
+def shade(mesh,name):
+    # Split the normals at creases without changing topology. Some panels
+    # are double-sided, so compare tangent planes independently of winding.
+    mesh.update()
+    threshold=.80 if name.startswith('Wheel') else .855
+    if name.startswith('Kit_Arch'):
+        threshold=.837
+    incident=[[] for v in mesh.vertices]
+    for poly in mesh.polygons:
+        poly.use_smooth=True
+        for vertex in poly.vertices:
+            incident[vertex].append(poly.normal.copy())
+    normals=[None]*len(mesh.loops)
+    for poly in mesh.polygons:
+        n=poly.normal
+        for i in poly.loop_indices:
+            neighbors=incident[mesh.loops[i].vertex_index]
+            total=Vector((0,0,0))
+            for other in neighbors:
+                alignment=n.dot(other)
+                if abs(alignment)>threshold:
+                    total+=other if alignment>0 else -other
+            normals[i]=total.normalized()
+    mesh.normals_split_custom_set(normals)
+
+
 def finish(name,origin=(0,0,0)):
     mesh=bpy.data.meshes.new(name)
     verts={}
     polys=[[verts.setdefault(tuple(round(v,6) for v in p),len(verts)) for p in points] for c,points in faces]
     mesh.from_pydata([Vector(fit(name,*p))-Vector(origin) for p in verts],[],polys)
-    keys=list(dict.fromkeys(c for c,p in faces))
+    layers=[projected(name,origin,c,p) for c,p in faces]
+    keys=list(dict.fromkeys(c for c,uv in layers))
     for k in keys: mesh.materials.append(material(k))
     uv=mesh.uv_layers.new()
-    for poly,(c,p) in zip(mesh.polygons,faces):
+    for poly,(c,coords) in zip(mesh.polygons,layers):
         poly.material_index=keys.index(c)
-        for i,coord in zip(poly.loop_indices,uvs.get(poly.index,[(0,0),(1,0),(1,1),(0,1)])):
+        for i,coord in zip(poly.loop_indices,coords or uvs.get(poly.index,[(0,0),(1,0),(1,1),(0,1)])):
             uv.data[i].uv=coord
+    shade(mesh,name)
     obj=bpy.data.objects.new(name,mesh)
     bpy.context.collection.objects.link(obj)
     obj.location=origin
@@ -175,8 +351,9 @@ def rail(y):
 
 def sideglass(y,t,s):
     w,z=rail(y)
-    # A short rolled edge takes the pillar into the crown with no overhang.
-    roll=curve([(0,0),(.57,.009),(.883,.014),(.935,.011),(.974,.007),(1,0)],t)
+    # Positive camber: maximum 24 mm outward sag at mid-height.
+    # The same arch is used for the glass, seals and both pillars.
+    roll=.096*t*(1-t)
     return (s*(mix(sill(y),w,t)+roll),y,mix(belt(y),z,t))
 
 levels=[0,.031,.083,.194,.57,.798,.85,.918,1]
@@ -249,7 +426,11 @@ for end in (-1,1):
                 c=paint
             else:
                 c=dark if i in (1,8) or j in (1,6) else 'Glass'
-            face(c,screen(end,t,u),screen(end,t,w),screen(end,v,w),screen(end,v,u))
+            uv=None
+            if end==1 and c=='Glass':
+                c='Windscreen'
+                uv=[(.5-x/1.87,(z-.083)/.767) for x,z in [(u,t),(w,t),(w,v),(u,v)]]
+            face(c,screen(end,t,u),screen(end,t,w),screen(end,v,w),screen(end,v,u),uv=uv)
 # One roof skin, with the same boundary vertices as the side glass.
 roofsteps=[p[1] for p in window_row(1,True,1)[:-1]+window_row(1,False,1)]
 for a,b in zip(roofsteps,roofsteps[1:]):
@@ -322,15 +503,6 @@ for end in (-1,1):
                  uv=[(left,0),(right,0),(right,1),(left,1)])
 finish('Body')
 deck([.715,1.15,1.55,1.81,1.95,2.01])
-# Louver texture follows the hood surface on each side of the windscreen.
-for side in [-1,1]:
-    def vent(u,t):
-        i=7 if side==1 else 4
-        def row(n):
-            return Vector(n[i+2]).lerp(Vector(n[i+3]),u)
-        p=row(deckrow(.715)).lerp(row(deckrow(1.15)),t)
-        return tuple(p+Vector((0,0,.002)))
-    face('Cowl',vent(.06,.029),vent(.06,.15),vent(.94,.15),vent(.94,.029))
 finish('Hood',(0,.715,.856))
 
 for s,label in sides:
@@ -345,7 +517,6 @@ for s,label in sides:
     for a,b in zip(stations,stations[1:]):
         strip(paint,ledge(s,a),ledge(s,b))
     window(s,False)
-    face('Handle',*[(x+s*.003,y,z) for x,y,z in [flank(s,y,z) for y,z in [(-.399,.731),(-.228,.731),(-.228,.775),(-.399,.775)]]])
     loft(dark,[[(s*x,y,z) for x,z in [(.775,.892),(.792,.873),(.918,.873),(.954,.894),(.954,.962),(.925,.982),(.793,.982),(.775,.966)]] for y in (.405,.528)])
 
     box(dark,.793*s,.487,.889,.095,.06,.04)
@@ -442,11 +613,28 @@ for s in (-1,1):
 face(paint,*rows[0])
 finish('Splitter')
 
-def wing(u):
-    r=u*u
-    return [(.709*u,y+.047*r,z-.008*r) for y,z in
-            [(-2.102,.795),(-1.977,.811),(-1.991,.897),(-2.045,.965),(-2.081,.968),(-2.114,.947)]]
-loft(dark,[wing(u) for u in (-1,-.93,-.62,0,.62,.93,1)])
+# Open-top ducktail. Front and rear feet follow the curved deck independently.
+# Each station gives width, front depth and height, rear depth and height.
+stations=[(0,1.985,.839,2.104,.790),(.237,1.977,.838,2.095,.789),
+          (.480,1.956,.832,2.065,.785),(.697,1.939,.812,2.006,.777)]
+def wing(x,front,h,back,k):
+    r=(x/.697)**2
+    lip=2.132-.065*r
+    crest=.953-.015*r
+    return [(x,-front,h+.009),(x,-mix(front,back,.51),h-.004),
+            (x,-(back-.017),h+.011),(x,-(lip-.017),crest),
+            (x,-lip,crest-.006),(x,-back,k-.005),(x,-front,h-.006)]
+blade=[wing(-x,*v) for x,*v in stations[:0:-1]]+[wing(*v) for v in stations]
+for a,b in zip(blade,blade[1:]):
+    for i in range(7):
+        face('504F51' if i==4 else '363539',a[i-1],a[i],b[i],b[i-1])
+for row in (blade[0],blade[-1]):
+    # Close the ends across the recess, leaving the span open above.
+    x,y,z=row[0]
+    rim=(x,-1.855,.838)
+    face('2F2E31',*(row if x>0 else row[::-1]))
+    panel=[rim,row[3],row[2],row[1],row[0]]
+    face('39383A',*(panel if x>0 else panel[::-1]))
 finish('Spoiler')
 
 def circle(n,fn): return [fn(tau*i/n) for i in range(n)]
@@ -510,9 +698,18 @@ for area in bpy.context.screen.areas:
         view.region_3d.view_location=(0,0,.68)
         view.region_3d.view_rotation=Vector((-4,-5,-2)).to_track_quat('-Z','Y')
         view.shading.type='MATERIAL'
+        view.shading.use_scene_world=True
         view.overlay.show_overlays=False
 triangles=sum(len(obj.data.loop_triangles) for obj in bpy.context.scene.objects)
 print("Triangle count",triangles)
-assert triangles<=5000
+assert triangles==4999, f"Blade pass changed triangle count: {triangles}"
 bpy.ops.wm.save_as_mainfile(filepath=str(root/'impero.blend'))
 bpy.ops.export_scene.gltf(filepath=str(root/'impero.glb'),export_format='GLB')
+
+# Blender exports Closest with nearest mipmaps. Force base-level NEAREST
+# for minification too, keeping the JSON chunk length and binary offsets.
+glb=root/'impero.glb'
+data=glb.read_bytes()
+end=20+int.from_bytes(data[12:16],'little')
+header=data[:end].replace(b'"minFilter":9984',b'"minFilter":9728')
+glb.write_bytes(header+data[end:])
