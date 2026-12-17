@@ -3,8 +3,25 @@ import { type Car, speed, wheelTerrain, sample } from './drive.ts'
 import { drivingHeight, grade } from './terrain.ts'
 import { dt, gravel } from './vehicle.ts'
 
-const segmentCount = 3072, cloudCount = 512
+// Four wheels on grass at 30 m/s keep about 950 puffs and 80 clods alive, so
+// the pool holds that without recycling live puffs. Faster still, the oldest
+// (and faintest) are reused first.
+const segmentCount = 3072, cloudCount = 1024
 const clamp = (x:number) => Math.min(1,Math.max(0,x))
+
+// Linear colours. The dust shader converts them to the output colour space.
+export const dustColors = {
+  smoke:[.71,.74,.77], gravel:[.93,.585,.285], grass:[.325,.246,.093],
+  clod:[.069,.042,.018], blade:[.102,.144,.023]
+} as const
+
+// Asphalt smoke turns into gravel dust with the loose fraction, and both turn
+// into olive-brown earth with the grass fraction under the wheel.
+export function dustTint(loose:number, grass:number, out:number[]=[0,0,0]) {
+  const {smoke,gravel,grass:earth} = dustColors
+  for(let i=0;i<3;i++) out[i] = (smoke[i]+(gravel[i]-smoke[i])*loose)*(1-grass)+earth[i]*grass
+  return out
+}
 
 // Two dynamic draws, with fixed memory even over many laps.
 export function createTrails(scene:T.Scene) {
@@ -27,8 +44,9 @@ export function createTrails(scene:T.Scene) {
   const mist = new T.BufferGeometry()
   const centres = new T.BufferAttribute(new Float32Array(cloudCount*3),3).setUsage(T.DynamicDrawUsage)
   const sizes = new T.BufferAttribute(new Float32Array(cloudCount*2),2).setUsage(T.DynamicDrawUsage)
-  const looseFraction = new T.BufferAttribute(new Float32Array(cloudCount),1).setUsage(T.DynamicDrawUsage)
-  mist.setAttribute('looseFraction',looseFraction)
+  // Colour and edge hardness: 0 for soft dust, 1 for clods and grass bits.
+  const tints = new T.BufferAttribute(new Float32Array(cloudCount*4),4).setUsage(T.DynamicDrawUsage)
+  mist.setAttribute('tint',tints)
   mist.setAttribute('position',centres)
   mist.setAttribute('sizeOpacity',sizes)
   const dust = new T.ShaderMaterial({
@@ -36,22 +54,24 @@ export function createTrails(scene:T.Scene) {
     uniforms:{height:{value:1}},
     vertexShader:`
       attribute vec2 sizeOpacity;
-      attribute float looseFraction;
+      attribute vec4 tint;
       uniform float height;
-      varying float opacity, dirt;
+      varying float opacity;
+      varying vec4 colour;
       void main() {
         vec4 mv = modelViewMatrix * vec4(position,1.);
         gl_Position = projectionMatrix * mv;
         gl_PointSize = sizeOpacity.x * height * projectionMatrix[1][1] / max(1.,-2.*mv.z);
         opacity = sizeOpacity.y;
-        dirt = looseFraction;
+        colour = tint;
       }`,
     fragmentShader:`
-      varying float opacity, dirt;
+      varying float opacity;
+      varying vec4 colour;
       void main() {
         vec2 p = gl_PointCoord*2.-1.;
         float edge = dot(p,p) + .05*sin(11.*p.x)*sin(9.*p.y);
-        gl_FragColor = vec4(mix(vec3(.71,.74,.77),vec3(.93,.585,.285),dirt),opacity*(1.-smoothstep(.0,1.,edge)));
+        gl_FragColor = vec4(colour.rgb,opacity*(1.-smoothstep(.55*colour.a,1.,edge)));
         #include <colorspace_fragment>
       }`
   })
@@ -60,7 +80,7 @@ export function createTrails(scene:T.Scene) {
   plume.renderOrder = 2
   scene.add(plume)
   const particles = Array.from({length:cloudCount},()=>({
-    life:0,age:0,alpha:0,dx:0,dz:0,lift:0
+    life:0,age:0,alpha:0,dx:0,dz:0,lift:0,fall:0,floor:0,loose:0,turf:0,size:0
   }))
   const contacts = [
     {side:-1,front:true,contact:'frontLeft',slip:'frontLeftSlip'},
@@ -71,7 +91,14 @@ export function createTrails(scene:T.Scene) {
   const wheels = contacts.map(w=>({...w,last:new T.Vector3(),edge:new T.Vector3(),alpha:0,travel:0}))
   let nextMark = 0, nextCloud = 0
   plume.visible = false
-  const pos = new T.Vector3(), edge = new T.Vector3()
+  const pos = new T.Vector3(), edge = new T.Vector3(), tint = [0,0,0]
+
+  function emit(x:number,y:number,z:number) {
+    const n = nextCloud++%cloudCount
+    centres.setXYZ(n,x,y,z)
+    particles[n].age = 0
+    return n
+  }
 
   function reset(clearMarks=false) {
     for(const wheel of wheels) wheel.alpha = wheel.travel = 0
@@ -97,6 +124,8 @@ export function createTrails(scene:T.Scene) {
       const x = car.x-s*arm+k*side, z = car.z+k*arm+s*side
       const outside = grass[wheel.contact]
       const loose = paved ? outside : 1
+      // The verge is never paved, so a wheel on the grass throws earth in either mode.
+      const turf = outside
       const slip = Math.abs(car[wheel.slip])
       // Slip uses a 3 m/s denominator near rest. Spinning tyres can smoke in place.
       const activity = Math.max(velocity,Math.min(18,3*slip))
@@ -108,21 +137,42 @@ export function createTrails(scene:T.Scene) {
       const axle = sample(car.index+(wheel.front ? 1 : -1))
       pos.set(x,drivingHeight(x,z,Math.hypot(axle.x-x,axle.z-z))+.021,z)
       const smoke = clamp((skid-.28)/.72)
-      const emission = loose*(.26+.26*skid)+(1-loose)*smoke*.19
+      // Grass gives way at lower slip: rolling through it already churns earth.
+      const churn = clamp(skid+turf*(.25+skid))
+      const emission = loose*(.26+.26*churn)+turf*(.12+.1*churn)+(1-loose)*smoke*.19
+      const spacing = .58-.15*loose-.2*turf
       wheel.travel = emission>.005 ? wheel.travel+activity*dt : 0
-      if(wheel.travel>.58-.15*loose) {
-        wheel.travel %= .58-.15*loose
-        const n = nextCloud++%cloudCount
-        centres.setXYZ(n,x,pos.y+.17,z)
-        const cloud = particles[n]
-        cloud.age = 0
-        cloud.life = .55+.38*Math.random()+skid*.26+.6*loose
-        cloud.alpha = emission*clamp((activity-1.6)/(13-5*loose))
-        looseFraction.setX(n,loose)
-        looseFraction.needsUpdate = true
+      if(wheel.travel>spacing) {
+        wheel.travel %= spacing
+        const strength = clamp((activity-1.6)/(13-5*loose-3*turf))
+        const n = emit(x,pos.y+.17,z), cloud = particles[n]
+        cloud.life = .55+.38*Math.random()+churn*.26+.6*loose+.35*turf
+        cloud.alpha = emission*strength
         cloud.dx = car.vx*.12+Math.random()*1.7-.85
         cloud.dz = car.vz*.12+Math.random()*1.7-.85
-        cloud.lift = .48+Math.random()*.75+.44*loose
+        cloud.lift = .48+Math.random()*.75+.44*loose-.12*turf
+        cloud.fall = cloud.size = 0
+        cloud.loose = loose
+        cloud.turf = turf
+        dustTint(loose,turf,tint)
+        tints.setXYZW(n,tint[0],tint[1],tint[2],0)
+        tints.needsUpdate = true
+        // Clods of earth and torn grass arc up off the tread and drop back.
+        if(Math.random()<.45*turf*(.35+churn)) {
+          const m = emit(x,pos.y+.08,z), bit = particles[m]
+          bit.life = .45+.3*Math.random()
+          bit.alpha = .95*clamp(strength*2)
+          bit.dx = car.vx*.25+Math.random()*3.2-1.6
+          bit.dz = car.vz*.25+Math.random()*3.2-1.6
+          bit.lift = 1.6+2*Math.random()+1.5*churn
+          bit.fall = 9.8
+          bit.floor = pos.y
+          bit.size = .08+.07*Math.random()
+          bit.loose = loose
+          bit.turf = turf
+          const colour = Math.random()<.4 ? dustColors.blade : dustColors.clod
+          tints.setXYZW(m,colour[0],colour[1],colour[2],1)
+        }
       }
       const alpha = skid*(paved ? .66 : .42)*(1-outside)
       if(alpha<.012) {
@@ -165,11 +215,20 @@ export function createTrails(scene:T.Scene) {
       }
       visible = true
       const t = cloud.age/cloud.life
-      const drift = elapsed*(1-t)
-      centres.setXYZ(i,centres.getX(i)+cloud.dx*drift,centres.getY(i)+elapsed*cloud.lift,
-        centres.getZ(i)+cloud.dz*drift)
-      const loose = looseFraction.getX(i)
-      const width = .48+2.55*t+loose*(.33+1.9*t)
+      // Clods keep their throw and fall under gravity. Dust slows as it spreads.
+      const drift = elapsed*(cloud.size ? 1 : 1-t)
+      const y = centres.getY(i)+elapsed*(cloud.lift-cloud.fall*(cloud.age-elapsed/2))
+      if(cloud.size && y<cloud.floor) {
+        cloud.life = 0
+        sizes.setXY(i,0,0)
+        return
+      }
+      centres.setXYZ(i,centres.getX(i)+cloud.dx*drift,y,centres.getZ(i)+cloud.dz*drift)
+      if(cloud.size) {
+        sizes.setXY(i,cloud.size,cloud.alpha*(1-t**4))
+        return
+      }
+      const width = .48+2.55*t+cloud.loose*(.33+1.9*t)+cloud.turf*(.3+1.3*t)
       sizes.setXY(i,width,cloud.alpha*(1-t)**1.5)
     })
     plume.visible = visible
