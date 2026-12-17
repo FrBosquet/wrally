@@ -1,19 +1,32 @@
 import { halfWidth, shoulder, heading, sample } from './course.ts'
-import { integrate, stationary, gravel, type Input } from './vehicle.ts'
+import { integrate, stationary, gravel, gravity, dt, type Input, type Ground } from './vehicle.ts'
 import { resolveRoadside, type Contact } from './roadside.ts'
+import { drivingHeight, grade } from './terrain.ts'
 export { road, halfWidth, shoulder, heading, sample } from './course.ts'
 export { dt, type Input } from './vehicle.ts'
 
 export function start(index = 0) {
   const {x,z} = sample(index)
-  return {...stationary(),x,z,index,yaw:heading(index),offset:0}
+  return {...stationary(),x,z,y:drivingHeight(x,z,0),index,yaw:heading(index),offset:0}
 }
 export type Car = ReturnType<typeof start>
 export function speed(c:Car) {
   return Math.hypot(c.vx,c.vz)
 }
 
-// Project onto nearby segments to avoid a scalloped edge between metre samples.
+// Distance to the centreline, projected onto nearby segments to avoid a
+// scalloped edge between metre samples.
+function centreDistance(index:number, x:number, z:number) {
+  let nearest = Infinity
+  for(let i=index-5;i<index+5;i++) {
+    const a = sample(i), b = sample(i+1)
+    const dx = b.x-a.x, dz = b.z-a.z
+    const t = Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz)))
+    nearest = Math.min(nearest,(x-a.x-t*dx)**2+(z-a.z-t*dz)**2)
+  }
+  return Math.sqrt(nearest)
+}
+
 export function wheelTerrain(c:Car, setup=gravel) {
   const s = Math.sin(c.yaw), k = Math.cos(c.yaw)
   const half = setup.track/2
@@ -22,21 +35,47 @@ export function wheelTerrain(c:Car, setup=gravel) {
   function grassAt(forward:number, side:number) {
     const x = c.x+forward*s+side*k
     const z = c.z-forward*k+side*s
-    let nearest = Infinity
-    for(let i=c.index-5;i<c.index+5;i++) {
-      const a = sample(i), b = sample(i+1)
-      const dx = b.x-a.x, dz = b.z-a.z
-      const t = Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz)))
-      nearest = Math.min(nearest,(x-a.x-t*dx)**2+(z-a.z-t*dz)**2)
-    }
-    return Math.max(0,Math.min(1,(Math.sqrt(nearest)-halfWidth)/shoulder))
+    return Math.max(0,Math.min(1,(centreDistance(c.index,x,z)-halfWidth)/shoulder))
   }
   return {frontLeft:grassAt(front,-half),frontRight:grassAt(front,half),
     rearLeft:grassAt(rear,-half),rearRight:grassAt(rear,half)}
 }
 
+// Height, gradient and curvature along the direction of travel. The 1.5 m
+// reach matches the terrain grid, which smooths its facets off the road.
+// Curvature follows the smooth landform so the verge lip cannot launch the car.
+const reach = 1.5
+export function surface(c:Car) {
+  const at = (dx:number,dz:number) => drivingHeight(c.x+dx,c.z+dz,centreDistance(c.index,c.x+dx,c.z+dz))
+  const height = at(0,0)
+  const slopeX = (at(reach,0)-at(-reach,0))/(2*reach)
+  const slopeZ = (at(0,reach)-at(0,-reach))/(2*reach)
+  const travel = speed(c)
+  let bend = 0
+  if(travel>1) {
+    const dx = c.vx/travel*reach, dz = c.vz/travel*reach
+    bend = (grade(c.x+dx,c.z+dz)-2*grade(c.x,c.z)+grade(c.x-dx,c.z-dz))/reach**2
+  }
+  // Vertical speed and acceleration needed to keep the tyres on the surface.
+  return {height,slopeX,slopeZ,rise:slopeX*c.vx+slopeZ*c.vz,lift:travel*travel*bend}
+}
+
+const flight:Ground = {slopeX:0,slopeZ:0,load:0}
 export function step(c:Car, input:Input, setup=gravel, contact?:Contact) {
-  integrate(c,input,wheelTerrain(c,setup),setup)
+  let ground = flight
+  if(!c.airborne) {
+    const below = surface(c)
+    // A crest that drops away faster than gravity launches the car.
+    const load = 1+below.lift/gravity
+    if(load<0) {
+      c.airborne = true
+      c.load = 0
+    } else {
+      c.load += (Math.min(2.5,load)-c.load)*Math.min(1,dt*30)
+      ground = {slopeX:below.slopeX,slopeZ:below.slopeZ,load:c.load}
+    }
+  }
+  integrate(c,input,wheelTerrain(c,setup),setup,ground)
 
   resolveRoadside(c,contact)
 
@@ -52,5 +91,26 @@ export function step(c:Car, input:Input, setup=gravel, contact?:Contact) {
     }
   }
   c.offset = Math.sqrt(nearest)
-  if (c.offset > 13) Object.assign(c,start(c.index))
+  if (c.offset > 13) {
+    Object.assign(c,start(c.index))
+    return
+  }
+
+  const below = surface(c)
+  const last = c.y
+  c.landing = 0
+  if(c.airborne) {
+    c.vy -= gravity*dt
+    c.y += c.vy*dt
+    if(c.y>below.height) return
+    // Touchdown compresses the suspension in proportion to the closing speed.
+    const impact = Math.max(0,below.rise-c.vy)
+    c.airborne = false
+    c.landing = impact
+    c.load = Math.min(2.5,Math.max(0,1+below.lift/gravity)+.3*impact)
+    if(contact && impact>1.2) contact.normal = Math.max(contact.normal,1.6*impact)
+  }
+  // Follow the heights themselves so a launch leaves at the speed the car was rising.
+  c.vy = (below.height-last)/dt
+  c.y = below.height
 }

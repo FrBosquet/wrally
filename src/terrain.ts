@@ -4,11 +4,49 @@ import { surfaceTexture } from './surfaces.ts'
 import * as T from 'three'
 import { road, sample, heading } from './course.ts'
 
-const {sin,cos} = Math
+const {sin,cos,exp} = Math
 const smooth = (x:number,a:number,b:number) => T.MathUtils.smoothstep(x,a,b)
+
+// Rally jumps on the two fastest straights: a long ramp up to a lip, a short
+// brow, a steep landing face and a run-out back onto the original grade. The
+// slope profile is integrated once, and the ramp rises as far as the face drops.
+const ease = (t:number) => .5-.5*cos(Math.PI*Math.min(1,Math.max(0,t)))
+const resolution = .05
+function kicker(lip:number, ramp:number, brow:number, face:number, runout:number) {
+  const hold = (lip*ramp/2+brow*(lip-face)/2)/face-runout/2
+  const slope = (s:number) => s<0 ? lip*ease(1+s/ramp)
+    : s<brow ? lip-(lip+face)*ease(s/brow)
+    : s<brow+hold ? -face : -face*(1-ease((s-brow-hold)/runout))
+  const length = ramp+brow+hold+runout
+  const heights = new Float32Array(Math.ceil(length/resolution)+2)
+  for(let n=1;n<heights.length;n++) {
+    const s = -ramp+(n-.5)*resolution
+    heights[n] = heights[n-1]+slope(s)*resolution
+  }
+  return (s:number) => {
+    const u = (s+ramp)/resolution, n = Math.floor(u)
+    if(n<0 || n>=heights.length-1) return 0
+    return heights[n]+(heights[n+1]-heights[n])*(u-n)
+  }
+}
+export const jumps = ([[612,.07,50,5,.17,10],[505,.05,35,5,.145,8]] as const)
+  .map(([index,lip,ramp,brow,face,runout]) => {
+    const {x,z} = sample(index), yaw = heading(index)
+    return {index,x,z,dx:sin(yaw),dz:-cos(yaw),profile:kicker(lip,ramp,brow,face,runout)}
+  })
+function crests(x:number,z:number) {
+  let h = 0
+  for(const j of jumps) {
+    const along = (x-j.x)*j.dx+(z-j.z)*j.dz, across = (x-j.x)*j.dz-(z-j.z)*j.dx
+    if(Math.abs(along)>80 || Math.abs(across)>50) continue
+    h += j.profile(along)*exp(-.5*(across/15)**2)
+  }
+  return h
+}
+
 // A continuous world-space height keeps the shoulders, lap seam and switchbacks aligned.
 export function grade(x:number,z:number) {
-  return 20-.070*z+4.0*sin(z*.026+.25)+2.0*sin(x*.044+z*.019)+.7*sin(z*.067-x*.025)
+  return 20-.070*z+4.0*sin(z*.026+.25)+2.0*sin(x*.044+z*.019)+.7*sin(z*.067-x*.025)+crests(x,z)
 }
 
 export function verge(i:number,offset:number) {
