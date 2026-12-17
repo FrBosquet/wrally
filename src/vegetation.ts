@@ -1,13 +1,8 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { road } from './drive.ts'
 import { verge, groundHeight } from './terrain.ts'
-
-// Stable placement makes changes to the track reproducible.
-function hash(i:number,seed:number) {
-  const value = Math.sin(i*37.31+seed*79.7)*43758.5453
-  return value-Math.floor(value)
-}
+import { hash, placePines } from './pines.ts'
+import { road } from './course.ts'
 
 // Tile a small, mottled cutout over the crowns. The same alpha test breaks
 // up the sun shadow without adding individual leaves to the mesh.
@@ -92,14 +87,56 @@ function scrub() {
   return geo
 }
 
+type Group = {matrices:T.Matrix4[],colors:T.Color[],mesh?:T.InstancedMesh}
+type Placed = {group:Group,index:number,matrix:T.Matrix4}
+// Pine instances in placePines() order, for shaking a struck tree.
+const placed:Placed[] = []
+const swaying:{pine:Placed,age:number,strength:number,ax:number,az:number}[] = []
+const tilt = new T.Matrix4(), axis = new T.Vector3(), shaken = new T.Matrix4()
+
+// Rock a pine about its base, away from the push direction (dx,dz).
+export function swayPine(id:number,strength:number,dx:number,dz:number) {
+  const pine = placed[id]
+  if(!pine?.group.mesh) return
+  let sway = swaying.find(s=>s.pine===pine)
+  if(!sway) {
+    if(swaying.length>=6) swaying.shift()
+    sway = {pine,age:0,strength:0,ax:0,az:0}
+    swaying.push(sway)
+  }
+  const length = Math.hypot(dx,dz) || 1
+  sway.age = 0
+  sway.strength = Math.min(.06,Math.max(sway.strength,strength))
+  // Tilt about the horizontal axis perpendicular to the push.
+  sway.ax = dz/length
+  sway.az = -dx/length
+}
+
+export function swayPines(elapsed:number) {
+  for(let i=swaying.length-1;i>=0;i--) {
+    const sway = swaying[i], {group,index,matrix} = sway.pine
+    sway.age += elapsed
+    const done = sway.age>1.6
+    const angle = done ? 0 : sway.strength*Math.exp(-3*sway.age)*Math.sin(15*sway.age)
+    tilt.makeRotationAxis(axis.set(sway.ax,0,sway.az),angle)
+    // Pivot about the instance origin, at the foot of the trunk.
+    shaken.copy(matrix).premultiply(tilt)
+    shaken.setPosition(matrix.elements[12],matrix.elements[13],matrix.elements[14])
+    group.mesh!.setMatrixAt(index,shaken)
+    group.mesh!.instanceMatrix.addUpdateRange(index*16,16)
+    group.mesh!.instanceMatrix.needsUpdate = true
+    if(done) swaying.splice(i,1)
+  }
+}
+
 export async function plantCoast(scene:T.Scene) {
   const {scene:models} = await new GLTFLoader().loadAsync('/models/pines.glb')
   const dummy = new T.Object3D()
   const color = new T.Color()
   // Group by sector so distant stands can be culled together.
   function batch(geometry:T.BufferGeometry,material:T.Material,cast:boolean) {
-    const groups = new Map<string,{matrices:T.Matrix4[],colors:T.Color[]}>()
-    function add(x:number,y:number,z:number,w:number,h:number,d:number,angle:number,tint:T.Color) {
+    const groups = new Map<string,Group>()
+    function add(x:number,y:number,z:number,w:number,h:number,d:number,angle:number,tint:T.Color):Placed {
       const key = Math.floor(x/85)+','+Math.floor(z/85)
       let group = groups.get(key)
       if(!group) {
@@ -110,12 +147,15 @@ export async function plantCoast(scene:T.Scene) {
       dummy.rotation.y = angle
       dummy.scale.set(w,h,d)
       dummy.updateMatrix()
-      group.matrices.push(dummy.matrix.clone())
+      const matrix = dummy.matrix.clone()
+      group.matrices.push(matrix)
       group.colors.push(tint.clone())
+      return {group,index:group.matrices.length-1,matrix}
     }
     function finish() {
-      for(const {matrices,colors} of groups.values()) {
-        const mesh = new T.InstancedMesh(geometry,material,matrices.length)
+      for(const group of groups.values()) {
+        const {matrices,colors} = group
+        const mesh = group.mesh = new T.InstancedMesh(geometry,material,matrices.length)
         matrices.forEach((m,i)=>{
           mesh.setMatrixAt(i,m)
           mesh.setColorAt(i,colors[i])
@@ -159,34 +199,11 @@ export async function plantCoast(scene:T.Scene) {
   })
   const bushes = batch(foliageUV(scrub(),.2),new T.MeshLambertMaterial(foliage),true)
   const tufts = batch(grassTuft(),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),false)
-  const trees:T.Vector3[] = []
   const bushColors = [0x788237,0x596c35,0x9a9534,0x485934,0x838348]
-  function tree(x:number,z:number,scale:number,seed:number) {
-    const y = groundHeight(x,z)
-    if(y<3 || trees.some(p=>(p.x-x)**2+(p.z-z)**2<22*scale*scale)) return
-    if(road.some(p=>(p.x-x)**2+(p.z-z)**2<8.6**2)) return
-    if(Math.abs(groundHeight(x+1,z)-y)>1.6 || Math.abs(groundHeight(x,z+1)-y)>1.6) return
-    trees.push(new T.Vector3(x,y,z))
-    const variant = Math.floor(hash(seed,12)*3)
-    const brightness = .94+hash(seed,4)*.58
-    pines[variant].add(x,y-.15,z,scale,scale,scale,hash(seed,2)*6.28,
-      color.setRGB(brightness,brightness,.83+hash(seed,5)*.4))
-  }
-  // Alternate roadside groves and exposed sections along the cliff edge.
-  for(let i=0;i<road.length;i+=5) {
-    for(const side of [-1,1]) {
-      const seed = i+side*2000
-      if(side>0 && Math.sin(i*.065+.65)+hash(seed,1)<.9) continue
-      if(side<0 && hash(i,3)<.24) continue
-      const p = verge(i+3,side*(8.85+hash(seed,3)*2.8))
-      tree(p.x,p.z,.8+hash(seed,6)*.43,seed)
-    }
-  }
-  // Smaller trees on the ridges and offshore headlands.
-  for(let i=0;i<1900;i++) {
-    const x = hash(i,50)*340-250, z = hash(i,51)*415-300
-    if(groundHeight(x,z)<6 || road.some(p=>(p.x-x)**2+(p.z-z)**2<19**2)) continue
-    tree(x,z,.49+hash(i,53)*.56,i+5000)
+  for(const pine of placePines()) {
+    const brightness = .94+hash(pine.seed,4)*.58
+    placed.push(pines[pine.variant].add(pine.x,pine.y-.15,pine.z,pine.scale,pine.scale,pine.scale,pine.angle,
+      color.setRGB(brightness,brightness,.83+hash(pine.seed,5)*.4)))
   }
 
   for(let i=0;i<road.length;i++) for(const side of [-1,1]) {

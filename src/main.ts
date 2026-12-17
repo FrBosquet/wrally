@@ -3,6 +3,7 @@ import { createGarage } from './garage.ts'
 import { engines, type EngineId, type Pipes } from './engines.ts'
 import { drivingAudio } from './sound.ts'
 import { createTrails } from './trails.ts'
+import { createNeedles } from './needles.ts'
 import { grade, groundHeight } from './terrain.ts'
 import { orbitCamera } from './orbit.ts'
 import { updateGauges } from './instruments.ts'
@@ -14,6 +15,7 @@ import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
 import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt, drawPosts } from './scene.ts'
 import { createPosts } from './posts.ts'
 import { dt, inReverse, speed, start, step, type Car } from './drive.ts'
+import type { Contact } from './roadside.ts'
 import { blend, capture, pose } from './interpolation.ts'
 import { stage } from './loading.ts'
 
@@ -31,6 +33,7 @@ renderer.domElement.addEventListener('webglcontextrestored',()=>{
 document.body.append(renderer.domElement)
 const camera = new PerspectiveCamera(54,1,.1,500)
 const trails = createTrails(scene)
+const needles = createNeedles(scene)
 const orbit = orbitCamera(renderer.domElement,camera)
 function resize() {
   renderer.setPixelRatio(Math.min(2,devicePixelRatio))
@@ -247,7 +250,7 @@ renderer.setAnimationLoop(time => {
   padHint.hidden = !pad
   audioHint.hidden = audio.active
   const input = readControls(keys,pad)
-  const contact = {normal:0,tangent:0}
+  const contact:Contact = {normal:0,tangent:0}
   let landing = 0, knock = 0
   while(pending >= dt) {
     capture(car,chase,before)
@@ -263,10 +266,12 @@ renderer.setAnimationLoop(time => {
     chase += Math.atan2(Math.sin(delta),Math.cos(delta))*dt*5
     pending -= dt
   }
-  rumble.update(pad,{impact:Math.max(contact.normal,.3*knock),scrape:contact.tangent,landing,abs:car.absActive},vibration.valueAsNumber/100,time)
+  rumble.update(pad,{impact:Math.max(contact.normal,contact.strike ?? 0,.3*knock),scrape:contact.tangent,landing,abs:car.absActive},vibration.valueAsNumber/100,time)
   pressure.style.transform = 'scaleX('+car.pressure+')'
   absLight.classList.toggle('active',car.absActive)
   trails.update(elapsed,renderer.domElement.height)
+  needles.hit(contact,car)
+  needles.update(elapsed,renderer.domElement.height)
   // Where the camera sits around the car, from the previous frame.
   const ox = camera.position.x-car.x, oz = camera.position.z-car.z
   const reach = Math.hypot(ox,oz) || 1

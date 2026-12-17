@@ -1,6 +1,7 @@
 import { halfWidth, shoulder, heading, sample } from './course.ts'
 import { integrate, stationary, gravel, gravity, dt, type Input, type Ground } from './vehicle.ts'
 import { resolveRoadside, type Contact } from './roadside.ts'
+import { resolveTrunks } from './trunks.ts'
 import { drivingHeight, grade } from './terrain.ts'
 export { road, halfWidth, shoulder, heading, sample } from './course.ts'
 export { dt, type Input } from './vehicle.ts'
@@ -83,6 +84,7 @@ export function step(c:Car, input:Input, setup=gravel, contact?:Contact) {
   integrate(c,input,wheelTerrain(c,setup),setup,ground)
 
   resolveRoadside(c,contact)
+  resolveTrunks(c,contact)
 
   // Unwrapped progress keeps reverse crossings and recovery from adding laps.
   let nearest = Infinity
