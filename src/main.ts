@@ -15,6 +15,7 @@ import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
 import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt, drawPosts } from './scene.ts'
 import { createPosts } from './posts.ts'
 import { dt, inReverse, speed, start, step, type Car } from './drive.ts'
+import type { Contact } from './roadside.ts'
 import { blend, capture, pose } from './interpolation.ts'
 import { stage } from './loading.ts'
 
@@ -249,7 +250,7 @@ renderer.setAnimationLoop(time => {
   padHint.hidden = !pad
   audioHint.hidden = audio.active
   const input = readControls(keys,pad)
-  const contact = {normal:0,tangent:0}
+  const contact:Contact = {normal:0,tangent:0}
   let landing = 0, knock = 0
   while(pending >= dt) {
     capture(car,chase,before)
@@ -265,7 +266,7 @@ renderer.setAnimationLoop(time => {
     chase += Math.atan2(Math.sin(delta),Math.cos(delta))*dt*5
     pending -= dt
   }
-  rumble.update(pad,{impact:Math.max(contact.normal,.3*knock),scrape:contact.tangent,landing,abs:car.absActive},vibration.valueAsNumber/100,time)
+  rumble.update(pad,{impact:Math.max(contact.normal,contact.strike ?? 0,.3*knock),scrape:contact.tangent,landing,abs:car.absActive},vibration.valueAsNumber/100,time)
   pressure.style.transform = 'scaleX('+car.pressure+')'
   absLight.classList.toggle('active',car.absActive)
   trails.update(elapsed,renderer.domElement.height)
