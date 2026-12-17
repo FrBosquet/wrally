@@ -1,19 +1,18 @@
-import { lapDisplay, lapSession } from './laps.ts'
+import { lapSession } from './laps.ts'
 import { createGarage } from './garage.ts'
-import { engines, type EngineId, type Pipes } from './engines.ts'
 import { drivingAudio } from './sound.ts'
 import { createTrails } from './trails.ts'
 import { grade, groundHeight } from './terrain.ts'
 import { orbitCamera } from './orbit.ts'
-import { updateGauges } from './instruments.ts'
-import { loadPreferences, savePreferences } from './preferences.ts'
 import { gamepad, readControls } from './controls.ts'
-import { gravel, asphalt } from './vehicle.ts'
 import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
 import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt } from './scene.ts'
-import { dt, speed, start, step, type Car } from './drive.ts'
+import { dt, start, step, type Car } from './drive.ts'
 import { blend, capture, pose } from './interpolation.ts'
 import { stage } from './loading.ts'
+import { createHud } from './hud.ts'
+import { createSettings } from './settings.ts'
+import { listenKeys } from './input.ts'
 
 const renderer = new WebGLRenderer({antialias:true})
 // Only static scenery casts into the sun map. The moving car has a contact shadow.
@@ -39,105 +38,24 @@ function resize() {
 resize()
 window.addEventListener('resize',resize)
 
-const dirtButton = document.querySelector<HTMLButtonElement>('#gravel')!
-const pavedButton = document.querySelector<HTMLButtonElement>('#asphalt')!
-const bias = document.querySelector<HTMLInputElement>('#bias')!
-const abs = document.querySelector<HTMLInputElement>('#abs')!
-const assist = document.querySelector<HTMLInputElement>('#assist')!
-const pressure = document.querySelector<HTMLElement>('#pressure')!
-const absLight = document.querySelector<HTMLElement>('#absLight')!
-const audioHint = document.querySelector<HTMLElement>('#audioHint')!
-const padHint = document.querySelector<HTMLElement>('#pad')!
-let pipes:Partial<Record<EngineId,Pipes>> = {}
-let setup = {...gravel}
-let isPaved = false
-const settings = document.querySelector<HTMLFormElement>('#settings')!
+const hud = createHud()
 const audio = drivingAudio()
-const motorVolume = document.querySelector<HTMLInputElement>('#motorVolume')!
-const tyreVolume = document.querySelector<HTMLInputElement>('#tyreVolume')!
-const shiftTime = document.querySelector<HTMLInputElement>('#shiftTime')!
-const assists = ['steeringAssist','stabilityAssist','tractionAssist'] as const
-const fields = Array.from(settings.querySelectorAll('input'))
-const digitalButton = document.querySelector<HTMLButtonElement>('#digitalMode')!
-const analogButton = document.querySelector<HTMLButtonElement>('#analogMode')!
-const cluster = document.querySelector('section')!
-let analog = false
-function selectMode(enabled:boolean) {
-  analog = enabled
-  cluster.classList.toggle('analog',analog)
-  digitalButton.setAttribute('aria-pressed',String(!analog))
-  analogButton.setAttribute('aria-pressed',String(analog))
-}
-function save() {
-  const controls = Object.fromEntries(fields.map(field => [
-    field.id, field.type==='checkbox' ? field.checked : field.valueAsNumber
-  ]))
-  savePreferences({engine:setup.engine.id,pipes,paved:isPaved,analog,controls})
-}
-for(const button of [digitalButton,analogButton]) {
-  button.addEventListener('click',event => {
-    selectMode(button===analogButton)
-    save()
-    if(event.detail) button.blur()
-  })
-}
-function updateSettings() {
-  for(const key of assists) {
-    const slider = settings.querySelector<HTMLInputElement>('#'+key)!
-    setup[key] = slider.valueAsNumber/100
-    settings.querySelector('output[for="'+key+'"]')!.textContent = slider.value+' %'
+const settings = createSettings({
+  volume: (motor,tyres) => audio.volume(motor,tyres),
+  abs: enabled => hud.abs(enabled),
+  analog: enabled => hud.analog(enabled),
+  surface(paved,changed) {
+    if(changed) trails.reset(true)
+    showAsphalt(paved)
+  },
+  engine(engine,config,changed) {
+    if(changed) car.boost = 0
+    setExhaust(config)
+    audio.pipes(config)
+    garage.select(engine,config)
   }
-  setup.shiftTime = shiftTime.valueAsNumber/1000
-  settings.querySelector('output[for="shiftTime"]')!.textContent = shiftTime.value+' ms'
-  for(const slider of [motorVolume,tyreVolume]) {
-    settings.querySelector('output[for="'+slider.id+'"]')!.textContent = slider.value+' %'
-  }
-  audio.volume(motorVolume.valueAsNumber,tyreVolume.valueAsNumber)
-  const front = bias.valueAsNumber
-  document.querySelector('#split')!.textContent = front+'/'+(100-front)
-  setup.brakeBias = front/100
-  setup.abs = abs.checked
-  setup.brakeAssist = assist.checked
-  absLight.textContent = setup.abs ? 'ABS' : 'ABS OFF'
-}
-settings.addEventListener('input',updateSettings)
-settings.addEventListener('change',save)
-settings.addEventListener('pointerup',e => {
-  if(e.target instanceof HTMLInputElement) e.target.blur()
 })
-settings.querySelector('#restore')!.addEventListener('click',e => {
-  settings.reset()
-  pipes = {}
-  applyEngine(engines.i4)
-  selectMode(false)
-  updateSettings()
-  save()
-  ;(e.currentTarget as HTMLElement).blur()
-})
-function selectSurface(paved:boolean) {
-  if(isPaved!==paved) trails.reset(true)
-  isPaved = paved
-  setup = {...(paved ? asphalt : gravel),engine:setup.engine}
-  updateSettings()
-  showAsphalt(paved)
-  dirtButton.setAttribute('aria-pressed',String(!paved))
-  pavedButton.setAttribute('aria-pressed',String(paved))
-}
-for(const button of [dirtButton,pavedButton]) {
-  button.addEventListener('click', event => {
-    selectSurface(button===pavedButton)
-    save()
-    if(event.detail) button.blur()
-  })
-}
-const saved = await loadPreferences()
-for(const field of fields) {
-  const value = saved?.controls?.[field.id]
-  if(field.type==='checkbox' && typeof value==='boolean') field.checked = value
-  if(field.type==='range' && typeof value==='number') field.valueAsNumber = value
-}
-selectMode(saved?.analog===true)
-selectSurface(saved?.paved===true)
+await settings.load()
 // Compile every program in parallel behind the loading screen. Otherwise the
 // first frames stall the browser while the GPU links shaders.
 stage('Preparando los gráficos',.7)
@@ -146,84 +64,34 @@ captureCoast(renderer)
 // The reflection probe gives the car an environment map, which needs new programs.
 await renderer.compileAsync(scene,camera)
 
-const keys = new Set<string>()
 let car = start(), chase = car.yaw, laps = lapSession()
 // Draw a blend of the last two physics steps. ?interpolate=0 draws the latest step.
 const interpolate = new URLSearchParams(location.search).get('interpolate')!=='0'
 const before = capture(car,chase,pose()), after = pose(), shown = pose()
 const view:Car = {...car}
-const garage = createGarage(displayCar,shadow,scene.environment,(engine,config)=>{
-  if(config) pipes[engine.id] = config
-  applyEngine(engine)
-  save()
-})
-function applyEngine(engine:typeof setup.engine) {
-  if(engine!==setup.engine) car.boost = 0
-  setup.engine = engine
-  const config = pipes[engine.id] ?? engine.pipes
-  setExhaust(config)
-  audio.pipes(config)
-  garage.select(engine,config)
-}
-pipes = saved?.pipes ?? {}
-applyEngine(saved?.engine && Object.hasOwn(engines,saved.engine) ? engines[saved.engine] : engines.i4)
+const garage = createGarage(displayCar,shadow,scene.environment,(engine,config)=>settings.chooseEngine(engine,config))
+settings.loadEngine()
 const idle = start()
-window.addEventListener('keydown', e => {
-  if(e.code==='KeyM' && !e.altKey && !e.ctrlKey && !e.metaKey) {
-    if(!e.repeat) garage.toggle()
-    return
-  }
-  if(garage.dialog.open) return
-  if(e.code==='Escape') {
-    settings.closest('details')!.open = false
-    return
-  }
-  if(e.target instanceof HTMLInputElement && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Enter'].includes(e.code)) return
-  if(e.target instanceof HTMLElement && e.target.matches('button,summary') && (e.code==='Space' || e.code==='Enter')) return
-  if(e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
-  if(e.code==='KeyT') {
-    selectSurface(!isPaved)
-    save()
-  }
-  keys.add(e.code)
-  if(e.code === 'KeyR' || e.code === 'Enter') {
-    if(e.code === 'Enter') laps = lapSession()
-    car = start(e.code === 'Enter' ? 0 : car.index)
+const keys = listenKeys(() => garage.dialog.open, action => {
+  if(action==='garage') garage.toggle()
+  else if(action==='closeSettings') settings.close()
+  else if(action==='surface') settings.toggleSurface()
+  else {
+    if(action==='restart') laps = lapSession()
+    car = start(action==='restart' ? 0 : car.index)
     chase = car.yaw
     capture(car,chase,before)
     orbit.reset()
-    trails.reset(e.code==='Enter')
+    trails.reset(action==='restart')
   }
 })
-window.addEventListener('keyup', e => keys.delete(e.code))
-window.addEventListener('blur', () => keys.clear())
-document.querySelector('summary')!.addEventListener('click',e => {
-  if(e.detail) (e.currentTarget as HTMLElement).blur()
-})
-const readout = document.querySelector('#speed')!
-const gear = document.querySelector('#gear')!
-const analogGear = document.querySelector('#analogGear')!
-const rpm = document.querySelector('#rpm')!
-const bar = document.querySelector<HTMLElement>('#bar')!
-const showLaps = lapDisplay()
-const fps = document.querySelector('#fps')!
-let frames = 0, sampleStart = 0
-document.addEventListener('visibilitychange',()=>{ sampleStart = 0 })
 let prev = performance.now(), pending = 0
 renderer.setAnimationLoop(time => {
-  // Count rendered frames independently of the fixed simulation step.
-  if(!sampleStart) {
-    sampleStart = time
-    frames = 0
-  } else frames++
-  if(time-sampleStart>=500) {
-    fps.textContent = Math.round(frames*1000/(time-sampleStart))+' FPS'
-    frames = 0
-    sampleStart = time
-  }
+  hud.frame(time)
   const elapsed = Math.max(0,Math.min(.1,(time-prev)/1000))
   pending += elapsed
   prev = time
+  const setup = settings.setup, isPaved = settings.paved
   if(garage.dialog.open) {
     keys.clear()
     pending = 0
@@ -232,8 +100,7 @@ renderer.setAnimationLoop(time => {
     return
   }
   const pad = gamepad()
-  padHint.hidden = !pad
-  audioHint.hidden = audio.active
+  hud.hints(!!pad,audio.active)
   const input = readControls(keys,pad)
   const contact = {normal:0,tangent:0}
   while(pending >= dt) {
@@ -248,8 +115,6 @@ renderer.setAnimationLoop(time => {
     chase += Math.atan2(Math.sin(delta),Math.cos(delta))*dt*5
     pending -= dt
   }
-  pressure.style.transform = 'scaleX('+car.pressure+')'
-  absLight.classList.toggle('active',car.absActive)
   trails.update(elapsed,renderer.domElement.height)
   // Where the camera sits around the car, from the previous frame.
   const ox = camera.position.x-car.x, oz = camera.position.z-car.z
@@ -268,15 +133,6 @@ renderer.setAnimationLoop(time => {
   // Follow the ground, not the car, so a jump lifts the car in the frame.
   const ground = poseCar(drawn,elapsed)
   orbit.update(drawn.x,drawn.z,drawnChase,elapsed,pad,ground,groundHeight,grade)
-  const kmh = speed(car)*3.6
-  if(analog) updateGauges(car.rpm,kmh)
-  readout.textContent = String(Math.round(kmh))
-  const forward = car.vx*Math.sin(car.yaw)-car.vz*Math.cos(car.yaw)
-  gear.textContent = forward < -.15 || (car.gas<0 && forward<=.15) ? 'R' : String(car.gear+1)
-  analogGear.textContent = gear.textContent
-  rpm.textContent = String(Math.round(car.rpm/50)*50)
-  bar.style.transform = 'scaleX('+Math.min(1,car.rpm/setup.redline)+')'
-  bar.style.backgroundColor = car.rpm>=setup.shiftRpm-500 ? '#ff502d' : '#ffce85'
-  showLaps(laps)
+  hud.update(car,setup,laps)
   renderer.render(scene,camera)
 })
