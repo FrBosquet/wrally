@@ -13,7 +13,7 @@ export const gravel = {
   steeringAssist: 1, stabilityAssist: 1, tractionAssist: 1,
   counterSteer: .78, recoveryDrive: .48,
   straightDrive: .88, ...baseline, finalDrive: 4.15, gears: [3.35,2.37,1.78,1.38,1.04],
-  wheelRadius: .315, shiftRpm: 7000,
+  wheelRadius: .315, shiftRpm: 7000, shiftTime: .15,
   rollingDrag: .3, linearDrag: .006, aeroDrag: .00072
 }
 // Same car and drivetrain. The paved surface builds lateral force sooner.
@@ -26,7 +26,7 @@ export const dt = 1/120
 export type Input = { throttle:number, steer:number, slide:boolean, analogBrake?:boolean }
 export function stationary() {
   return {x:0,z:0,yaw:0,vx:0,vz:0,turn:0,recovery:0,steer:0,gear:0,
-    brakeHeld:false,pressure:0,frontLeftOmega:0,frontRightOmega:0,frontLeftSlip:0,frontRightSlip:0,absActive:false,
+    brakeHeld:false,pressure:0,shift:0,shiftFrom:0,frontLeftOmega:0,frontRightOmega:0,frontLeftSlip:0,frontRightSlip:0,absActive:false,
     leftOmega:0,rightOmega:0,leftSlip:0,rightSlip:0,gas:0,boost:0,rpm:gravel.idleRpm,
     roll:0,rollRate:0,pitch:0,pitchRate:0,frontSlip:0,rearSlip:0}
 }
@@ -40,13 +40,25 @@ function engine(c:State, u:number, p:Setup) {
   // Use driven wheel rpm for shifts, with a road speed floor to reject wheelspin.
   const road = Math.abs(u)*p.finalDrive*30/(Math.PI*p.wheelRadius)
   const rpm = Math.min(shaft,road*1.16)
-  if (rpm*p.gears[c.gear] > p.shiftRpm && c.gear < p.gears.length-1) c.gear++
-  else if (c.gear && road*p.gears[c.gear-1] < p.shiftRpm*.78) c.gear--
+  // The clutch stays open while the next gear engages. No drive torque
+  // reaches the wheels and engine speed moves towards the new ratio.
+  if(c.shift>0) c.shift = Math.max(0,c.shift-dt)
+  else if(rpm*p.gears[c.gear] > p.shiftRpm && c.gear < p.gears.length-1) {
+    c.shiftFrom = c.rpm
+    c.gear++
+    c.shift = p.shiftTime
+  } else if(c.gear && road*p.gears[c.gear-1] < p.shiftRpm*.78) {
+    c.shiftFrom = c.rpm
+    c.gear--
+    c.shift = p.shiftTime
+  }
   const ratio = p.gears[c.gear]
   const launch = p.idleRpm+Math.abs(c.gas)*1350
-  c.rpm = Math.max(launch,shaft*ratio)
+  const engaged = Math.max(launch,shaft*ratio)
+  c.rpm = c.shift>0 ? engaged+(c.shiftFrom-engaged)*Math.min(1,c.shift/p.shiftTime) : engaged
   const target = p.engine.boost ? boostTarget(c.rpm)*Math.max(0,c.gas) : 0
   c.boost += (target-c.boost)*dt/(target>c.boost ? .32 : .11)
+  if(c.shift>0) return 0
   return torqueAt(c.rpm,p,c.boost)*ratio*p.finalDrive/p.wheelRadius
 }
 

@@ -55,15 +55,15 @@ Press **M** or click **Motor** to pause and inspect the Impero. Drag to rotate t
 | 2.8 I6 | 310 Nm | 239 CV | Both sides, 100 mm |
 | 2.0 I4 Turbo | 370 Nm | 290 CV | Left, 130 mm |
 
-[Engine presets](src/engines.ts) drive both the chart and simulation. The turbo curve assumes steady full throttle. Boost builds from 1,750 to 3,500 rpm with a 0.32 s spool time constant and decays faster on lift. All three share the gearbox, mass and tyres. The I6 keeps its twin outlets. The fours allow left, right or twin outlets. Diameter is cosmetic.
+[Engine presets](src/engines.ts) drive both the chart and simulation. The turbo curve assumes steady full throttle. Boost builds from 1,750 to 3,500 rpm with a 0.32 s spool time constant and decays faster on lift. All three share the gearbox, mass and tyres. The I6 keeps its twin outlets. The fours allow left, right or twin outlets. The outlet side pans the exhaust sound, and wider pipes sound louder and darker.
 
 ## Vehicle baseline
 
 The 1,050 kg rear-drive prototype uses a 2.48 m wheelbase, 1.64 m track and 630 mm tyres. The visible McMillan Impero retains its authored 2.58 m wheelbase, with each axle 5 cm farther from the midpoint than its simulated counterpart.
 
-The default 2.0 I4 delivers 235 Nm at 4,500 rpm and peak power is approximately 190 metric hp at 6,564 rpm. The five-speed automatic uses a 4.15 final drive. Driven wheel speed determines engine rpm with a simplified launch floor. The shift logic limits the influence of wheelspin. Shifts are instantaneous and reverse uses a separate force curve.
+The default 2.0 I4 delivers 235 Nm at 4,500 rpm and peak power is approximately 190 metric hp at 6,564 rpm. The five-speed automatic uses a 4.15 final drive. Driven wheel speed determines engine rpm with a simplified launch floor. The shift logic limits the influence of wheelspin. Each shift opens the clutch for 150 ms by default. Set **Tiempo de cambio** from 50 to 400 ms in **Cuadro, sonido y ayudas**. No drive torque reaches the wheels while engine speed moves to the new ratio. Reverse uses a separate force curve.
 
-The straight gravel test in `npm test` runs without corners or track boundaries. The baseline reaches 100 km/h in 6.84 seconds and 182 km/h in fifth. The HUD shows speed, gear and rpm rounded to the nearest 50. The tachometer turns red at 6,500 rpm.
+The straight gravel test in `npm test` runs without corners or track boundaries. The baseline reaches 100 km/h in 7.26 seconds and 182 km/h in fifth. The HUD shows speed, gear and rpm rounded to the nearest 50. The tachometer turns red at 6,500 rpm.
 
 ## Braking and gamepads
 
@@ -75,7 +75,7 @@ The three driving sliders range from 0% (off) to 100% (original tuning). Counter
 
 ## Instruments and saved preferences
 
-Click or press a key to unlock Web Audio, including when driving with a gamepad. The synthesized four-cylinder engine follows rpm, throttle and upshifts. Each contact contributes to rolling noise, loose gravel or tyre squeal. Contact speed into a wall or boulder controls impact strength, while speed along it controls scraping. Set **Motor** and **Ruedas e impactos** independently under **Sonido**. Set both to zero to mute the game.
+Click or press a key to unlock Web Audio, including when driving with a gamepad. The synthesized engine fires one pressure pulse per cylinder through a header pipe and muffler chamber, so idle stays uneven and the six runs smoother than the fours. At low revs, gas bouncing back up the header adds a gurgle between firings. At high revs, the upper firing harmonics open into a scream. The engine grows louder with revs while its low shelf thins out. Upshifts cut the ignition for up to 50 ms as the clutch opens, then the engine runs on without load while the revs fall, each gear lands with a heavy steel knock, a hot engine can pop on a lift, and the limiter skips firings. Downshifts blip the throttle and the airbox adds an induction roar under load. Straight-cut gears whine with the selected pair. The turbo whistles and rushes air as boost builds, vents through a blow-off valve when the throttle closes on boost, and its anti-lag pops on a lift. Sound only: anti-lag does not hold boost in the simulation. Wind noise grows with the square of speed. When the camera orbits to the front, the exhaust drops and dulls, the intake grows and the outlet side mirrors. Each contact contributes to rolling noise, loose gravel or tyre squeal. On gravel, stones crack under the tread and hit the wheel arches over a low rumble. On asphalt, the rubber sticks and slips, so the squeal is a rough screech with random pitch and level chatter. Contact speed into a wall or boulder controls impact strength, while speed along it controls scraping. An impact is a heavy body thump, a short run of crunching panels and some debris; soft taps stay dull. Scraping grinds in rough grains over a low rumble. Set **Motor** and **Ruedas e impactos** independently under **Sonido**. Set both to zero to mute the game.
 
 Choose **Digital** or **Analógico** in **Cuadro, sonido y ayudas**. The left analog dial shows thousands of rpm and the right dial shows km/h. Both layouts include gear, brake pressure and ABS status. IndexedDB stores the dashboard, surface, audio levels, driving aids and brake settings per browser origin in the wrally database. If storage is unavailable, the controls still work for the current page.
 

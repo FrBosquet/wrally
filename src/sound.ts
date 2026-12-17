@@ -1,9 +1,18 @@
 import type { Contact } from './roadside.ts'
 import { speed, wheelTerrain, type Car } from './drive.ts'
-import { engines, type Engine } from './engines.ts'
+import { engines, type Engine, type Pipes } from './engines.ts'
 import { gravel } from './vehicle.ts'
+import { engineVoice } from './engine-voice.ts'
+import { tyreVoice } from './tyre-voice.ts'
 
 const unit = (v:number)=>Math.min(1,Math.max(0,v))
+// Levels for the wall impact and grind, relative to the tyre bus.
+const CRASH = 1.7, GRIND = .7
+// Engine bus lift over the tyres and wind.
+const PRESENCE = 1
+// Camera direction from the car: behind is 1 from the rear, -1 from the
+// front. Side is 1 when the camera is off the car's right flank.
+export type View = {behind:number,side:number}
 
 export function tyreSound(car:Car,paved:boolean) {
   const velocity = speed(car)
@@ -25,38 +34,102 @@ export function tyreSound(car:Car,paved:boolean) {
   return {roll:unit(velocity/28),loose:loose/4,dirt:Math.sqrt(dirt/4),squeal:Math.sqrt(squeal/4)}
 }
 
-// A panel buckles twice after the initial strike. Inharmonic modes decay
-// independently so the bright snap gives way to a lower chassis resonance.
-function bodyImpact(ctx:BaseAudioContext) {
-  const clip = ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.72),ctx.sampleRate)
+// The car meeting a concrete block: a heavy body thump with a falling pitch,
+// a quick run of crunching micro-impacts as panels fold, dull dented-panel
+// modes and a scatter of debris. Concrete itself does not ring.
+function wallImpact(ctx:BaseAudioContext) {
+  const rate = ctx.sampleRate
+  const clip = ctx.createBuffer(1,Math.ceil(rate*.7),rate)
   const pcm = clip.getChannelData(0)
-  const cycle = Math.PI*2
-  const modes = [
+  const panels = [
     // Hz, amplitude, decay per second
-    [108,.64,10],[185,.37,14],[318,.36,17],[493,.31,19],
-    [825,.35,22],[1317,.28,23],[2130,.26,38],[3511,.2,48]
-  ]
-  for(const [delay,force,pitch] of [[0,1,1],[.028,.66,.82],[.079,.32,1.14]]) {
-    let last = 0
-    const start = Math.round(delay*ctx.sampleRate)
-    for(let i=start;i<pcm.length;i++) {
-      const t = (i-start)/ctx.sampleRate
-      const noise = Math.random()*2-1
-      const snap = (noise-.6*last)*Math.exp(-95*t)+.64*noise*Math.exp(-32*t)
-      last = noise
-      let panel = 0
-      for(const [hz,amp,decay] of modes) {
-        const phase = cycle*hz*pitch*(t+.0018*(1-Math.exp(-65*t)))
-        panel += amp*Math.sin(phase)*Math.exp(-decay*t)
-      }
-      pcm[i] += force*Math.min(1,t*4800)*(panel+snap)
+    [165,.35,30],[238,.3,36],[352,.25,44],[517,.2,55],[760,.14,70]
+  ].map(([hz,amp,decay])=>[hz,amp,decay,Math.random()*Math.PI*2])
+  for(let i=0;i<pcm.length;i++) {
+    const t = i/rate
+    let ring = 0
+    for(const [hz,amp,decay,phase] of panels) ring += amp*Math.sin(Math.PI*2*hz*t+phase)*Math.exp(-decay*t)
+    const thump = 1.2*Math.sin(Math.PI*2*(48*t+1.6*(1-Math.exp(-30*t))))*Math.exp(-11*t)
+      +.5*Math.sin(Math.PI*2*118*t)*Math.exp(-26*t)
+    pcm[i] = Math.min(1,t*5000)*(thump+ring)
+  }
+  function burst(at:number,amp:number,length:number,decay:number,dull:number,bright=false) {
+    let low = 0, last = 0
+    const start = Math.round(at*rate)
+    for(let j=0;j<length*rate && start+j<pcm.length;j++) {
+      const n = Math.random()*2-1
+      low += (n-low)*dull
+      const grain = bright ? n-last : low
+      last = n
+      pcm[start+j] += amp*grain*Math.exp(-decay*j/rate)
     }
   }
-  for(let i=0;i<pcm.length;i++) {
-    const t = i/ctx.sampleRate
-    const thud = Math.sin(cycle*(52*t+1.25*(1-Math.exp(-80*t))))*Math.exp(-10*t)
-    pcm[i] = Math.tanh(.94*pcm[i]+1.23*thud)
+  // Crunch: panels and plastics folding in quick succession.
+  for(let at=0;at<.13;at+=-Math.log(1-Math.random())*.007) {
+    burst(at,(1-at/.14)*(.5+.7*Math.random()),.03,250+350*Math.random(),.15+.35*Math.random())
   }
+  // Debris: small pieces landing after the hit.
+  for(let k=0;k<8+Math.floor(Math.random()*7);k++) {
+    const at = .1+.5*Math.random()
+    burst(at,(.06+.14*Math.random())*(1-at),.012,900,1,true)
+  }
+  for(let i=0;i<pcm.length;i++) pcm[i] = Math.tanh(1.3*pcm[i])
+  return clip
+}
+
+// Grinding along a wall: scattered grains of rough contact over a low rumble.
+function wallGrind(ctx:BaseAudioContext) {
+  const rate = ctx.sampleRate
+  const clip = ctx.createBuffer(1,rate*2,rate)
+  const pcm = clip.getChannelData(0)
+  let rumble = 0
+  for(let i=0;i<pcm.length;i++) {
+    rumble += ((Math.random()*2-1)-rumble)*.02
+    pcm[i] = 2.2*rumble+.08*(Math.random()*2-1)
+  }
+  for(let k=0;k<320;k++) {
+    const start = Math.floor(Math.random()*pcm.length)
+    const length = Math.floor(rate*(.003+.017*Math.random()))
+    const amp = .3+.7*Math.random()**2
+    let low = 0
+    const dull = .2+.5*Math.random()
+    for(let j=0;j<length;j++) {
+      low += ((Math.random()*2-1)-low)*dull
+      // Wrap so the loop has no seam.
+      pcm[(start+j)%pcm.length] += amp*low*Math.sin(Math.PI*j/length)
+    }
+  }
+  return clip
+}
+
+// Dog rings slamming into the next gear, then the driveline taking up its
+// lash: two heavy steel knocks with a falling low thump and dull grit.
+function gearClack(ctx:BaseAudioContext) {
+  const rate = ctx.sampleRate
+  const clip = ctx.createBuffer(1,Math.ceil(rate*.24),rate)
+  const pcm = clip.getChannelData(0)
+  const metal = [
+    // Hz, amplitude, decay per second
+    [182,.5,38],[263,.42,46],[407,.36,58],[588,.3,72],[869,.22,95],[1236,.14,130]
+  ]
+  for(const [delay,force,pitch] of [[0,1,1],[.019,.62,.86]]) {
+    const start = Math.round(delay*rate)
+    const phases = metal.map(()=>Math.random()*Math.PI*2)
+    let grit = 0
+    for(let i=start;i<pcm.length;i++) {
+      const t = (i-start)/rate
+      let ring = 0
+      metal.forEach(([hz,amp,decay],m)=>{
+        ring += amp*Math.sin(Math.PI*2*hz*pitch*t+phases[m])*Math.exp(-decay*t)
+      })
+      // Low thump whose pitch falls as the shafts settle.
+      const thump = 1.1*Math.sin(Math.PI*2*(55*t+.9*(1-Math.exp(-40*t))))*Math.exp(-22*t)
+      grit += ((Math.random()*2-1)-grit)*.18
+      const chunk = 1.4*grit*Math.exp(-140*t)
+      pcm[i] += force*Math.min(1,t*6000)*(ring+thump+chunk)
+    }
+  }
+  for(let i=0;i<pcm.length;i++) pcm[i] = Math.tanh(1.1*pcm[i])
   return clip
 }
 
@@ -83,31 +156,70 @@ export function createMix(ctx:BaseAudioContext) {
   })
   ceiling.connect(ctx.destination)
   const master = gain(ceiling)
-  const engine = gain(master), tyres = gain(master)
+  // Lift the engine bus so it sits forward in the mix.
+  const presence = ctx.createGain()
+  presence.gain.value = PRESENCE
+  presence.connect(master)
+  const engine = gain(presence), tyres = gain(master)
   const exhaust = gain(engine)
-  const muffler = filter(exhaust,'lowpass',500,.8)
-  const motor = ctx.createOscillator()
-  // One firing pulse per cylinder across two crank revolutions.
-  function firingOrder(pulses:number[]) {
-    const real = new Float32Array(97), imag = new Float32Array(97)
-    for(let n=1;n<real.length;n++) {
-      for(const [i,power] of pulses.entries()) {
-        const phase = n*(i*Math.PI*2/pulses.length+.012*Math.sin(i*4))
-        const weight = power*Math.exp(-n/33)/(1+n*.12)
-        real[n] += weight*Math.cos(phase)
-        imag[n] += weight*Math.sin(phase)
-      }
-    }
-    return ctx.createPeriodicWave(real,imag)
+  const pulses = gain(exhaust)
+  const tailpipe = filter(pulses,'lowpass',1200,.5)
+  // Outlet side and bore: wider pipes sound louder and darker.
+  const bore = ctx.createGain()
+  const outlet = ctx.createStereoPanner()
+  // Body: more weight below 180 Hz, less fizz above 2.2 kHz.
+  const warmth = ctx.createBiquadFilter()
+  warmth.type = 'lowshelf'
+  warmth.frequency.value = 180
+  warmth.gain.value = 6
+  const soften = ctx.createBiquadFilter()
+  soften.type = 'highshelf'
+  soften.frequency.value = 2200
+  soften.gain.value = -5
+  // Keep the idle rumble audible without wasting headroom on subsonics.
+  const rumble = ctx.createBiquadFilter()
+  rumble.type = 'highpass'
+  rumble.frequency.value = 38
+  rumble.Q.value = .6
+  bore.connect(warmth).connect(soften).connect(rumble).connect(tailpipe)
+  // The exhaust faces backwards: quieter and duller seen from the front.
+  const facing = ctx.createGain()
+  outlet.connect(facing).connect(bore)
+  // High-rpm scream: firing harmonics in the upper mids open up with revs.
+  const screamLevel = ctx.createGain()
+  screamLevel.gain.value = 0
+  screamLevel.connect(tailpipe)
+  const scream = filter(screamLevel,'bandpass',2000,2.2)
+  facing.connect(scream)
+  let tone = 1, side = -.45
+  function pipes(config:Pipes) {
+    const scale = config.diameter/114
+    tone = scale**-.6
+    side = config.layout==='left' ? -.45 : config.layout==='right' ? .45 : 0
+    set(bore.gain,1.3*scale**.7,.05)
   }
-  const four = firingOrder([1,.81,.94,.76])
-  const six = firingOrder([1,.91,.86,.98,.89,.94])
-  let cylinders = 4
-  motor.setPeriodicWave(four)
-  motor.connect(muffler)
-  motor.start()
-
-  // A shared noise source feeds the intake, road rumble and rubber resonances.
+  let voice:AudioWorkletNode|undefined
+  // Induction roar from the airbox, centred at the front of the car.
+  const inductionLevel = gain(engine)
+  const airbox = filter(inductionLevel,'bandpass',600,1.3)
+  // Tyre screech and gravel.
+  const rubber = ctx.createGain()
+  rubber.connect(tyres)
+  let treads:AudioWorkletNode|undefined
+  const ready = Promise.all([engineVoice(ctx),tyreVoice(ctx)]).then(([node,tyre])=>{
+    voice = node
+    const split = ctx.createChannelSplitter(2)
+    voice.connect(split)
+    split.connect(outlet,0)
+    split.connect(airbox,1)
+    treads = tyre
+    // Take the edge off the screech and the brightest stone clicks.
+    treads.connect(filter(rubber,'lowpass',3200,.5))
+  },error=>{
+    console.warn('Engine and tyre voices unavailable',error)
+  })
+  // A shared noise source feeds the road rumble, wind, turbo rush and
+  // blow-off valve.
   const buffer = ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate)
   const samples = buffer.getChannelData(0)
   for(let i=0;i<samples.length;i++) samples[i] = Math.random()*2-1
@@ -120,27 +232,7 @@ export function createMix(ctx:BaseAudioContext) {
     noise.connect(tone)
     return {level:level.gain,hz:tone.frequency}
   }
-  const turbo = band(engine,2300,22)
-  const intake = band(engine,620,1.9)
   const roll = band(tyres,220,.85)
-  const grit = band(tyres,1750,1.1)
-  // Short, scattered stones striking the wheel wells over the continuous hiss.
-  const stones = ctx.createBufferSource()
-  stones.buffer = ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate)
-  const impacts = stones.buffer.getChannelData(0)
-  for(let i=0;i<240;i++) {
-    const start = Math.floor(Math.random()*(impacts.length-ctx.sampleRate*.025))
-    const strength = Math.random()**2
-    for(let j=0;j<ctx.sampleRate*.025;j++) {
-      impacts[start+j] += strength*(Math.random()*2-1)*Math.exp(-240*j/ctx.sampleRate)
-    }
-  }
-  stones.loop = true
-  const patter = gain(tyres)
-  stones.connect(filter(patter,'bandpass',2200,1.3))
-  stones.start()
-  const scrub = band(tyres,820,18)
-  const whine = band(tyres,1340,32)
   function flutter(param:AudioParam,hz:number,depth:number) {
     const lfo = ctx.createOscillator(), amount = ctx.createGain()
     lfo.frequency.value = hz
@@ -148,85 +240,185 @@ export function createMix(ctx:BaseAudioContext) {
     lfo.connect(amount).connect(param)
     lfo.start()
   }
-  flutter(motor.detune,8,7)
-  flutter(scrub.hz,11,45)
-  flutter(whine.hz,7,70)
   noise.start()
-  const hit = bodyImpact(ctx)
-  const scrape = band(tyres,1400,2.4)
-  flutter(scrape.hz,21,250)
+  const crashes = [wallImpact(ctx),wallImpact(ctx),wallImpact(ctx)]
+  const grind = ctx.createBufferSource()
+  grind.buffer = wallGrind(ctx)
+  grind.loop = true
+  const grindLevel = gain(tyres)
+  const grindTone = filter(grindLevel,'bandpass',800,.9)
+  grind.connect(grindTone)
+  grind.start()
   let nextHit = 0, scrapeUntil = 0
   function collision(contact?:Contact) {
     const now = ctx.currentTime
     const slide = unit(((contact?.tangent ?? 0)-1)/15)
     if(slide>0) {
       scrapeUntil = now+.055
-      set(scrape.level,.52*Math.sqrt(slide),.012)
-      set(scrape.hz,850+1250*slide)
-    } else if(now>=scrapeUntil) set(scrape.level,0,.045)
+      set(grindLevel.gain,GRIND*Math.sqrt(slide),.012)
+      set(grindTone.frequency,500+1100*slide)
+      set(grind.playbackRate,.7+.6*slide)
+    } else if(now>=scrapeUntil) {
+      set(grindLevel.gain,0,.045)
+    }
     // Merge consecutive impulses from multiple body contacts and wall seams.
     if(!contact || contact.normal<.7 || now<nextHit) return
     nextHit = now+.15
     const strength = unit(contact.normal/14)
     const source = ctx.createBufferSource()
     const level = gain(tyres)
-    level.gain.value = .42+1.58*Math.sqrt(strength)
-    source.buffer = hit
-    source.playbackRate.value = 1.04-.18*strength+.06*Math.random()
-    source.connect(level)
+    // Soft taps stay dull; hard hits open up the crunch.
+    const tone = ctx.createBiquadFilter()
+    tone.type = 'lowpass'
+    tone.frequency.value = 700+5500*strength
+    tone.connect(level)
+    level.gain.value = CRASH*(.3+.7*Math.sqrt(strength))
+    source.buffer = crashes[Math.floor(Math.random()*crashes.length)]
+    source.playbackRate.value = 1.06-.14*strength+.05*Math.random()
+    source.connect(tone)
     source.onended = ()=>level.disconnect()
     source.start()
   }
-  let gear = 0, shiftUntil = 0
+  // Straight-cut gears whine at the mesh frequency of the selected pair.
+  const gearbox = ctx.createOscillator()
+  gearbox.type = 'triangle'
+  const meshLevel = gain(engine)
+  const mesh = filter(meshLevel,'bandpass',1500,3)
+  gearbox.connect(mesh)
+  gearbox.start()
+  const teeth = [14,18,22,25,29]
+  // Blow-off valve: a falling burst of air when the throttle closes on boost.
+  let nextBlowOff = 0
+  function blowOff(strength:number) {
+    const now = ctx.currentTime
+    if(now<nextBlowOff) return
+    nextBlowOff = now+.6
+    const air = ctx.createBufferSource()
+    air.buffer = buffer
+    const band = ctx.createBiquadFilter()
+    band.type = 'bandpass'
+    band.Q.value = 1
+    band.frequency.setValueAtTime(2800,now)
+    band.frequency.exponentialRampToValueAtTime(900,now+.38)
+    const level = ctx.createGain()
+    level.gain.setValueAtTime(0,now)
+    level.gain.linearRampToValueAtTime(1.3*strength,now+.012)
+    level.gain.setTargetAtTime(0,now+.05,.11)
+    air.connect(band).connect(level).connect(engine)
+    air.onended = ()=>level.disconnect()
+    air.start(now,Math.random()*2,.6)
+  }
+  // Turbo: compressor whistle and the rush of air through the intake.
+  const spool = ctx.createOscillator(), blade = ctx.createOscillator()
+  const spoolLevel = gain(engine), bladeLevel = gain(engine)
+  spool.connect(spoolLevel)
+  blade.connect(bladeLevel)
+  spool.start()
+  blade.start()
+  flutter(spool.detune,5,12)
+  const whoosh = band(engine,1200,2.5)
+  const clackClip = gearClack(ctx)
+  function clack(at:number,strength:number) {
+    const source = ctx.createBufferSource()
+    const level = ctx.createGain()
+    level.gain.value = strength
+    source.buffer = clackClip
+    source.playbackRate.value = .94+.12*Math.random()
+    source.connect(level).connect(engine)
+    source.onended = ()=>level.disconnect()
+    source.start(at)
+  }
+  // Wind over the body grows with the square of speed.
+  const wind = band(tyres,480,.7), gust = band(tyres,1700,2.5)
+  flutter(wind.hz,.27,90)
+  flutter(gust.hz,.41,260)
+  let gear = 0, downshift = false, lastLoad = 0
   function set(param:AudioParam,value:number,tau=.035) {
     param.setTargetAtTime(value,ctx.currentTime,tau)
   }
-  function update(car:Car,paved:boolean,contact?:Contact,spec:Engine=engines.i4) {
+  function update(car:Car,paved:boolean,contact?:Contact,spec:Engine=engines.i4,view?:View) {
     collision(contact)
-    if(spec.cylinders!==cylinders) {
-      cylinders = spec.cylinders
-      motor.setPeriodicWave(cylinders===6 ? six : four)
-    }
-    set(turbo.level,spec.boost ? .38*car.boost : 0)
-    set(turbo.hz,1550+2450*car.boost)
+    const behind = view?.behind ?? 1, rear = (behind+1)/2
     const rpm = Math.min(gravel.redline,car.rpm)
-    const rev = rpm/gravel.redline
-    if(car.gear>gear) shiftUntil = ctx.currentTime+.085
+    // Follow the simulated shift: the clutch opens, then the next gear lands.
+    if(car.gear!==gear && car.shift>0) {
+      downshift = car.gear<gear
+      // A brief ignition cut as the clutch opens. The engine then runs on
+      // without load, so it keeps firing while the revs fall.
+      if(!downshift) voice?.port.postMessage({cut:Math.min(.05,car.shift)})
+      clack(ctx.currentTime+car.shift,downshift ? .85 : 1.1)
+    }
     gear = car.gear
-    const load = ctx.currentTime<shiftUntil ? 0 : Math.abs(car.gas)
-    set(motor.frequency,rpm/120,.048)
-    set(muffler.frequency,350+rev*960+load*1650)
+    // Blip the throttle to match revs on a downshift.
+    const blip = downshift && rpm>1800 ? .8 : 0
+    const load = car.shift>0 ? blip : Math.abs(car.gas)
+    const rev = rpm/gravel.redline
+    if(spec.boost && lastLoad>.5 && load<.15 && car.boost>.3) blowOff(car.boost)
+    lastLoad = load
+    const boost = spec.boost ? car.boost : 0
+    set(spool.frequency,2400+5200*boost,.04)
+    set(blade.frequency,(2400+5200*boost)*2.03,.04)
+    set(spoolLevel.gain,.06*boost*(.4+.6*load),.04)
+    set(bladeLevel.gain,.018*boost*(.4+.6*load),.04)
+    set(whoosh.hz,700+1300*boost,.05)
+    set(whoosh.level,.45*boost*(.3+.7*load),.04)
+    const meshHz = rpm/60*teeth[Math.min(car.gear,teeth.length-1)]
+    set(gearbox.frequency,meshHz,.03)
+    set(mesh.frequency,meshHz,.03)
+    set(meshLevel.gain,rev*(.0125+.015*load)*(1.25-.1*car.gear),.05)
+    if(voice) {
+      const p = voice.parameters
+      set(p.get('rpm')!,rpm,.03)
+      set(p.get('load')!,load,.02)
+      p.get('cylinders')!.value = spec.cylinders
+      p.get('redline')!.value = gravel.redline
+      p.get('antilag')!.value = spec.boost ? 1 : 0
+      set(airbox.frequency,280+620*rev,.05)
+      set(inductionLevel.gain,(.04+.3*load*(.3+.7*rev))*(1+.7*Math.max(0,-behind)),.03)
+      set(tailpipe.frequency,(750+rev*2800+load*1700)*tone*(.75+.25*rear))
+      set(soften.gain,-5+10*rev*rev,.05)
+      set(scream.frequency,1400+1900*rev,.04)
+      set(screamLevel.gain,(spec.cylinders>4 ? .8 : 2.2)*rev**2*(.35+.65*load)*rear,.04)
+    }
+    set(facing.gain,.7+.3*rear,.08)
+    // Mirror the outlet side when the camera looks back at the car.
+    set(outlet.pan,side*behind,.08)
+    // Let the engine grow louder towards the limiter instead of booming in
+    // the midrange: lift the pulse voice with revs and thin the low shelf.
+    set(pulses.gain,.6+.7*rev**1.3,.03)
+    set(warmth.gain,6-3*rev,.05)
     set(exhaust.gain,.32+.33*rev+.56*load,.022)
-    set(intake.hz,450+950*rev)
-    set(intake.level,.035+.29*load*rev)
     const t = tyreSound(car,paved)
     set(roll.level,t.roll*(.21+.21*t.loose))
-    set(grit.level,.16*t.loose*t.roll+.55*t.dirt)
-    set(patter.gain,.33*t.loose*t.roll+.55*t.dirt)
-    set(stones.playbackRate,.54+.8*t.roll)
-    set(grit.hz,1250+t.roll*800+t.dirt*550)
-    set(scrub.level,1.48*t.squeal)
-    set(scrub.hz,640+230*t.roll+130*t.squeal)
-    set(whine.level,.95*t.squeal)
-    set(whine.hz,1080+420*t.roll+190*t.squeal)
+    const air = Math.min(1,(speed(car)/50)**2)
+    set(wind.level,.32*air,.1)
+    set(gust.level,.07*air,.1)
+    if(treads) {
+      const p = treads.parameters
+      set(p.get('squeal')!,t.squeal,.03)
+      set(p.get('dirt')!,t.dirt,.03)
+      set(p.get('roll')!,t.roll,.05)
+      set(p.get('loose')!,t.loose,.05)
+    }
   }
   function volume(motor:number,wheels:number) {
     set(engine.gain,motor/100)
     set(tyres.gain,wheels/100)
     set(master.gain,.56)
   }
-  return {update,volume}
+  return {update,volume,pipes,ready}
 }
 
 export function drivingAudio() {
   let context:AudioContext|undefined, mix:ReturnType<typeof createMix>|undefined
-  let motor = 0, wheels = 0
+  let motor = 0, wheels = 0, outlets:Pipes|undefined
   function unlock() {
     if(!window.AudioContext) return
     if(!context) {
       context = new AudioContext()
       mix = createMix(context)
       mix.volume(motor,wheels)
+      if(outlets) mix.pipes(outlets)
     }
     if(context.state!=='running') void context.resume()
   }
@@ -244,8 +436,12 @@ export function drivingAudio() {
       wheels = w
       mix?.volume(m,w)
     },
-    update(car:Car,paved:boolean,contact?:Contact,spec:Engine=engines.i4) {
-      if(context?.state==='running') mix?.update(car,paved,contact,spec)
+    update(car:Car,paved:boolean,contact?:Contact,spec:Engine=engines.i4,view?:View) {
+      if(context?.state==='running') mix?.update(car,paved,contact,spec,view)
+    },
+    pipes(config:Pipes) {
+      outlets = config
+      mix?.pipes(config)
     }
   }
 }
