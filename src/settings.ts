@@ -25,6 +25,7 @@ export function createSettings(hooks:SettingsHooks) {
   const assist = document.querySelector<HTMLInputElement>('#assist')!
   const motorVolume = document.querySelector<HTMLInputElement>('#motorVolume')!
   const tyreVolume = document.querySelector<HTMLInputElement>('#tyreVolume')!
+  const vibration = document.querySelector<HTMLInputElement>('#vibration')!
   const shiftTime = document.querySelector<HTMLInputElement>('#shiftTime')!
   const split = document.querySelector('#split')!
   const digitalButton = document.querySelector<HTMLButtonElement>('#digitalMode')!
@@ -64,7 +65,7 @@ export function createSettings(hooks:SettingsHooks) {
     }
     setup.shiftTime = shiftTime.valueAsNumber/1000
     settings.querySelector('output[for="shiftTime"]')!.textContent = shiftTime.value+' ms'
-    for(const slider of [motorVolume,tyreVolume]) {
+    for(const slider of [motorVolume,tyreVolume,vibration]) {
       settings.querySelector('output[for="'+slider.id+'"]')!.textContent = slider.value+' %'
     }
     hooks.volume(motorVolume.valueAsNumber,tyreVolume.valueAsNumber)
@@ -118,6 +119,8 @@ export function createSettings(hooks:SettingsHooks) {
     get setup() { return setup },
     get paved() { return isPaved },
     get analog() { return analog },
+    // Gamepad vibration strength, 0 to 1.
+    get vibration() { return vibration.valueAsNumber/100 },
     // Restore the saved controls, cluster mode and surface.
     async load() {
       saved = await loadPreferences()

@@ -5,6 +5,7 @@ import { createTrails } from './trails.ts'
 import { grade, groundHeight } from './terrain.ts'
 import { orbitCamera } from './orbit.ts'
 import { gamepad, readControls } from './controls.ts'
+import { padRumble } from './rumble.ts'
 import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
 import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt } from './scene.ts'
 import { dt, start, step, type Car } from './drive.ts'
@@ -40,6 +41,7 @@ window.addEventListener('resize',resize)
 
 const hud = createHud()
 const audio = drivingAudio()
+const rumble = padRumble()
 const settings = createSettings({
   volume: (motor,tyres) => audio.volume(motor,tyres),
   abs: enabled => hud.abs(enabled),
@@ -85,6 +87,9 @@ const keys = listenKeys(() => garage.dialog.open, action => {
     trails.reset(action==='restart')
   }
 })
+// Never leave the motors running while the game cannot see the pad.
+window.addEventListener('blur',rumble.stop)
+document.addEventListener('visibilitychange',rumble.stop)
 let prev = performance.now(), pending = 0
 renderer.setAnimationLoop(time => {
   hud.frame(time)
@@ -94,6 +99,7 @@ renderer.setAnimationLoop(time => {
   const setup = settings.setup, isPaved = settings.paved
   if(garage.dialog.open) {
     keys.clear()
+    rumble.stop()
     pending = 0
     audio.update(idle,isPaved,undefined,setup.engine)
     garage.render(renderer)
@@ -103,11 +109,13 @@ renderer.setAnimationLoop(time => {
   hud.hints(!!pad,audio.active)
   const input = readControls(keys,pad)
   const contact = {normal:0,tangent:0}
+  let landing = 0
   while(pending >= dt) {
     capture(car,chase,before)
     step(car,input,setup,contact)
     trails.tick(car,isPaved)
     laps.tick(car)
+    landing = Math.max(landing,car.landing)
     // Bias the view toward travel during a slide without flipping in reverse.
     const forward = car.vx*Math.sin(car.yaw)-car.vz*Math.cos(car.yaw)
     const sideways = car.vx*Math.cos(car.yaw)+car.vz*Math.sin(car.yaw)
@@ -115,6 +123,7 @@ renderer.setAnimationLoop(time => {
     chase += Math.atan2(Math.sin(delta),Math.cos(delta))*dt*5
     pending -= dt
   }
+  rumble.update(pad,{impact:contact.normal,scrape:contact.tangent,landing,abs:car.absActive},settings.vibration,time)
   trails.update(elapsed,renderer.domElement.height)
   // Where the camera sits around the car, from the previous frame.
   const ox = camera.position.x-car.x, oz = camera.position.z-car.z
@@ -131,7 +140,7 @@ renderer.setAnimationLoop(time => {
     drawnChase = shown.chase
   }
   // Follow the ground, not the car, so a jump lifts the car in the frame.
-  const ground = poseCar(drawn,elapsed)
+  const ground = poseCar(drawn,elapsed,input.slide)
   orbit.update(drawn.x,drawn.z,drawnChase,elapsed,pad,ground,groundHeight,grade)
   hud.update(car,setup,laps)
   renderer.render(scene,camera)
