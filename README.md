@@ -33,6 +33,12 @@ Cross the line to continue into the next lap. The 42 cm shoulder blends gravel a
 - `npm run build` type-checks the source and writes a production bundle to `dist/`. Use `npm run preview` to serve it locally.
 - For a browser check, drive through the linked bends, slide and recover, resize the window, and restart. Check that the road stays visible as the car rotates and the HUD remains readable.
 
+## Frame pacing
+
+The simulation always advances in fixed 1/120 s steps. Each frame draws the car and the chase camera between the last two steps, in proportion to the time left over, so motion stays even on 60, 144 or 165 Hz displays and when frame times vary. The drawn car runs at most one step (8.3 ms) behind the simulation. Resets and the automatic recovery snap instead of sliding across the gap. Sound, laps, tyre marks, dust and the HUD read the simulation directly. [Interpolation.ts](src/interpolation.ts) holds the blend.
+
+To compare, open the page with `?interpolate=0` (for example `http://localhost:5173/?interpolate=0`). The car and camera then jump to the latest step on every frame, as before.
+
 ## Handling
 
 The 120 Hz simulation uses four wheel contacts and rear-wheel drive with a sprung body. Edit the gravel preset in [vehicle.ts](src/vehicle.ts) to tune the car. [Drive.ts](src/drive.ts) handles course progress and recovery.

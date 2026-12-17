@@ -11,7 +11,8 @@ import { gamepad, readControls } from './controls.ts'
 import { gravel, asphalt } from './vehicle.ts'
 import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
 import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt } from './scene.ts'
-import { dt, speed, start, step } from './drive.ts'
+import { dt, speed, start, step, type Car } from './drive.ts'
+import { blend, capture, pose } from './interpolation.ts'
 
 const renderer = new WebGLRenderer({antialias:true})
 // Only static scenery casts into the sun map. The moving car has a contact shadow.
@@ -140,6 +141,10 @@ captureCoast(renderer)
 
 const keys = new Set<string>()
 let car = start(), chase = car.yaw, laps = lapSession()
+// Draw a blend of the last two physics steps. ?interpolate=0 draws the latest step.
+const interpolate = new URLSearchParams(location.search).get('interpolate')!=='0'
+const before = capture(car,chase,pose()), after = pose(), shown = pose()
+const view:Car = {...car}
 const garage = createGarage(displayCar,shadow,scene.environment,(engine,config)=>{
   if(config) pipes[engine.id] = config
   applyEngine(engine)
@@ -178,6 +183,7 @@ window.addEventListener('keydown', e => {
     if(e.code === 'Enter') laps = lapSession()
     car = start(e.code === 'Enter' ? 0 : car.index)
     chase = car.yaw
+    capture(car,chase,before)
     orbit.reset()
     trails.reset(e.code==='Enter')
   }
@@ -224,6 +230,7 @@ renderer.setAnimationLoop(time => {
   const input = readControls(keys,pad)
   const contact = {normal:0,tangent:0}
   while(pending >= dt) {
+    capture(car,chase,before)
     step(car,input,setup,contact)
     trails.tick(car,isPaved)
     laps.tick(car)
@@ -244,9 +251,16 @@ renderer.setAnimationLoop(time => {
     behind:(oz*Math.cos(car.yaw)-ox*Math.sin(car.yaw))/reach,
     side:(ox*Math.cos(car.yaw)+oz*Math.sin(car.yaw))/reach
   })
+  // Only the drawn car and camera use the blend. Sound, laps, trails and HUD read the simulation.
+  let drawn = car, drawnChase = chase
+  if(interpolate) {
+    blend(before,capture(car,chase,after),pending/dt,shown)
+    drawn = Object.assign(view,car,shown)
+    drawnChase = shown.chase
+  }
   // Follow the ground, not the car, so a jump lifts the car in the frame.
-  const ground = poseCar(car,elapsed)
-  orbit.update(car.x,car.z,chase,elapsed,pad,ground,groundHeight,grade)
+  const ground = poseCar(drawn,elapsed)
+  orbit.update(drawn.x,drawn.z,drawnChase,elapsed,pad,ground,groundHeight,grade)
   const kmh = speed(car)*3.6
   if(analog) updateGauges(car.rpm,kmh)
   readout.textContent = String(Math.round(kmh))
