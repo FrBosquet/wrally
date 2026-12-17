@@ -13,6 +13,7 @@ import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
 import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt } from './scene.ts'
 import { dt, speed, start, step, type Car } from './drive.ts'
 import { blend, capture, pose } from './interpolation.ts'
+import { stage } from './loading.ts'
 
 const renderer = new WebGLRenderer({antialias:true})
 // Only static scenery casts into the sun map. The moving car has a contact shadow.
@@ -137,7 +138,13 @@ for(const field of fields) {
 }
 selectMode(saved?.analog===true)
 selectSurface(saved?.paved===true)
+// Compile every program in parallel behind the loading screen. Otherwise the
+// first frames stall the browser while the GPU links shaders.
+stage('Preparando los gráficos',.7)
+await renderer.compileAsync(scene,camera)
 captureCoast(renderer)
+// The reflection probe gives the car an environment map, which needs new programs.
+await renderer.compileAsync(scene,camera)
 
 const keys = new Set<string>()
 let car = start(), chase = car.yaw, laps = lapSession()

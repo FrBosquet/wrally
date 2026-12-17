@@ -84,9 +84,27 @@
       section.analog { width:42vw }
       body:has(.analog) #settings { max-height:max(120px,calc(92vh - 195px - 21vw)) }
     }
+    #loading { position:fixed; inset:0; z-index:10; display:grid; place-content:center; justify-items:start; gap:14px; padding:0 8vw;
+      background:radial-gradient(circle at 70% 30%,#3a3330,#1b1c1d 70%); transition:opacity .45s }
+    #loading.done { opacity:0; pointer-events:none }
+    #loading h1 { margin:0; font-style:italic; font-size:clamp(40px,8vw,96px); letter-spacing:-3px; line-height:1; border-left:8px solid #ff4624; padding-left:18px }
+    #loading h1 span { display:block; font-size:.28em; letter-spacing:4px; text-transform:uppercase; color:#ffb98a; margin-top:6px }
+    #loading p { margin:0; font:italic bold 15px Arial,sans-serif; color:#fff9ed; min-height:1.2em }
+    #loading .track { width:min(360px,70vw); height:6px; background:#ffffff26; overflow:hidden }
+    #loadingBar { height:100%; background:#ff752d; transform:scaleX(.1); transform-origin:left; transition:transform .4s }
+    #loading.failed .track { display:none }
+    #loading small { max-width:min(520px,84vw); font:12px/1.4 monospace; color:#d5d4ce; overflow-wrap:anywhere }
+    #loading button { background:#ff552b; color:#18191a }
+    #loading button:hover { background:#ff7848 }
+    @media(prefers-reduced-motion:reduce) { #loading,#loadingBar { transition:none } }
   </style>
 </head>
 <body>
+  <div id="loading" role="status" aria-live="polite" aria-busy="true">
+    <h1>WRALLY<span>Costa Brava</span></h1>
+    <p id="loadingStage">Cargando…</p>
+    <div class="track"><div id="loadingBar"></div></div>
+  </div>
   <aside><b>WRALLY</b> Costa Brava · <span id="lap">Vuelta 1</span><span id="fps">— FPS</span>
     <div id="timing">
       <div><span>Actual</span><div id="lapTime" role="timer">0:00.000</div></div>
@@ -178,6 +196,6 @@
     </div>
     <div class="braking">FRENO <div class="pressure"><div id="pressure"></div></div><span id="absLight">ABS</span></div>
   </section>
-  <script type="module" src="/src/main.ts"></script>
+  <script type="module" src="/src/boot.ts"></script>
 </body>
 </html>
