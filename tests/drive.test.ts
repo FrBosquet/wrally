@@ -1,11 +1,13 @@
-import {asphalt, gravel, integrate, stationary, torqueAt} from '../src/vehicle.ts'
+import {asphalt, gravel, integrate, stationary, torqueAt, type Ground, type Setup} from '../src/vehicle.ts'
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {dt, halfWidth, heading, wheelTerrain, road, sample, speed, start, step} from '../src/drive.ts'
+import {dt, halfWidth, heading, wheelTerrain, road, sample, speed, start, step, type Car} from '../src/drive.ts'
 import {jumps} from '../src/terrain.ts'
 
-function run(car, seconds, throttle, steer=0, slide=false) {
+type Vehicle = ReturnType<typeof stationary>
+
+function run(car:Car, seconds:number, throttle:number, steer=0, slide=false) {
   for(let i=0;i<seconds/dt;i++) step(car,{throttle,steer,slide})
   return car
 }
@@ -30,7 +32,7 @@ test('holding the brake keeps the car stopped until release and a new press', ()
 
 test('handbrake increases slip and the tyres regain grip after release', () => {
   const car = run(start(),3,1)
-  const slip = c => Math.abs(c.vx*Math.cos(c.yaw)+c.vz*Math.sin(c.yaw))
+  const slip = (c:Car) => Math.abs(c.vx*Math.cos(c.yaw)+c.vz*Math.sin(c.yaw))
   const normal = run({...car},.4,0,-1)
   run(car,.4,0,-1,true)
   assert.ok(slip(car)>2*slip(normal))
@@ -49,7 +51,7 @@ test('recovery centers the car with the correct heading across the lap line', ()
   assert.deepEqual(car,start(car.index))
 })
 
-function driveLap(flatOut) {
+function driveLap(flatOut:boolean) {
   const car = start()
   for(let i=0;i<120/dt && car.index<road.length;i++) {
     const p = sample(car.index+9)
@@ -68,12 +70,12 @@ test('the same steering follows a paced lap but runs wide at full throttle', () 
   assert.ok(flat.index<road.length && flat.offset>=halfWidth)
 })
 
-function manoeuvre(c, seconds, throttle, steer, setup=gravel) {
+function manoeuvre(c:Vehicle, seconds:number, throttle:number, steer:number, setup=gravel) {
   for(let i=0;i<seconds/dt;i++) integrate(c,{throttle,steer,slide:false},undefined,setup)
   return c
 }
 
-function rolling(speed) {
+function rolling(speed:number) {
   const omega = speed/gravel.wheelRadius
   // Start in the gear the automatic would hold, so no shift opens the clutch.
   const rpm = omega*gravel.finalDrive*30/Math.PI
@@ -105,13 +107,13 @@ test('sprung mass lags, dives on braking and settles after steering', () => {
 
 test('changing setup affects acceleration, cornering and body motion', () => {
   const approach = rolling(16)
-  const corner = patch => manoeuvre({...approach},.6,0,1,{...gravel,...patch})
+  const corner = (patch:Partial<Setup>) => manoeuvre({...approach},.6,0,1,{...gravel,...patch})
   assert.ok(corner({rollStiffness:81000}).roll < corner({}).roll*.75)
   assert.ok(corner({frontGrip:.7}).x < corner({}).x)
   assert.ok(speed(manoeuvre(stationary(),7,1,0,{...gravel,mass:1500})) < speed(manoeuvre(stationary(),7,1,0)))
 })
 
-function angle(c) {
+function angle(c:Vehicle) {
   return Math.atan2(c.vx*Math.cos(c.yaw)+c.vz*Math.sin(c.yaw),
     c.vx*Math.sin(c.yaw)-c.vz*Math.cos(c.yaw))*180/Math.PI
 }
@@ -124,7 +126,7 @@ test('throttle sustains a slide and opposite lock catches it in either direction
     const half = manoeuvre({...entry},.6,.5,0)
     const power = manoeuvre({...entry},.6,1,0)
     const caught = manoeuvre({...entry},.6,1,-.45*direction)
-    const drift = c => -direction*angle(c)
+    const drift = (c:Vehicle) => -direction*angle(c)
     assert.ok(drift(entry)>4 && drift(lift)<drift(half))
     assert.ok(drift(half)<drift(power) && drift(power)>15 && drift(power)<30)
     assert.ok(drift(caught)>0 && drift(caught)<drift(power)/2)
@@ -135,7 +137,7 @@ test('throttle sustains a slide and opposite lock catches it in either direction
 
 test('limited slip coupling reduces rear wheel speed difference', () => {
   const car = {...rolling(15),leftOmega:65,rightOmega:35}
-  const split = c => Math.abs(c.leftOmega-c.rightOmega)
+  const split = (c:Vehicle) => Math.abs(c.leftOmega-c.rightOmega)
   assert.ok(split(manoeuvre({...car},.05,1,0)) <
     split(manoeuvre({...car},.05,1,0,{...gravel,diffLock:0})))
 })
@@ -161,7 +163,7 @@ test('late opposite lock catches an established slide under power or braking', (
   for(const direction of [1,-1]) {
     // About 67 km/h in second gear before turning in.
     const entry = manoeuvre(manoeuvre(stationary(),4.6,1,0),.75,0,direction)
-    const drift = c => -direction*angle(c)
+    const drift = (c:Vehicle) => -direction*angle(c)
     for(const degrees of [20,32,45]) {
       for(let i=0;i<360 && drift(entry)<degrees;i++) {
         integrate(entry,{throttle:1,steer:0,slide:false})
@@ -184,7 +186,7 @@ test('late opposite lock catches an established slide under power or braking', (
 })
 
 test('each wheel crosses the shoulder independently on both sides', () => {
-  function surface(offset) {
+  function surface(offset:number) {
     const c = start(20)
     c.x += offset*Math.cos(c.yaw)
     c.z += offset*Math.sin(c.yaw)
@@ -195,7 +197,7 @@ test('each wheel crosses the shoulder independently on both sides', () => {
   assert.deepEqual(surface(5.25),{frontLeft:0,frontRight:1,rearLeft:0,rearRight:1})
   assert.deepEqual(surface(-5.25),{frontLeft:1,frontRight:0,rearLeft:1,rearRight:0})
 
-  function launch(offset) {
+  function launch(offset:number) {
     const c = stationary()
     const terrain = surface(offset)
     for(let i=0;i<5/dt;i++) integrate(c,{throttle:1,steer:0,slide:false},terrain)
@@ -227,7 +229,7 @@ test('gravel sprint reaches 100 km/h in 7–7.5 s and tops out in fifth', () => 
 })
 
 test('asphalt reduces lateral travel through a bend and after a handbrake tap', () => {
-  function travel(setup,slide) {
+  function travel(setup:Setup,slide:boolean) {
     const c = rolling(18)
     let distance = 0
     for(let i=0;i<2/dt;i++) {
@@ -246,7 +248,7 @@ test('asphalt reduces lateral travel through a bend and after a handbrake tap', 
 
 test('steering boost, recovery and traction can be adjusted independently', () => {
   const c = {...rolling(18),vx:-8,turn:1,rearSlip:-.5,gas:1}
-  const tick = patch => manoeuvre({...c},dt,1,-1,{...gravel,...patch})
+  const tick = (patch:Partial<Setup>) => manoeuvre({...c},dt,1,-1,{...gravel,...patch})
   const normal = tick({})
   const manual = tick({steeringAssist:0})
   const mid = tick({steeringAssist:.5})
@@ -254,7 +256,7 @@ test('steering boost, recovery and traction can be adjusted independently', () =
   const free = tick({stabilityAssist:0})
   assert.equal(free.steer,normal.steer)
   assert.ok(free.turn>normal.turn && free.leftOmega>normal.leftOmega)
-  const launch = tractionAssist => manoeuvre(stationary(),1,1,0,{...gravel,tractionAssist})
+  const launch = (tractionAssist:number) => manoeuvre(stationary(),1,1,0,{...gravel,tractionAssist})
   assert.ok(launch(0).leftSlip>launch(1).leftSlip)
 })
 
@@ -288,8 +290,8 @@ test('the gap on the left allows passage up to the inland rocks',()=>{
   assert.ok(car.vx>=0)
 })
 
-const climbing = (rise,load=1) => ({slopeX:0,slopeZ:-rise,load})
-function coast(c, seconds, ground, throttle=0, steer=0) {
+const climbing = (rise:number,load=1):Ground => ({slopeX:0,slopeZ:-rise,load})
+function coast(c:Vehicle, seconds:number, ground:Ground, throttle=0, steer=0) {
   for(let i=0;i<seconds/dt;i++) integrate(c,{throttle,steer,slide:false},undefined,gravel,ground)
   return c
 }
@@ -300,7 +302,7 @@ test('climbs slow the car and descents carry it faster than level ground', () =>
   const downhill = speed(coast(rolling(20),3,climbing(-.12)))
   assert.ok(uphill<level-2.5 && downhill>level+2.5)
   // A climb moves load rearward, so the driven wheels can put down more torque.
-  const launch = ground => coast(stationary(),.4,ground,1).vz
+  const launch = (ground:Ground) => coast(stationary(),.4,ground,1).vz
   assert.ok(launch(climbing(.15))-launch(climbing(0)) > -.4*9.81*.15)
 })
 
@@ -312,7 +314,7 @@ test('a parked car holds on a gradient and rolls back once it moves', () => {
 })
 
 test('a crest unloads the tyres and the car runs wide', () => {
-  const turn = load => coast(rolling(20),.6,climbing(0,load),0,1)
+  const turn = (load:number) => coast(rolling(20),.6,climbing(0,load),0,1)
   const loaded = turn(1), light = turn(.4)
   assert.ok(Math.abs(light.yaw)<Math.abs(loaded.yaw)*.8)
   const flying = turn(0)
@@ -320,7 +322,7 @@ test('a crest unloads the tyres and the car runs wide', () => {
 })
 
 test('crests lighten the car at speed but not at a cruise', () => {
-  const crest = (v) => {
+  const crest = (v:number) => {
     const car = start(860)
     car.vx = v*Math.sin(car.yaw)
     car.vz = -v*Math.cos(car.yaw)
@@ -360,12 +362,13 @@ test('an airborne car follows a ballistic arc and lands with extra load', () => 
 })
 
 test('the stage jump launches a quick car and lets a slow one roll over', () => {
-  const attempt = kmh => {
+  const attempt = (kmh:number) => {
     const v = kmh/3.6, car = start(jumps[0].index-45)
     car.vx = v*Math.sin(car.yaw)
     car.vz = -v*Math.cos(car.yaw)
     car.leftOmega = car.rightOmega = car.frontLeftOmega = car.frontRightOmega = v/gravel.wheelRadius
-    let flight = 0, from, to, landing = 0
+    let flight = 0, landing = 0
+    let from:{x:number,z:number}|undefined, to = from
     while(car.index<jumps[0].index+45) {
       const p = sample(car.index+Math.max(6,Math.round(speed(car)*.45)))
       const steer = Math.max(-1,Math.min(1,3*Math.sin(Math.atan2(p.x-car.x,car.z-p.z)-car.yaw)))
@@ -377,7 +380,7 @@ test('the stage jump launches a quick car and lets a slow one roll over', () => 
       }
       landing = Math.max(landing,car.landing)
     }
-    return {flight,distance:from ? Math.hypot(to.x-from.x,to.z-from.z) : 0,landing}
+    return {flight,distance:from && to ? Math.hypot(to.x-from.x,to.z-from.z) : 0,landing}
   }
   assert.equal(attempt(40).flight,0)
   const quick = attempt(85), quicker = attempt(95)

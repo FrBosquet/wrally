@@ -2,8 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Group,Vector3,Mesh,MeshStandardMaterial,Texture,BufferGeometry,Float32BufferAttribute} from 'three'
+import type {Color,Object3D,WebGLProgramParametersWithUniforms,WebGLRenderer} from 'three'
 import {imperoUrl,rigImpero,axleCentre,lensMask,lampTarget,lampLevel,brakeThreshold} from '../src/impero.ts'
 import {start} from '../src/drive.ts'
+import {defined,stub} from './helpers.ts'
 
 test('Impero export keeps all four hubs aligned during steering, spin and body roll',()=>{
   // Read the actual export hierarchy without decoding textures in Node.
@@ -21,11 +23,12 @@ test('Impero export keeps all four hubs aligned during steering, spin and body r
   const car = Object.assign(start(),{roll:.05,pitch:-.03,steer:.22,
     frontLeftOmega:1,frontRightOmega:2,leftOmega:3,rightOmega:4})
   animate(car,.25)
-  assert.equal(model.parent.rotation.z,car.roll)
-  assert.equal(model.parent.rotation.x,car.pitch)
+  const sprung = defined(model.parent)
+  assert.equal(sprung.rotation.z,car.roll)
+  assert.equal(sprung.rotation.x,car.pitch)
   for(const [i,id] of ['FL','FR','RL','RR'].entries()) {
-    const wheel = body.getObjectByName('Wheel_'+id)
-    const hub = wheel.parent
+    const wheel = defined(body.getObjectByName('Wheel_'+id))
+    const hub = defined(wheel.parent)
     assert.equal(hub.parent,body)
     assert.equal(hub.rotation.y,i<2 ? -car.steer : 0)
     assert.equal(wheel.rotation.x,-(i+1)*.25)
@@ -37,7 +40,7 @@ test('Impero export keeps all four hubs aligned during steering, spin and body r
 // Texels sampled from the Impero tail texture: amber indicator, red lenses,
 // the pinker upper red lens, the white reverse lens and the dark housing.
 const texel = {amber:[222,102,2],red:[192,35,31],pink:[154,51,49],white:[181,165,156],housing:[29,26,26]}
-function rgba(...colours) {
+function rgba(...colours:number[][]) {
   return Uint8ClampedArray.from(colours.flatMap(c=>[...c,255]))
 }
 
@@ -79,24 +82,29 @@ test('The driven Impero gets its own tail lamp material and garage clones keep t
     model.add(wheel)
   }
   const garage = model.clone()
+  function standardMaterial(object:Object3D|undefined) {
+    assert.ok(object instanceof Mesh && object.material instanceof MeshStandardMaterial)
+    return object.material
+  }
   const {animate,lamps} = rigImpero(model)
-  const lamp = model.children[0].material
+  const lamp = standardMaterial(model.children[0])
   assert.notEqual(lamp,tail)
-  assert.equal(garage.children[0].material,tail)
+  assert.equal(standardMaterial(garage.children[0]),tail)
   assert.equal(tail.emissiveMap,null)
   assert.ok(lamp.emissiveMap)
   // The shader patch reads both mask channels through shared uniforms.
-  const shader = {uniforms:{},fragmentShader:'void main() {\n#include <emissivemap_fragment>\n}'}
-  lamp.onBeforeCompile(shader)
+  const uniforms:Record<string,{value:Color}> = {}
+  const shader = stub<WebGLProgramParametersWithUniforms>({uniforms,fragmentShader:'void main() {\n#include <emissivemap_fragment>\n}'})
+  lamp.onBeforeCompile(shader,stub<WebGLRenderer>({}))
   assert.match(shader.fragmentShader,/brakeRadiance\*lampMask\.r\+reverseRadiance\*lampMask\.g/)
   const key = lamp.customProgramCacheKey()
   const car = start()
   animate(Object.assign(car,{pressure:1}),.5)
-  assert.ok(shader.uniforms.brakeRadiance.value.r>2)
-  assert.equal(shader.uniforms.reverseRadiance.value.r,0)
+  assert.ok(uniforms.brakeRadiance.value.r>2)
+  assert.equal(uniforms.reverseRadiance.value.r,0)
   animate(Object.assign(car,{pressure:0,gas:-.5}),.5)
-  assert.ok(shader.uniforms.brakeRadiance.value.r<.01)
-  assert.ok(shader.uniforms.reverseRadiance.value.g>1)
+  assert.ok(uniforms.brakeRadiance.value.r<.01)
+  assert.ok(uniforms.reverseRadiance.value.g>1)
   assert.equal(lamp.customProgramCacheKey(),key)
   assert.ok(lamps.material===lamp)
 })

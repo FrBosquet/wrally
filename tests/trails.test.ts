@@ -1,21 +1,32 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Scene} from 'three'
+import {Mesh,Points,Scene,type BufferGeometry} from 'three'
 import {createTrails, dustColors, dustTint} from '../src/trails.ts'
 import {start, wheelTerrain} from '../src/drive.ts'
 import {grade} from '../src/terrain.ts'
+import {defined} from './helpers.ts'
 
-function assertTint(tints,i,colour) {
+type Attribute = ReturnType<BufferGeometry['getAttribute']>
+type Puff = {width:number,alpha:number,tint:number[]}
+
+// createTrails adds the skid-mark mesh first and the dust points second.
+function drawn(scene:Scene):[Mesh,Points] {
+  const [tracks,plume] = scene.children
+  assert.ok(tracks instanceof Mesh && plume instanceof Points)
+  return [tracks,plume]
+}
+
+function assertTint(tints:Attribute,i:number,colour:readonly number[]) {
   for(let c=0;c<3;c++) assert.ok(Math.abs(tints.getComponent(i,c)-colour[c])<1e-6)
 }
 
 test('dust follows loose surfaces, paired skid marks follow the grade and clear on reset',()=>{
   const scene = new Scene()
   const trails = createTrails(scene)
-  const [tracks,plume] = scene.children
+  const [tracks,plume] = drawn(scene)
   const car = start(144)
   car.vz = -18
-  function move(paved) {
+  function move(paved:boolean) {
     for(let i=0;i<8;i++) {
       car.z -= .15
       trails.tick(car,paved)
@@ -45,11 +56,11 @@ test('dust follows loose surfaces, paired skid marks follow the grade and clear 
   assert.ok(tracks.geometry.getAttribute('color').getW(0)>0)
 })
 
-for(const key of ['frontLeftSlip','frontRightSlip','leftSlip','rightSlip']) {
+for(const key of ['frontLeftSlip','frontRightSlip','leftSlip','rightSlip'] as const) {
   test(key+' alone produces one track and smoke on asphalt',()=>{
     const scene = new Scene()
     const trails = createTrails(scene)
-    const [tracks,plume] = scene.children
+    const [tracks,plume] = drawn(scene)
     const car = start(144)
     car.vz = -18
     car[key] = .9
@@ -71,17 +82,17 @@ test('a spinning wheel can emit smoke without drawing a stationary streak',()=>{
   car.frontRightSlip = 4
   for(let i=0;i<12;i++) trails.tick(car,true)
   trails.update(.1,720)
-  const [tracks,plume] = scene.children
+  const [tracks,plume] = drawn(scene)
   assert.ok(plume.visible)
   assert.equal(tracks.geometry.drawRange.count,0)
 })
 
 // Eight steps at 18 m/s, moved sideways from the centreline of point 144.
 // With a zero stride the car keeps its place, and the grass under it.
-function drive(offset,paved,slip=0,stride=.15) {
+function drive(offset:number,paved:boolean,slip=0,stride=.15) {
   const scene = new Scene()
   const trails = createTrails(scene)
-  const plume = scene.children[1]
+  const plume = drawn(scene)[1]
   const car = start(144)
   car.x += offset*Math.cos(car.yaw)
   car.z += offset*Math.sin(car.yaw)
@@ -94,14 +105,14 @@ function drive(offset,paved,slip=0,stride=.15) {
   trails.update(0,720)
   const tints = plume.geometry.getAttribute('tint')
   const sizes = plume.geometry.getAttribute('sizeOpacity')
-  const puffs = []
+  const puffs:Puff[] = []
   for(let i=0;i<sizes.count;i++) {
     if(!sizes.getX(i) || tints.getW(i)) continue
     puffs.push({width:sizes.getX(i),alpha:sizes.getY(i),tint:[0,1,2].map(c=>tints.getComponent(i,c))})
   }
   return {puffs,grass:wheelTerrain(car),trails,plume,car}
 }
-const mean = (list,key) => list.reduce((sum,item)=>sum+item[key],0)/list.length
+const mean = (list:Puff[],key:'width'|'alpha') => list.reduce((sum,item)=>sum+item[key],0)/list.length
 
 for(const slip of [0,.4]) {
   test('a wheel on the grass kicks up more, bigger dust than gravel at slip '+slip,()=>{
@@ -125,13 +136,13 @@ test('the verge throws grass dust in asphalt mode without any slip',()=>{
 })
 
 test('dust tint follows the grass fraction across the shoulder',()=>{
-  const fractions = new Set()
+  const fractions = new Set<number>()
   for(let offset=4.6;offset<6.4;offset+=.05) {
     const {puffs,grass} = drive(offset,false,0,0)
     const expected = Object.values(grass).map(g=>dustTint(1,g))
     for(const puff of puffs) {
       assert.ok(expected.some(colour=>colour.every((c,i)=>Math.abs(c-puff.tint[i])<1e-5)))
-      const g = Object.values(grass).find((g,i)=>expected[i].every((c,j)=>Math.abs(c-puff.tint[j])<1e-5))
+      const g = defined(Object.values(grass).find((g,i)=>expected[i].every((c,j)=>Math.abs(c-puff.tint[j])<1e-5)))
       fractions.add(+g.toFixed(2))
     }
   }

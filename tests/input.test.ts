@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { keyDown } from '../src/input.ts'
 
-const key = (code,more={}) => ({code,repeat:false,altKey:false,ctrlKey:false,metaKey:false,...more})
+const key = (code:string,more={}) => ({code,repeat:false,altKey:false,ctrlKey:false,metaKey:false,...more})
 
 test('driving keys are held without an action',()=>{
   for(const code of ['KeyW','ArrowUp','KeyA','Space']) {

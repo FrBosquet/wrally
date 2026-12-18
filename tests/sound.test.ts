@@ -13,7 +13,7 @@ test('tyres stay quiet at rest and roll without squealing on a straight',()=>{
 })
 
 test('all four wheels respond to spin and lock on each surface',()=>{
-  for(const key of ['frontLeftSlip','frontRightSlip','leftSlip','rightSlip']) {
+  for(const key of ['frontLeftSlip','frontRightSlip','leftSlip','rightSlip'] as const) {
     const car = start()
     car.vz = -16
     for(const slip of [-1,1]) {
@@ -40,7 +40,7 @@ import {resolveRoadside,walls} from '../src/roadside.ts'
 
 test('stone impacts separate approach and scraping speeds and ignore separating contacts',()=>{
   const wall = walls[0]
-  function strike(normal,tangent) {
+  function strike(normal:number,tangent:number) {
     const car = start(2)
     car.yaw = Math.atan2(wall.dx,-wall.dz)
     car.x = wall.x+wall.dx*wall.length/2+wall.dz*1.38

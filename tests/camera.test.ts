@@ -4,14 +4,15 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import { orbitCamera } from '../src/orbit.ts'
 import { grade, groundHeight } from '../src/terrain.ts'
 import { start, road } from '../src/drive.ts'
+import { stub } from './helpers.ts'
 
 test('uphill framing shows more road without zoom or abrupt changes',()=>{
-  globalThis.window = new EventTarget()
+  globalThis.window = stub<typeof window>(new EventTarget())
   const camera = new PerspectiveCamera(54,16/9,.1,500)
-  const orbit = orbitCamera(new EventTarget(),camera)
+  const orbit = orbitCamera(stub<HTMLCanvasElement>(new EventTarget()),camera)
   const car = start(144)
   const y = grade(car.x,car.z)
-  const update = profile => {
+  const update = (profile?:(x:number,z:number)=>number) => {
     orbit.update(car.x,car.z,car.yaw,1/60,undefined,y,groundHeight,profile)
     camera.updateMatrixWorld()
   }

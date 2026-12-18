@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Scene} from 'three'
-import {dt, road, speed, start, step} from '../src/drive.ts'
-import {trunks} from '../src/trunks.ts'
-import {walls} from '../src/roadside.ts'
+import {dt, road, speed, start, step, type Car} from '../src/drive.ts'
+import {trunks, type Trunk} from '../src/trunks.ts'
+import {walls, type Contact} from '../src/roadside.ts'
 import {placePines, trunk} from '../src/pines.ts'
 import {createNeedles, needleCount} from '../src/needles.ts'
 
-const coast = (x,z) => Math.min(...road.map(p=>Math.hypot(p.x-x,p.z-z)))
+const coast = (x:number,z:number) => Math.min(...road.map(p=>Math.hypot(p.x-x,p.z-z)))
 const neutral = {throttle:0,steer:0,slide:false}
 
 test('only roadside pines within reach of the car collide',()=>{
@@ -26,7 +26,7 @@ test('only roadside pines within reach of the car collide',()=>{
 })
 
 // Aim the car at a trunk from the road side, its nose 0.5 m short of contact.
-function approach(t,velocity,angle=0,miss=0) {
+function approach(t:Trunk,velocity:number,angle=0,miss=0) {
   const {x,z,radius} = t.obstacle
   let nearest = 0
   road.forEach((p,i)=>{ if(Math.hypot(p.x-x,p.z-z)<Math.hypot(road[nearest].x-x,road[nearest].z-z)) nearest = i })
@@ -43,7 +43,7 @@ function approach(t,velocity,angle=0,miss=0) {
 }
 
 // Trees behind a stone wall cannot be reached head-on from the road.
-function clear({car,fx,fz}) {
+function clear({car,fx,fz}:{car:Car,fx:number,fz:number}) {
   return walls.every(w=>{
     for(let d=0;d<3;d+=.25) {
       const px = car.x+fx*d-w.x, pz = car.z+fz*d-w.z
@@ -55,8 +55,8 @@ function clear({car,fx,fz}) {
 }
 
 // Drive for a while, or stop a few steps after the first trunk contact.
-function drive(car,seconds,after=Infinity) {
-  const contact = {normal:0,tangent:0}
+function drive(car:Car,seconds:number,after=Infinity) {
+  const contact:Contact = {normal:0,tangent:0}
   for(let i=0;i<seconds/dt && after>0;i++) {
     step(car,neutral,undefined,contact)
     if(contact.strike) after--
@@ -74,7 +74,8 @@ test('driving straight into a trunk stops the car without passing through',()=>{
     assert.ok(along<=-(t.obstacle.radius+.93+1.01)+.05,`tree ${t.id} at ${along}`)
     assert.ok(car.vx*fx+car.vz*fz<.5)
     assert.equal(contact.tree,trunks.indexOf(t))
-    assert.ok(contact.strike>14 && contact.strike<16.5)
+    const strike = contact.strike ?? 0
+    assert.ok(strike>14 && strike<16.5)
     // Trees do not trigger the stone crash or grind.
     assert.equal(contact.normal,0)
     assert.equal(contact.tangent,0)
@@ -90,7 +91,8 @@ test('a glancing strike deflects the car and keeps most of its speed',()=>{
     const {car,fx,fz} = approach(t,20,0,1.1)
     const contact = drive(car,.3,8)
     if(contact.normal>0) continue
-    assert.ok(contact.strike>4 && contact.strike<14,`tree ${t.id}: ${contact.strike}`)
+    const strike = contact.strike ?? 0
+    assert.ok(strike>4 && strike<14,`tree ${t.id}: ${strike}`)
     assert.ok(speed(car)>12)
     // Pushed sideways, away from the trunk, from a start with no sideways motion.
     assert.ok(-fz*car.vx+fx*car.vz>2)
@@ -103,7 +105,7 @@ test('needle bursts scale with the strike and stay within a fixed pool',()=>{
   const scene = new Scene()
   const needles = createNeedles(scene)
   const car = start(0)
-  const burst = strike => {
+  const burst = (strike:number) => {
     needles.reset()
     const t = trunks[3]
     car.x = t.obstacle.x+2

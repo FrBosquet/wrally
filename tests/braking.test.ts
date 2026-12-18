@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readControls} from '../src/controls.ts'
 import {integrate,stationary,gravel,asphalt,dt} from '../src/vehicle.ts'
+import {fakeGamepad} from './helpers.ts'
 
 function approach(p=gravel) {
   const c = stationary()
@@ -22,7 +23,7 @@ test('keyboard ramps up in 180 ms, releases immediately and respects analog inpu
   assert.equal(c.pressure,1)
   integrate(c,readControls(new Set()))
   assert.equal(c.pressure,0)
-  const pad = {axes:[.05],buttons:Array.from({length:8},(_,i)=>({value:i===6?.35:0}))}
+  const pad = fakeGamepad({axes:[.05],buttons:{6:.35},length:8})
   const input = readControls(new Set(),pad)
   assert.equal(input.steer,0)
   integrate(c,input)
@@ -63,9 +64,8 @@ for(const p of [gravel,asphalt]) {
 
 test('partial trigger release and an early second press cannot engage reverse',()=>{
   const c = approach(asphalt)
-  function trigger(value,seconds) {
-    const buttons = Array.from({length:8},(_,i)=>({value:i===6 ? value : 0}))
-    const input = readControls(new Set(),{axes:[0],buttons})
+  function trigger(value:number,seconds:number) {
+    const input = readControls(new Set(),fakeGamepad({axes:[0],buttons:{6:value},length:8}))
     for(let i=0;i<seconds/dt;i++) integrate(c,input,undefined,asphalt)
   }
   trigger(1,1)
