@@ -13,7 +13,7 @@ test('uphill framing shows more road without zoom or abrupt changes',()=>{
   const car = start(144)
   const y = grade(car.x,car.z)
   const update = (profile?:(x:number,z:number)=>number) => {
-    orbit.update(car.x,car.z,car.yaw,1/60,undefined,y,groundHeight,profile)
+    orbit.update({x:car.x,z:car.z,chase:car.yaw,height:y},1/60,{floor:groundHeight,grade:profile})
     camera.updateMatrixWorld()
   }
   function visible() {

@@ -2,7 +2,7 @@ import {asphalt, gravel, integrate, stationary, torqueAt, type Ground, type Setu
 
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {dt, halfWidth, heading, wheelTerrain, road, sample, speed, start, step, type Car} from '../src/drive.ts'
+import {dt, halfWidth, heading, wheelGrass, road, sample, speed, start, step, type Car} from '../src/drive.ts'
 import {jumps} from '../src/terrain.ts'
 
 type Vehicle = ReturnType<typeof stationary>
@@ -190,7 +190,7 @@ test('each wheel crosses the shoulder independently on both sides', () => {
     const c = start(20)
     c.x += offset*Math.cos(c.yaw)
     c.z += offset*Math.sin(c.yaw)
-    return wheelTerrain(c)
+    return wheelGrass(c)
   }
   const edge = surface(4.4)
   assert.ok(edge.rearRight>0 && edge.rearRight<1 && edge.rearLeft===0)
@@ -199,8 +199,8 @@ test('each wheel crosses the shoulder independently on both sides', () => {
 
   function launch(offset:number) {
     const c = stationary()
-    const terrain = surface(offset)
-    for(let i=0;i<5/dt;i++) integrate(c,{throttle:1,steer:0,slide:false},terrain)
+    const grass = surface(offset)
+    for(let i=0;i<5/dt;i++) integrate(c,{throttle:1,steer:0,slide:false},grass)
     return c
   }
   const road = launch(0), right = launch(5.25), left = launch(-5.25), grass = launch(6.6)

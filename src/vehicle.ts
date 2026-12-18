@@ -84,8 +84,10 @@ export function stationary() {
     roll:0,rollRate:0,pitch:0,pitchRate:0,frontSlip:0,rearSlip:0,
     y:0,vy:0,load:1,airborne:false,landing:0}
 }
-// Fraction of each contact patch beyond the gravel, from zero to one.
-const onRoad = {frontLeft:0,frontRight:0,rearLeft:0,rearRight:0}
+// Grass fraction under each contact patch: 0 on the gravel road, 1 fully on
+// the grass beyond the shoulder.
+export type WheelGrass = { frontLeft:number, frontRight:number, rearLeft:number, rearRight:number }
+const noGrass:WheelGrass = {frontLeft:0,frontRight:0,rearLeft:0,rearRight:0}
 type State = ReturnType<typeof stationary>
 const clamp = (x:number,max:number) => Math.max(-max,Math.min(max,x))
 
@@ -178,9 +180,9 @@ function rearAxle(c:State, p:Setup, u:number, drive:number, brake:number, handbr
   return {x,y,moment}
 }
 
-export function integrate(c:State, input:Input, terrain=onRoad, p=gravel, ground=level) {
-  const frontGrass = (terrain.frontLeft+terrain.frontRight)/2
-  const rearGrass = (terrain.rearLeft+terrain.rearRight)/2
+export function integrate(c:State, input:Input, wheelGrass=noGrass, p=gravel, ground=level) {
+  const frontGrass = (wheelGrass.frontLeft+wheelGrass.frontRight)/2
+  const rearGrass = (wheelGrass.rearLeft+wheelGrass.rearRight)/2
   const s = Math.sin(c.yaw), k = Math.cos(c.yaw)
   const u = forwardSpeed(c), v = lateralSpeed(c)
   const speed = Math.abs(u)
@@ -243,14 +245,14 @@ export function integrate(c:State, input:Input, terrain=onRoad, p=gravel, ground
   const halfFront = frontLoad*p.frontGrip/2
   const halfRear = (support-frontLoad)*p.rearGrip/2
   const loadShift = clamp(c.roll*p.rollTransfer,p.rollTransferLimit)
-  const leftLimit = halfRear*(1+loadShift)*(p.surfaceGrip-gripLoss*terrain.rearLeft)
-  const rightLimit = halfRear*(1-loadShift)*(p.surfaceGrip-gripLoss*terrain.rearRight)
+  const leftLimit = halfRear*(1+loadShift)*(p.surfaceGrip-gripLoss*wheelGrass.rearLeft)
+  const rightLimit = halfRear*(1-loadShift)*(p.surfaceGrip-gripLoss*wheelGrass.rearRight)
   const rearLimit = leftLimit+rightLimit
   const frontBrake = brake*p.brakeBias*(1-p.slideFrontRelease*severity)
   const rearBrake = brake*(1-p.brakeBias)*(1-p.slideRearRelease*severity)*(1-p.cornerRearRelease*corner)
   const frontResponse = p.frontResponse+(gravel.frontResponse-p.frontResponse)*frontGrass
-  const fl = frontWheel(c,p,true,rolling+split,halfFront*(p.surfaceGrip-gripLoss*terrain.frontLeft),frontBrake/2,frontResponse)
-  const fr = frontWheel(c,p,false,rolling-split,halfFront*(p.surfaceGrip-gripLoss*terrain.frontRight),frontBrake/2,frontResponse)
+  const fl = frontWheel(c,p,true,rolling+split,halfFront*(p.surfaceGrip-gripLoss*wheelGrass.frontLeft),frontBrake/2,frontResponse)
+  const fr = frontWheel(c,p,false,rolling-split,halfFront*(p.surfaceGrip-gripLoss*wheelGrass.frontRight),frontBrake/2,frontResponse)
   const front = {x:fl.x+fr.x,y:fl.y+fr.y}
   const brakeMoment = (fl.x-fr.x)*b*p.track*.5
   // Smooth digital throttle taps. Braking and handbrake disengage drive.
