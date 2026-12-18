@@ -40,6 +40,14 @@ The simulation always advances in fixed 1/120 s steps. Each frame draws the car 
 
 To compare, open the page with `?interpolate=0` (for example `http://localhost:5173/?interpolate=0`). The car and camera then jump to the latest step on every frame, as before.
 
+## Render quality
+
+**Calidad** in the settings panel is **Automática** by default. [Quality.ts](src/quality.ts) watches the time between frames in one-second windows and estimates the display's refresh rate from the fastest frames (never assuming less than 60 Hz). Two windows in a row with more than 10% of frames late by a quarter of a refresh step down one level. After eight calm seconds it tries the next level up; a level that fails such a probe waits twice as long before the next try, up to about four minutes, so a machine on the edge settles instead of flickering. Long single frames (tab switches, shader compiles) and frames while the garage is open are not judged. **Alta**, **Media** and **Baja** fix the level. The choice is kept in `localStorage`, apart from the driver preferences, and the HUD shows the level after the FPS counter.
+
+[Render-quality.ts](src/render-quality.ts) applies the levels: render resolution (down to half the device pixel ratio, upscaled by the browser), the dust emission budget and the density of the grass tufts. None of them builds a new shader, so a change costs one canvas resize. Shadows stay on at every level: the sun map is drawn once, and turning off the receivers would recompile the scene's shaders.
+
+To try it as a slow machine, open the page with `?load=12`: every frame then busy-waits 12 ms at full resolution, scaled by the pixels drawn. Set `wrallyLoad` in the console to change the load while driving.
+
 ## Handling
 
 The 120 Hz simulation uses four wheel contacts and rear-wheel drive with a sprung body. Edit the gravel preset in [vehicle.ts](src/vehicle.ts) to tune the car. Its comments describe each group of parameters: shifting, brakes and ABS, steering rates, slide recovery and the drive cap. [Drive.ts](src/drive.ts) handles course progress and recovery.

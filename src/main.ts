@@ -19,6 +19,8 @@ import { painted, stage } from './loading.ts'
 import { createHud } from './hud.ts'
 import { createSettings } from './settings.ts'
 import { listenKeys } from './input.ts'
+import { renderQuality } from './render-quality.ts'
+import { setTuftDensity } from './vegetation.ts'
 
 const renderer = new WebGLRenderer({antialias:true})
 // Only static scenery casts into the sun map. The moving car has a contact shadow.
@@ -36,8 +38,9 @@ const camera = new PerspectiveCamera(54,1,.1,500)
 const trails = createTrails(scene)
 const needles = createNeedles(scene)
 const orbit = orbitCamera(renderer.domElement,camera)
+const quality = renderQuality(renderer,{dust:trails.setBudget,tufts:setTuftDensity})
 function resize() {
-  renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+  renderer.setPixelRatio(quality.pixelRatio())
   renderer.setSize(innerWidth,innerHeight)
   camera.aspect = innerWidth/innerHeight
   camera.updateProjectionMatrix()
@@ -130,6 +133,7 @@ document.addEventListener('visibilitychange',rumble.stop)
 let prev = performance.now(), pending = 0
 renderer.setAnimationLoop(time => {
   hud.frame(time)
+  quality.frame(time,garageDialog.open)
   const elapsed = Math.max(0,Math.min(.1,(time-prev)/1000))
   pending += elapsed
   prev = time
