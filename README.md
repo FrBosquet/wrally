@@ -102,6 +102,14 @@ Click or press a key to unlock Web Audio, including when driving with a gamepad.
 
 Choose **Digital** or **Analógico** in **Cuadro, sonido y ayudas**. The left analog dial shows thousands of rpm and the right dial shows km/h. Both layouts include gear, brake pressure and ABS status. IndexedDB stores the dashboard, surface, audio levels, vibration strength, driving aids and brake settings per browser origin in the wrally database. If storage is unavailable, the controls still work for the current page.
 
+### Saved preferences format
+
+The settings live in one record under the key `driver` in the `preferences` object store. Its shape is `{version, engine, pipes, paved, analog, controls}`, where `controls` maps each settings input id to a number (slider) or a boolean (checkbox). The record's `version` is independent of the IndexedDB database version, which only changes with the object stores. Records saved before versioning have no `version` field and the same shape as version 1, so they are read as version 1.
+
+[`src/preference-schema.ts`](src/preference-schema.ts) holds the pure logic, with no DOM or storage. On load it runs the migration steps from the record's version to the current one, then validates field by field: an unknown engine, an exhaust layout or diameter the garage cannot produce, a non-boolean flag or a control that is neither a finite number nor a boolean falls back to its default while the rest is kept. A record that is not an object, has a bad version, fails a migration or comes from a newer build is ignored, and the defaults apply. Loading never writes, so a newer build's record stays until the player changes a setting in the older build, which then overwrites it with its own version.
+
+To change the format, append a pure step to `migrations` that turns a record of the previous version into the new shape, update `DriverPreferences` and `validate`, and add a test that loads a record of the previous version. The current version is `migrations.length + 1`. Never edit or remove a step that has shipped.
+
 ## Regenerating the car
 
 Vite bundles the current [McMillan Impero export](cars/mcmillan/1986%20Impero/models/impero.glb) directly. Follow the [model workflow](cars/mcmillan/1986%20Impero/models/README.md) to regenerate it. Reload the development page after exporting and rebuild for production.

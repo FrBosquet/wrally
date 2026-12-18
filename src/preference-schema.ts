@@ -1,0 +1,99 @@
+import { engines, type EngineId, type Layout, type Pipes } from './engines.ts'
+
+// The saved driver preferences after migration and validation: every field is
+// present and of the right type, so the settings can apply it as is.
+export type DriverPreferences = {
+  engine:EngineId
+  pipes:Partial<Record<EngineId,Pipes>>
+  paved:boolean
+  analog:boolean
+  // Settings form values by input id: numbers for sliders, booleans for checkboxes.
+  controls:Record<string,number|boolean>
+}
+
+// What a migration step receives and returns: a stored record whose fields are not trusted yet.
+export type StoredRecord = Record<string,unknown>
+// Turns a record of version n into one of version n+1. Pure: no DOM, no storage.
+export type Migration = (record:StoredRecord) => StoredRecord
+
+// migrations[i] upgrades version i+1 to i+2. Append a step whenever the saved
+// shape changes; never edit or remove a step that has shipped.
+// Records saved before versioning carry no `version` field and have exactly the
+// version 1 shape, so they are read as version 1 and need no step.
+export const migrations:readonly Migration[] = []
+
+export const preferencesVersion = migrations.length+1
+
+// Frozen because it is shared: copy pipes or controls before changing them.
+export const defaultPreferences:DriverPreferences = Object.freeze({
+  engine:'i4', pipes:Object.freeze({}), paved:false, analog:false, controls:Object.freeze({})
+})
+
+// The garage's exhaust diameter slider range, in millimetres.
+const diameter = {min:80, max:140}
+const layouts:readonly Layout[] = ['left','right','dual']
+
+const isRecord = (value:unknown):value is StoredRecord =>
+  typeof value==='object' && value!==null && !Array.isArray(value)
+const isEngineId = (value:unknown):value is EngineId =>
+  typeof value==='string' && Object.hasOwn(engines,value)
+
+// Runs the steps that take a record from its version to the latest one.
+export function migrate(record:StoredRecord, version:number, steps:readonly Migration[] = migrations):StoredRecord {
+  for(let v = version; v<=steps.length; v++) record = steps[v-1]!(record)
+  return record
+}
+
+function validPipes(value:unknown):Pipes|undefined {
+  if(!isRecord(value)) return
+  const {layout, diameter:size} = value
+  if(!layouts.includes(layout as Layout)) return
+  if(typeof size!=='number' || !Number.isFinite(size) || size<diameter.min || size>diameter.max) return
+  return {layout:layout as Layout, diameter:size}
+}
+
+// Keeps each field that is valid and falls back to its default otherwise.
+export function validate(record:StoredRecord):DriverPreferences {
+  const pipes:DriverPreferences['pipes'] = {}
+  if(isRecord(record.pipes)) {
+    for(const [id,config] of Object.entries(record.pipes)) {
+      const valid = validPipes(config)
+      if(isEngineId(id) && valid) pipes[id] = valid
+    }
+  }
+  const controls:DriverPreferences['controls'] = {}
+  if(isRecord(record.controls)) {
+    for(const [id,value] of Object.entries(record.controls)) {
+      if(typeof value==='boolean' || (typeof value==='number' && Number.isFinite(value))) controls[id] = value
+    }
+  }
+  return {
+    engine:isEngineId(record.engine) ? record.engine : defaultPreferences.engine,
+    pipes,
+    paved:typeof record.paved==='boolean' ? record.paved : defaultPreferences.paved,
+    analog:typeof record.analog==='boolean' ? record.analog : defaultPreferences.analog,
+    controls
+  }
+}
+
+// Reads whatever IndexedDB returned. Undefined means there is nothing usable and
+// the defaults apply: no record, not an object, a bad version, a failing
+// migration, or a version newer than this build knows. A newer record is left
+// alone until the player changes a setting here, and then it is overwritten
+// with this build's version; a newer build migrates that forward again.
+export function readPreferences(raw:unknown, steps:readonly Migration[] = migrations):DriverPreferences|undefined {
+  if(!isRecord(raw)) return
+  const version = raw.version===undefined ? 1 : raw.version
+  if(typeof version!=='number' || !Number.isInteger(version) || version<1 || version>steps.length+1) return
+  const {version:_, ...record} = raw
+  try {
+    return validate(migrate(record,version,steps))
+  } catch {
+    return
+  }
+}
+
+// The record to store for a set of preferences.
+export function storedRecord(value:DriverPreferences):StoredRecord {
+  return {version:preferencesVersion, ...value}
+}
