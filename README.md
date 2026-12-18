@@ -28,7 +28,7 @@ Cross the line to continue into the next lap. The 42 cm shoulder blends gravel a
 
 ## Checks
 
-- `npm test` runs the fixed-step simulation in Node. It checks braking and reverse, handbrake slip and grip recovery, resetting across the lap line, climbs and descents, crests and jumps, and a complete automated lap at moderate speed. It also covers the keyboard and gamepad mapping in [controls.ts](src/controls.ts) and saving preferences to IndexedDB, with [fake-indexeddb](https://github.com/dumbmatter/fakeIndexedDB) standing in for the browser.
+- `npm test` runs the fixed-step simulation in Node. It checks braking and reverse, handbrake slip and grip recovery, resetting across the lap line, climbs and descents, crests and jumps, and a complete automated lap at moderate speed. It also covers the keyboard and gamepad mapping in [controls.ts](src/controls.ts) saving preferences and lap records to IndexedDB, which laps count as records, with [fake-indexeddb](https://github.com/dumbmatter/fakeIndexedDB) standing in for the browser.
 - The tests are TypeScript in `tests/*.test.ts`. Node 24 runs them directly by stripping the types, so they and the source they import must use only erasable syntax (no enums, namespaces or parameter properties). `npm run typecheck` checks both through [tsconfig.test.json](tsconfig.test.json), which also enforces that rule. Shared fakes live in [tests/helpers.ts](tests/helpers.ts).
 - GitHub Actions runs `npm test`, `npm run typecheck` and `npm run build` on pushes to main and on pull requests.
 - `npm run build` type-checks the source and writes a production bundle to `dist/`. Use `npm run preview` to serve it locally.
@@ -121,6 +121,29 @@ The settings live in one record under the key `driver` in the `preferences` obje
 [`src/preference-schema.ts`](src/preference-schema.ts) holds the pure logic, with no DOM or storage. On load it runs the migration steps from the record's version to the current one, then validates field by field: an unknown model, an exhaust layout or diameter the garage cannot produce, a non-boolean flag or a control that is neither a finite number nor a boolean falls back to its default while the rest is kept. A record that is not an object, has a bad version, fails a migration or comes from a newer build is ignored, and the defaults apply. Loading never writes, so a newer build's record stays until the player changes a setting in the older build, which then overwrites it with its own version.
 
 To change the format, append a pure step to `migrations` that turns a record of the previous version into the new shape, update `DriverPreferences` and `validate`, and add a test that loads a record of the previous version. The current version is `migrations.length + 1`. Never edit or remove a step that has shipped.
+
+## Lap records
+
+The HUD shows **Récord**, the best lap saved in this browser for the current surface and model, under the running lap time. Switching surface or model shows that combination's record, or a dash if there is none yet. A lap that beats it is saved at once and the row reads **Nuevo récord** for a few seconds. The per-session **Mejor** highlight in the lap list is unchanged and resets with Enter.
+
+- Records are keyed by surface and model, the two choices that change lap times by design. The exhaust layout and diameter only change the sound and the looks, so all exhaust setups share a record. The driving aids and brake settings are continuous sliders; keying by them would split records into countless near-identical buckets, so they are not part of the key either.
+- Only laps driven entirely with one surface and model count. A lap that spans a surface toggle (T) or a model change in the garage still appears in the lap list but is never saved as a record. Changing either on the grid, before the car first moves, is fine.
+- **Borrar récords** in **Cuadro, sonido y ayudas** clears every record after a second click to confirm. **Restablecer ajustes** leaves records alone: they are results, not settings.
+- If IndexedDB is unavailable, the game runs as usual, the record row stays hidden and the storage warning in the settings panel explains why.
+
+Records share the `wrally` database (version 1) and its `preferences` object store with the driver preferences, under the key `records`:
+
+```json
+{
+  "version": 1,
+  "best": {
+    "gravel/impero-2.0": {"ms": 61234, "date": "2026-12-18T10:00:00.000Z"},
+    "asphalt/impero-rs": {"ms": 51890, "date": "2026-12-18T10:12:41.512Z"}
+  }
+}
+```
+
+Keys are `<surface>/<model>`, with `gravel` or `asphalt` and a model id from [models.ts](src/models.ts). `ms` is the lap time in whole milliseconds and `date` is when it was set, as an ISO 8601 string. [Records.ts](src/records.ts) holds the pure logic: keys, comparison, validation and migration. Invalid entries are dropped on load, and anything unreadable loads as no records. A value whose `version` is newer than the game understands is neither shown nor overwritten until the driver clears the records. To change the format, append a migration step to `recordMigrations`, which raises the version. [Record-store.ts](src/record-store.ts) reads and writes the value; each save reads and writes in one transaction, so a better time set in another tab is kept.
 
 ## Regenerating the car
 

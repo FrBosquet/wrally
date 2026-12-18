@@ -1,10 +1,13 @@
 import { readPreferences, storedRecord, type DriverPreferences } from './preference-schema.ts'
 
-function unavailable() {
+export function unavailable() {
   document.querySelector<HTMLElement>('#storageWarning')!.hidden = false
 }
 
 let db:IDBDatabase|undefined
+// The database loadPreferences opened, shared with record-store.ts.
+export function database() { return db }
+
 // The saved driver preferences, migrated and validated, or undefined when there
 // is nothing usable (see readPreferences) or storage is unavailable.
 export async function loadPreferences():Promise<DriverPreferences|undefined> {
