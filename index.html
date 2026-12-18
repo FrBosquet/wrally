@@ -70,6 +70,8 @@
     #settings .modes { display:flex; background:#0f1111; margin:9px 14px; padding:3px }
     #settings .modes button { border:0; padding:8px; color:#fff9ed }
     #settings .modes button[aria-pressed=true] { color:#18191a }
+    #settings select { display:block; width:100%; margin:6px 0 2px; padding:6px 8px; font:bold 13px Arial,sans-serif; color:#fff9ed; background:#0f1111; border:1px solid #ffffff30; cursor:pointer }
+    #fps[data-quality]::after { content:' · ' attr(data-quality); color:#ffb98a }
     #storageWarning { display:block; margin:10px 15px }
     #storageWarning[hidden] { display:none }
     #gauges { display:none }
@@ -162,6 +164,16 @@
       <button type="button" id="analogMode" aria-pressed="false">Analógico</button>
     </div>
     <span id="storageWarning" hidden>El navegador no permite guardar los ajustes.</span>
+    <h3>Gráficos</h3>
+    <label for="quality">Calidad
+      <em>Automática baja la resolución, el polvo y la hierba cuando el equipo no llega a la frecuencia de la pantalla.</em>
+      <select id="quality">
+        <option value="auto" selected>Automática</option>
+        <option value="high">Alta</option>
+        <option value="medium">Media</option>
+        <option value="low">Baja</option>
+      </select>
+    </label>
     <h3>Sonido</h3>
     <label for="motorVolume">Motor <output for="motorVolume">65 %</output>
       <input id="motorVolume" type="range" value="65">

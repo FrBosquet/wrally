@@ -23,7 +23,7 @@ export function keyDown(e:Key, target:KeyTarget, garageOpen:boolean):{action?:Ke
 }
 
 function targetOf(target:EventTarget|null):KeyTarget {
-  if(target instanceof HTMLInputElement) return 'input'
+  if(target instanceof HTMLInputElement || target instanceof HTMLSelectElement) return 'input'
   if(target instanceof HTMLElement && target.matches('button,summary')) return 'button'
   return 'other'
 }
