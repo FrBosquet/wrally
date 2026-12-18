@@ -1,4 +1,5 @@
 import { baseline, boostTarget, torqueAt } from './engines.ts'
+import { forwardSpeed, lateralSpeed } from './frame.ts'
 export { torqueAt } from './engines.ts'
 // SI units, except engine speed (rpm) and ratios. Positive yaw turns right.
 export const gravel = {
@@ -181,7 +182,7 @@ export function integrate(c:State, input:Input, terrain=onRoad, p=gravel, ground
   const frontGrass = (terrain.frontLeft+terrain.frontRight)/2
   const rearGrass = (terrain.rearLeft+terrain.rearRight)/2
   const s = Math.sin(c.yaw), k = Math.cos(c.yaw)
-  const u = c.vx*s-c.vz*k, v = c.vx*k+c.vz*s
+  const u = forwardSpeed(c), v = lateralSpeed(c)
   const speed = Math.abs(u)
   const frontArm = p.wheelbase*(1-p.frontWeight), rearArm = p.wheelbase*p.frontWeight
   const counter = input.steer*c.rearSlip>0 ? Math.min(1,Math.abs(v)/p.counterSlideSpeed) : 0
