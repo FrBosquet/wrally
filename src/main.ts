@@ -11,6 +11,7 @@ import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
 import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt, drawPosts } from './scene.ts'
 import { createPosts } from './posts.ts'
 import { dt, start, step, type Car } from './drive.ts'
+import { forwardOf, forwardSpeed, lateralOf, lateralSpeed } from './frame.ts'
 import type { Contact } from './roadside.ts'
 import { blend, capture, pose } from './interpolation.ts'
 import { stage } from './loading.ts'
@@ -126,8 +127,7 @@ renderer.setAnimationLoop(time => {
     laps.tick(car)
     landing = Math.max(landing,car.landing)
     // Bias the view toward travel during a slide without flipping in reverse.
-    const forward = car.vx*Math.sin(car.yaw)-car.vz*Math.cos(car.yaw)
-    const sideways = car.vx*Math.cos(car.yaw)+car.vz*Math.sin(car.yaw)
+    const forward = forwardSpeed(car), sideways = lateralSpeed(car)
     const delta = car.yaw + .55*Math.atan2(sideways,Math.max(6,forward))-chase
     chase += Math.atan2(Math.sin(delta),Math.cos(delta))*dt*5
     pending -= dt
@@ -140,8 +140,8 @@ renderer.setAnimationLoop(time => {
   const ox = camera.position.x-car.x, oz = camera.position.z-car.z
   const reach = Math.hypot(ox,oz) || 1
   audio.update(car,isPaved,contact,setup.engine,{
-    behind:(oz*Math.cos(car.yaw)-ox*Math.sin(car.yaw))/reach,
-    side:(ox*Math.cos(car.yaw)+oz*Math.sin(car.yaw))/reach
+    behind:-forwardOf(ox,oz,car.yaw)/reach,
+    side:lateralOf(ox,oz,car.yaw)/reach
   })
   audio.knock(knock)
   // Only the drawn car and camera use the blend. Sound, laps, trails and HUD read the simulation.
