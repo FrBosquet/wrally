@@ -48,6 +48,10 @@ To compare, open the page with `?interpolate=0` (for example `http://localhost:5
 
 To try it as a slow machine, open the page with `?load=12`: every frame then busy-waits 12 ms at full resolution, scaled by the pixels drawn. Set `wrallyLoad` in the console to change the load while driving.
 
+## Frame timing
+
+Browsers stamp frames up to a millisecond early or late even when the display shows them at a steady rate. [Frame-clock.ts](src/frame-clock.ts) learns the display's rhythm from those timestamps and gives the game loop even steps, so the scene does not shake at a full frame rate. Missed frames and pauses still advance the scene by the real time. The FPS counter and the automatic quality read the raw timestamps.
+
 ## Handling
 
 The 120 Hz simulation uses four wheel contacts and rear-wheel drive with a sprung body. Edit the gravel preset in [vehicle.ts](src/vehicle.ts) to tune the car. Its comments describe each group of parameters: shifting, brakes and ABS, steering rates, slide recovery and the drive cap. [Drive.ts](src/drive.ts) handles course progress and recovery.

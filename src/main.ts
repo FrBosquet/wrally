@@ -16,6 +16,7 @@ import { dt, start, step, type Car } from './drive.ts'
 import { forwardOf, forwardSpeed, lateralOf, lateralSpeed } from './frame.ts'
 import type { Contact } from './roadside.ts'
 import { blend, capture, pose } from './interpolation.ts'
+import { frameClock } from './frame-clock.ts'
 import { painted, stage } from './loading.ts'
 import { catchAt, controlAt, doorAngle, followSound, ignitionGas, ignitionRpm } from './ignition.ts'
 import { createHud } from './hud.ts'
@@ -147,13 +148,14 @@ const keys = listenKeys(() => garageDialog.open, action => {
 // Never leave the motors running while the game cannot see the pad.
 window.addEventListener('blur',rumble.stop)
 document.addEventListener('visibilitychange',rumble.stop)
-let prev = performance.now(), pending = 0
+// Move the scene by the display's even rhythm, not by the browser's uneven timestamps.
+const advance = frameClock()
+let pending = 0
 renderer.setAnimationLoop(time => {
   hud.frame(time)
   quality.frame(time,garageDialog.open)
-  const elapsed = Math.max(0,Math.min(.1,(time-prev)/1000))
+  const elapsed = Math.min(.1,advance(time)/1000)
   pending += elapsed
-  prev = time
   const setup = settings.setup, isPaved = settings.paved
   if(garageDialog.open) {
     keys.clear()
