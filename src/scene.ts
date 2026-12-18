@@ -7,6 +7,7 @@ import { axleCentre, imperoUrl, rigImpero, exhaustRig } from './impero.ts'
 import * as T from 'three'
 import { heading, road, halfWidth, shoulder } from './drive.ts'
 import { layout, POST, type Posts } from './posts.ts'
+import { forwardSpeed } from './frame.ts'
 
 export const scene = new T.Scene()
 scene.background = new T.Color(0xa7d7eb)
@@ -204,7 +205,7 @@ export function poseCar(car:import('./drive.ts').Car, elapsed:number, handbrake=
   const s = Math.sin(yaw), k = Math.cos(yaw)
   const height = (dx:number,dz:number) => drivingHeight(x+dx,z+dz,offset)
   // In the air the chassis follows its trajectory and keeps its last roll.
-  const forward = car.vx*s-car.vz*k
+  const forward = forwardSpeed(car)
   const targetPitch = car.airborne ? Math.atan2(car.vy,Math.max(3,Math.abs(forward)))
     : Math.atan((height(s,-k)-height(-s,k))/2)
   const targetRoll = car.airborne ? roll : Math.atan((height(k,s)-height(-k,-s))/2)

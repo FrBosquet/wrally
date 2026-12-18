@@ -42,12 +42,12 @@ To compare, open the page with `?interpolate=0` (for example `http://localhost:5
 
 ## Handling
 
-The 120 Hz simulation uses four wheel contacts and rear-wheel drive with a sprung body. Edit the gravel preset in [vehicle.ts](src/vehicle.ts) to tune the car. [Drive.ts](src/drive.ts) handles course progress and recovery.
+The 120 Hz simulation uses four wheel contacts and rear-wheel drive with a sprung body. Edit the gravel preset in [vehicle.ts](src/vehicle.ts) to tune the car. Its comments describe each group of parameters: shifting, brakes and ABS, steering rates, slide recovery and the drive cap. [Drive.ts](src/drive.ts) handles course progress and recovery.
 
 - Steering changes front wheel angle. Front and rear slip angles generate lateral forces and a yaw moment. Acceleration and braking share each axle's grip budget with cornering.
 - Pitch spring and damper torque shifts normal load between axles. Roll responds to lateral acceleration. The wheels stay on the ground. Rear tyre loads respond to roll. Individual suspension travel is outside this model.
 - The car is rear-wheel drive with five automatic gears. Each rear wheel integrates torque, braking and tyre reaction at 720 Hz. A viscous limited-slip differential transfers torque toward the slower wheel. Longitudinal slip reduces available lateral grip.
-- To sustain a slide, release the handbrake, unwind the steering and pulse the throttle. Tap opposite lock to limit rotation. Lift to regain rear grip. Digital throttle is smoothed and the straight-line torque cap reserves lateral grip for steering corrections. The cap fades as rear slip angle increases from 0.09 to 0.21 radians.
+- To sustain a slide, release the handbrake, unwind the steering and pulse the throttle. Tap opposite lock to limit rotation. Lift to regain rear grip. Digital throttle is smoothed and the straight-line torque cap reserves lateral grip for steering corrections. The cap fades as rear slip angle increases from 0.09 to 0.21 radians (`driveSlipAngle`, `driveSlipRange`).
 - To catch an established slide, steer against the rotation and release as the car lines up. Opposite lock increases steering range, limits drive torque and adds yaw damping that fades after release. The service brake limits each axle separately to preserve lateral grip during a slide. Space still locks the rear wheels.
 - To compare setups, enter the first left at the same speed. Hold throttle on one pass and lift before steering on the next. Compare exit position, nose rotation and recovery.
 
