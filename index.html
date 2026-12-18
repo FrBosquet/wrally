@@ -16,6 +16,10 @@
     #timing > div { font-size:17px }
     #timing span { font:bold 10px Arial; letter-spacing:.6px; color:#d5d4ce }
     #timing > div span { color:#ffb98a }
+    #timing > #record { font-size:14px; border-top:1px solid #ffffff24 }
+    #timing > #record[hidden] { display:none }
+    #timing > #record span { color:#f3d27a }
+    #timing > #record.new { color:#f3d27a; background:#f3d27a1c; box-shadow:inset 3px 0 #f3d27a }
     #lapHistory { list-style:none; margin:0; padding:0 }
     #lapHistory li { border-top:1px solid #ffffff24 }
     #lapHistory .best,#lapHistory .best span { color:#88ebd6 }
@@ -58,6 +62,7 @@
     #settings em { display:block; color:#ded9cd; font:12px/1.3 Arial,sans-serif; margin-top:3px }
     #settings h3 { margin:13px 15px 6px; color:#ffba86; font-size:11px; text-transform:uppercase; letter-spacing:2px }
     #settings button { width:100%; border-top:1px solid #ffffff30; color:#ffcf9f; font-size:13px }
+    #settings button:disabled { opacity:.4; cursor:default; background:none }
     @media(max-width:620px) { #settings { max-height:calc(92vh - 265px) } }
     input { accent-color:#ff752d; vertical-align:middle }
     input[type=range] { display:block; width:100%; margin:4px 0 }
@@ -117,6 +122,7 @@
   <aside><b>WRALLY</b> Demo track · <span id="lap">Vuelta 1</span><span id="fps">— FPS</span>
     <div id="timing">
       <div><span>Actual</span><div id="lapTime" role="timer">0:00.000</div></div>
+      <div id="record" hidden><span>Récord</span><div id="recordTime">—</div></div>
       <ol id="lapHistory" aria-label="Tiempos por vuelta"></ol>
     </div>
   </aside>
@@ -198,6 +204,7 @@
     <label><input id="abs" type="checkbox" checked> ABS</label>
     <label><input id="assist" type="checkbox" checked> Asistencia en curva</label>
     <button id="restore" type="button">Restablecer ajustes</button>
+    <button id="clearRecords" type="button">Borrar récords</button>
     </form>
   </details>
   <footer><span>WASD / Flechas</span> Conducir · <span>S / ↓</span> Frenar · En parado, otra vez para retroceder<br>

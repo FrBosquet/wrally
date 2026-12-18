@@ -28,7 +28,7 @@ Cross the line to continue into the next lap. The 42 cm shoulder blends gravel a
 
 ## Checks
 
-- `npm test` runs the fixed-step simulation in Node. It checks braking and reverse, handbrake slip and grip recovery, resetting across the lap line, climbs and descents, crests and jumps, and a complete automated lap at moderate speed. It also covers the keyboard and gamepad mapping in [controls.ts](src/controls.ts) and saving preferences to IndexedDB, with [fake-indexeddb](https://github.com/dumbmatter/fakeIndexedDB) standing in for the browser.
+- `npm test` runs the fixed-step simulation in Node. It checks braking and reverse, handbrake slip and grip recovery, resetting across the lap line, climbs and descents, crests and jumps, and a complete automated lap at moderate speed. It also covers the keyboard and gamepad mapping in [controls.ts](src/controls.ts) saving preferences and lap records to IndexedDB, which laps count as records, with [fake-indexeddb](https://github.com/dumbmatter/fakeIndexedDB) standing in for the browser.
 - The tests are TypeScript in `tests/*.test.ts`. Node 24 runs them directly by stripping the types, so they and the source they import must use only erasable syntax (no enums, namespaces or parameter properties). `npm run typecheck` checks both through [tsconfig.test.json](tsconfig.test.json), which also enforces that rule. Shared fakes live in [tests/helpers.ts](tests/helpers.ts).
 - GitHub Actions runs `npm test`, `npm run typecheck` and `npm run build` on pushes to main and on pull requests.
 - `npm run build` type-checks the source and writes a production bundle to `dist/`. Use `npm run preview` to serve it locally.
@@ -101,6 +101,29 @@ Browser support, according to MDN's compatibility data in December 2026: Chrome,
 Click or press a key to unlock Web Audio, including when driving with a gamepad. The synthesized engine fires one pressure pulse per cylinder through a header pipe and muffler chamber, so idle stays uneven and the six runs smoother than the fours. At low revs, gas bouncing back up the header adds a gurgle between firings. At high revs, the upper firing harmonics open into a scream. The engine grows louder with revs while its low shelf thins out. Upshifts cut the ignition for up to 50 ms as the clutch opens, then the engine runs on without load while the revs fall, each gear lands with a heavy steel knock, a hot engine can pop on a lift, and the limiter skips firings. Downshifts blip the throttle and the airbox adds an induction roar under load. Straight-cut gears whine with the selected pair. The turbo whistles and rushes air as boost builds, vents through a blow-off valve when the throttle closes on boost, and its anti-lag pops on a lift. Sound only: anti-lag does not hold boost in the simulation. Wind noise grows with the square of speed. When the camera orbits to the front, the exhaust drops and dulls, the intake grows and the outlet side mirrors. Each contact contributes to rolling noise, loose gravel or tyre squeal. On gravel, stones crack under the tread and hit the wheel arches over a low rumble. On grass the stones fall silent: blades swish against the tyres even when rolling, and a sliding tyre tears out sods that land as dull low thuds. The shoulder blends both with the share of wheels off the road. On asphalt, the rubber sticks and slips, so the squeal is a rough screech with random pitch and level chatter. Contact speed into a wall or boulder controls impact strength, while speed along it controls scraping. An impact is a heavy body thump, a short run of crunching panels and some debris; soft taps stay dull. Scraping grinds in rough grains over a low rumble. Knocking over a marker post plays a hollow plastic snap and rattle, louder and brighter with closing speed. Set **Motor** and **Ruedas e impactos** independently under **Sonido**. Set both to zero to mute the game.
 
 Choose **Digital** or **Analógico** in **Cuadro, sonido y ayudas**. The left analog dial shows thousands of rpm and the right dial shows km/h. Both layouts include gear, brake pressure and ABS status. IndexedDB stores the dashboard, surface, audio levels, vibration strength, driving aids and brake settings per browser origin in the wrally database. If storage is unavailable, the controls still work for the current page.
+
+## Lap records
+
+The HUD shows **Récord**, the best lap saved in this browser for the current surface and engine, under the running lap time. Switching surface or engine shows that combination's record, or a dash if there is none yet. A lap that beats it is saved at once and the row reads **Nuevo récord** for a few seconds. The per-session **Mejor** highlight in the lap list is unchanged and resets with Enter.
+
+- Records are keyed by surface and engine, the two choices that change lap times by design. The exhaust layout and diameter only change the sound and the model, so all exhaust setups share a record. The driving aids and brake settings are continuous sliders; keying by them would split records into countless near-identical buckets, so they are not part of the key either.
+- Only laps driven entirely with one surface and engine count. A lap that spans a surface toggle (T) or an engine change in the garage still appears in the lap list but is never saved as a record. Changing either on the grid, before the car first moves, is fine.
+- **Borrar récords** in **Cuadro, sonido y ayudas** clears every record after a second click to confirm. **Restablecer ajustes** leaves records alone: they are results, not settings.
+- If IndexedDB is unavailable, the game runs as usual, the record row stays hidden and the storage warning in the settings panel explains why.
+
+Records share the `wrally` database (version 1) and its `preferences` object store with the driver preferences, under the key `records`:
+
+```json
+{
+  "version": 1,
+  "best": {
+    "gravel/i4": {"ms": 61234, "date": "2026-12-18T10:00:00.000Z"},
+    "asphalt/turbo": {"ms": 51890, "date": "2026-12-18T10:12:41.512Z"}
+  }
+}
+```
+
+Keys are `<surface>/<engine>`, with `gravel` or `asphalt` and an engine id from [engines.ts](src/engines.ts). `ms` is the lap time in whole milliseconds and `date` is when it was set, as an ISO 8601 string. [Records.ts](src/records.ts) holds the pure logic: keys, comparison, validation and migration. Invalid entries are dropped on load, and anything unreadable loads as no records. A value whose `version` is newer than the game understands is neither shown nor overwritten until the driver clears the records. To change the format, append a migration step to `recordMigrations`, which raises the version. [Record-store.ts](src/record-store.ts) reads and writes the value; each save reads and writes in one transaction, so a better time set in another tab is kept.
 
 ## Regenerating the car
 

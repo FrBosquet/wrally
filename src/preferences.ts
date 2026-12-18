@@ -7,11 +7,13 @@ type Preferences = {
   controls:Record<string,number|boolean>
 }
 
-function unavailable() {
+export function unavailable() {
   document.querySelector<HTMLElement>('#storageWarning')!.hidden = false
 }
 
 let db:IDBDatabase|undefined
+// The database loadPreferences opened, shared with record-store.ts.
+export function database() { return db }
 export async function loadPreferences():Promise<Preferences|undefined> {
   try {
     return await new Promise<Preferences|undefined>((resolve,reject) => {

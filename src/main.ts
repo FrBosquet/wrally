@@ -17,6 +17,7 @@ import { blend, capture, pose } from './interpolation.ts'
 import { painted, stage } from './loading.ts'
 import { createHud } from './hud.ts'
 import { createSettings } from './settings.ts'
+import { createRecordBook } from './record-book.ts'
 import { listenKeys } from './input.ts'
 
 const renderer = new WebGLRenderer({antialias:true})
@@ -70,6 +71,9 @@ const settings = createSettings({
   }
 })
 await settings.load()
+// Records share the database that loading the preferences opened.
+const records = createRecordBook()
+await records.load()
 // Compile every program in parallel behind the loading screen. Otherwise the
 // first frames stall the browser while the GPU links shaders.
 stage('Preparando los gráficos',.7)
@@ -185,6 +189,7 @@ renderer.setAnimationLoop(time => {
   eye.fz = -look[10]
   posts.respawn(car,eye)
   drawPosts(posts,interpolate ? pending/dt : 1)
+  records.update(laps,isPaved,setup.engine.id,time)
   hud.update(car,setup,laps)
   renderer.render(scene,camera)
 })
