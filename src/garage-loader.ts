@@ -1,9 +1,8 @@
-import type { Pipes } from './engines.ts'
 import type { CarModel } from './models.ts'
 
 // What the game uses of a built garage (garage.ts).
 export type Garage<Renderer> = {
-  select(model:CarModel, pipes:Pipes):void
+  select(model:CarModel):void
   toggle():void
   render(renderer:Renderer):void
 }
@@ -16,12 +15,12 @@ export type GarageLoaderHooks = {
 }
 
 // Stands in for the garage until its chunk has loaded. It keeps the latest
-// model and exhaust so the garage shows them when it arrives, opens it once
+// model so the garage shows it when it arrives, opens it once
 // loaded if asked to meanwhile, and retries a failed load on the next open.
 export function garageLoader<Renderer>(load:()=>Promise<Garage<Renderer>>, hooks:GarageLoaderHooks) {
   let garage:Garage<Renderer>|undefined
   let pending:Promise<void>|undefined
-  let current:{model:CarModel, pipes:Pipes}|undefined
+  let current:CarModel|undefined
   let opening = false
 
   function settle() {
@@ -33,7 +32,7 @@ export function garageLoader<Renderer>(load:()=>Promise<Garage<Renderer>>, hooks
   function fetch() {
     pending ??= load().then(built => {
       garage = built
-      if(current) built.select(current.model,current.pipes)
+      if(current) built.select(current)
       if(settle()) built.toggle()
     }, error => {
       pending = undefined
@@ -44,9 +43,9 @@ export function garageLoader<Renderer>(load:()=>Promise<Garage<Renderer>>, hooks
 
   return {
     get loaded() { return garage!==undefined },
-    select(model:CarModel, pipes:Pipes) {
-      current = {model,pipes}
-      garage?.select(model,pipes)
+    select(model:CarModel) {
+      current = model
+      garage?.select(model)
     },
     // Open or close. Before the garage has loaded, a second toggle cancels the open.
     toggle() {

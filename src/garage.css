@@ -11,8 +11,7 @@ body:has(#garage[open]) > :is(aside,footer,section,details,.surface,#modelButton
 #choices button b { display:block; font-size:15px }
 #choices button:hover { box-shadow:inset 0 0 0 1px var(--accent) }
 #choices button[aria-pressed=true], #resume { background:var(--accent); color:#18191a }
-#modelInfo { margin:0; font-size:13px; line-height:1.45; color:#ddd8d0; min-height:3.9em }
-#modelInfo span { color:inherit }
+#modelInfo { margin:0; line-height:1.45 }
 #modelInfo b { display:block; color:var(--accent); font-size:11px; text-transform:uppercase; letter-spacing:1.4px; margin-bottom:2px }
 #peaks { display:grid; grid-template-columns:1fr 1fr; gap:15px }
 #peaks div { border-left:3px solid currentColor; padding-left:11px; color:var(--accent) }
@@ -24,21 +23,18 @@ body:has(#garage[open]) > :is(aside,footer,section,details,.surface,#modelButton
 #bench footer { position:static; background:none; padding:0; border:0; max-width:none; margin-top:auto }
 #resume { width:100%; font-size:16px; padding:13px }
 #resume:hover { background:#ffc69b }
-#pipes { border-top:1px solid #ffffff30; padding-top:14px; display:flex; align-items:center; gap:10px; flex-wrap:wrap }
-#pipes select { color:inherit; font:inherit; background:#343539; padding:6px; border:0; margin-left:auto }
-#pipes label { display:flex; align-items:center; gap:12px; width:100%; font-size:13px }
-#pipes input { flex:1; min-width:60px; width:auto; margin:0 }
-#pipes output { color:var(--accent); min-width:56px }
 #showroom { position:relative; cursor:grab; touch-action:none; overflow:hidden }
 #showroom:active { cursor:grabbing }
 #showroom div { position:absolute; left:6%; top:6%; pointer-events:none; text-transform:uppercase; letter-spacing:3px; font-size:12px }
 #showroom b { display:block; font-size:clamp(30px,5vw,74px); line-height:1 }
+#modelDescription { display:block; max-width:46ch; text-wrap:balance; margin-top:10px; color:#ddd8d0; font-size:15px; line-height:1.45; letter-spacing:0; text-transform:none }
 #showroom p { position:absolute; left:0; right:0; bottom:4%; text-align:center; font-size:13px; color:#ffead8; pointer-events:none }
 @media(max-width:710px) {
   #garage[open] { grid-template-columns:1fr; grid-template-rows:32% 68% }
   #showroom { grid-row:1 }
   #showroom div { font-size:9px; left:3%; top:5% }
   #showroom b { font-size:18px }
+  #modelDescription { margin-top:4px; font-size:11px; line-height:1.3 }
   #showroom p { display:none }
   #bench { gap:12px }
   #chart { max-height:18vh }

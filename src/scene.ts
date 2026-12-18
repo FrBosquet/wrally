@@ -3,7 +3,7 @@ import { surfaceTexture } from './surfaces.ts'
 import { plantCoast } from './vegetation.ts'
 import { buildCoast, drivingHeight, grade, verge } from './terrain.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { axleCentre, driverDoor, imperoUrl, rigImpero, exhaustRig } from './impero.ts'
+import { axleCentre, driverDoor, imperoUrl, rigImpero, exhaustRig, lookRig } from './impero.ts'
 import * as T from 'three'
 import { heading, road, halfWidth, shoulder, start, type Car } from './drive.ts'
 import type { GhostPose } from './ghost.ts'
@@ -169,7 +169,7 @@ const [model,focus] = await Promise.all([
 ])
 export const displayCar = model.scene.clone()
 const ghostModel = model.scene.clone()
-const driverExhaust = exhaustRig(model.scene)
+const driverExhaust = exhaustRig(model.scene), driverLook = lookRig(model.scene)
 export const exhaustTips = driverExhaust.tips
 export const openDoor = driverDoor(model.scene)
 const rig = rigImpero(model.scene)
@@ -190,7 +190,7 @@ ghostModel.traverse(part => {
   }
   part.material = material
 })
-const ghostExhaust = exhaustRig(ghostModel)
+const ghostExhaust = exhaustRig(ghostModel), ghostLook = lookRig(ghostModel)
 const ghostRig = rigImpero(ghostModel)
 ghostModel.traverse(part => {
   if(part instanceof T.Mesh) part.receiveShadow = false
@@ -201,6 +201,10 @@ scene.add(ghost)
 export function setExhaust(pipes:import('./engines.ts').Pipes) {
   driverExhaust.fit(pipes)
   ghostExhaust.fit(pipes)
+}
+export function setLook(model:import('./models.ts').CarModel) {
+  driverLook(model)
+  ghostLook(model)
 }
 
 // Capture a single outdoor reflection probe for the car's PBR materials.

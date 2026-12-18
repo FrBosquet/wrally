@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Group,Vector3,Mesh,MeshBasicMaterial,MeshStandardMaterial,Points,Scene,Texture,BufferGeometry,Float32BufferAttribute} from 'three'
-import type {Color,Object3D,WebGLProgramParametersWithUniforms,WebGLRenderer} from 'three'
-import {imperoUrl,rigImpero,axleCentre,lensMask,lampTarget,lampLevel,brakeThreshold} from '../src/impero.ts'
+import {Color,Group,Vector3,Mesh,MeshBasicMaterial,MeshStandardMaterial,Points,Scene,Texture,BufferGeometry,Float32BufferAttribute} from 'three'
+import type {Object3D,WebGLProgramParametersWithUniforms,WebGLRenderer} from 'three'
+import {imperoUrl,rigImpero,lookRig,axleCentre,lensMask,lampTarget,lampLevel,brakeThreshold} from '../src/impero.ts'
 import {start,step,dt,speed} from '../src/drive.ts'
 import {createTrails} from '../src/trails.ts'
+import {models} from '../src/models.ts'
 import {defined,stub} from './helpers.ts'
 
 test('Impero export keeps all four hubs aligned during steering, spin and body roll',()=>{
@@ -148,4 +149,62 @@ test('A depth-only copy of each window hides the dust behind it, but not the gro
   }
   assert.equal(paint.children.length,0)
   assert.equal(ghost.children.length,0)
+})
+
+test('Each model dresses the exported car with its own paint, rims and parts',()=>{
+  // Build the export's nodes and material names without decoding textures in Node.
+  const bytes = readFileSync(new URL(imperoUrl))
+  const gltf = JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+  const shared = gltf.materials.map((source:{name:string,pbrMetallicRoughness:{baseColorFactor?:number[]}}) => {
+    const material = new MeshStandardMaterial({name:source.name})
+    material.color.fromArray(source.pbrMetallicRoughness.baseColorFactor ?? [1,1,1])
+    return material
+  })
+  const model = new Group()
+  for(const idx of gltf.scenes[gltf.scene].nodes) {
+    const node = gltf.nodes[idx]
+    const part = new Group()
+    part.name = node.name
+    if(node.translation) part.position.fromArray(node.translation)
+    for(const {material} of gltf.meshes[node.mesh].primitives) part.add(new Mesh(new BufferGeometry(),shared[material]))
+    model.add(part)
+  }
+  let root:Object3D = model
+  const part = (name:string) => defined(root.getObjectByName(name))
+  const colour = (name:string,material:string) => {
+    const mesh = defined(part(name).children.find(child => child instanceof Mesh && child.material.name===material))
+    assert.ok(mesh instanceof Mesh && mesh.material instanceof MeshStandardMaterial)
+    return mesh.material.color
+  }
+  const matches = (actual:Color,hex:string) => {
+    const wanted = new Color(hex)
+    for(const key of ['r','g','b'] as const) assert.ok(Math.abs(actual[key]-wanted[key])<1e-6,hex+' '+actual.getHexString())
+  }
+  const exported = shared[0].color.clone()
+  const dress = lookRig(model)
+  const [base,six,rs] = models
+  // The first look lands before the hubs take over the wheel positions, the rest after.
+  dress(base)
+  const tucked = Math.abs(part('Wheel_FL').position.x)
+  root = rigImpero(model).body
+  for(const car of [rs,base,six,base,rs]) {
+    dress(car)
+    const wide = car!==base, rally = car===rs
+    matches(colour('Body','F4E4C9'),car.look.paint)
+    matches(colour('Wheel_FL','F4E4C9'),car.look.rims)
+    for(const name of ['Kit_Arch_FL','Kit_Sill_R']) assert.equal(part(name).visible,wide,car.id+' '+name)
+    for(const name of ['Spoiler','Mudflap_RR','RollCage']) assert.equal(part(name).visible,rally,car.id+' '+name)
+    assert.equal(part('Kit_Bumper_Front').scale.x<1,!wide)
+    for(const id of ['FL','FR','RL','RR']) {
+      const tread = defined(part('Wheel_'+id).getObjectByName('Tread'))
+      assert.equal(tread.visible,car.tyres==='dirt',car.id+' tread '+id)
+    }
+    for(const [id,side] of [['FL',-1],['RR',1]] as const) {
+      const wheel = part('Wheel_'+id)
+      const x = defined(wheel.parent).position.x+wheel.position.x
+      assert.ok(Math.abs(x-side*(wide ? .824 : tucked))<1e-6,car.id+' '+id+' '+x)
+    }
+  }
+  assert.ok(tucked<.8)
+  assert.ok(shared[0].color.equals(exported),'the shared materials are not changed')
 })
