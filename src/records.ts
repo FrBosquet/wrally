@@ -6,7 +6,12 @@ import { engines, type EngineId } from './engines.ts'
 // near-identical buckets, so neither is part of the key.
 // This module is pure: record-store.ts reads and writes it in IndexedDB.
 export type Surface = 'gravel'|'asphalt'
-export type RecordKey = `${Surface}/${EngineId}`
+// The car choice a record belongs to: the engine for now. When the engine
+// selector becomes a model selector, point these two lines at the model id and
+// its list, and add a migration step that renames the stored keys.
+export type CarChoice = EngineId
+const carChoices = Object.keys(engines) as CarChoice[]
+export type RecordKey = `${Surface}/${CarChoice}`
 export type LapRecord = {ms:number, date:string}
 export type Records = Partial<Record<RecordKey,LapRecord>>
 type Value = Record<string,unknown>
@@ -18,10 +23,10 @@ export const recordMigrations:Migration[] = []
 export const recordsVersion = recordMigrations.length+1
 
 export const recordKeys:RecordKey[] = (['gravel','asphalt'] as const).flatMap(surface =>
-  (Object.keys(engines) as EngineId[]).map(engine => `${surface}/${engine}` as const))
+  carChoices.map(car => recordKey(surface,car)))
 
-export function recordKey(paved:boolean, engine:EngineId):RecordKey {
-  return `${paved ? 'asphalt' : 'gravel'}/${engine}`
+export function recordKey(surface:Surface, car:CarChoice):RecordKey {
+  return `${surface}/${car}`
 }
 
 function isObject(value:unknown):value is Value {
@@ -78,7 +83,7 @@ type Session = {readonly times:readonly {ms:number}[], readonly elapsed:number}
 // Follows the lap session frame by frame and returns each newly completed lap
 // that was driven entirely with one surface and engine, with that key. Call it
 // after the frame's physics steps, with the key those steps used. A lap that
-// spans a surface toggle or an engine change never counts as a record.
+// spans a surface toggle or a car change never counts as a record.
 export function cleanLaps() {
   let session:Session|undefined, key:RecordKey|undefined, mixed = false
   let seen:object|undefined

@@ -8,8 +8,8 @@ import {
 const date = '2026-12-18T10:00:00.000Z'
 
 test('records are keyed by surface and engine',()=>{
-  assert.equal(recordKey(false,'i4'),'gravel/i4')
-  assert.equal(recordKey(true,'turbo'),'asphalt/turbo')
+  assert.equal(recordKey('gravel','i4'),'gravel/i4')
+  assert.equal(recordKey('asphalt','turbo'),'asphalt/turbo')
   assert.equal(recordKeys.length,6)
   assert.ok(recordKeys.includes('asphalt/i6'))
 })

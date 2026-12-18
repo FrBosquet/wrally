@@ -1,7 +1,6 @@
-import type { EngineId } from './engines.ts'
 import { formatTime } from './laps.ts'
 import { canKeepRecords, clearRecords, keepRecord, loadRecords } from './record-store.ts'
-import { beats, cleanLaps, recordKey, type RecordKey, type Records } from './records.ts'
+import { beats, cleanLaps, recordKey, type CarChoice, type RecordKey, type Records } from './records.ts'
 
 type Session = Parameters<ReturnType<typeof cleanLaps>>[0]
 
@@ -44,8 +43,8 @@ export function createRecordBook() {
       clear.disabled = !canKeepRecords()
     },
     // Call once per frame after the physics steps, with the setup they used.
-    update(session:Session, paved:boolean, engine:EngineId, now:number) {
-      const key = recordKey(paved,engine)
+    update(session:Session, paved:boolean, car:CarChoice, now:number) {
+      const key = recordKey(paved ? 'asphalt' : 'gravel',car)
       const lap = laps(session,key)
       if(lap && records && beats(records,key,lap.ms)) save(lap.key,lap.ms,now)
       render(key,now)
