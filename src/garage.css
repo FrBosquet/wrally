@@ -1,4 +1,4 @@
-body:has(#garage[open]) > :is(aside,footer,section,details,.surface,#modelButton) { visibility:hidden }
+body:has(#garage[open]) > :is(aside,footer,section,#pause) { visibility:hidden }
 #garage { position:fixed; inset:0; width:100%; height:100%; max-height:none; max-width:none; padding:0; border:0; margin:0; background:none; color:#fff9ed; overflow:hidden; --accent:#ffad75; --power:#80dfdc }
 #garage::backdrop { background:none }
 #garage[open] { display:grid; grid-template-columns:clamp(370px,36vw,478px) 1fr }

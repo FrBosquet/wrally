@@ -21,6 +21,8 @@ Open the URL Vite prints and press a key or click to start the engine. The car s
 | Space | Handbrake |
 | R | Return to the road at the current position |
 | Enter | Restart at lap one |
+| Esc (Start / Options on a gamepad) | Pause and open the options |
+| M | Pause and go straight to the garage |
 | T | Toggle gravel and asphalt without resetting the car |
 | Left mouse drag or right stick | Orbit the car. Release to return to the chase camera. |
 
@@ -42,7 +44,7 @@ To compare, open the page with `?interpolate=0` (for example `http://localhost:5
 
 ## Render quality
 
-**Calidad** in the settings panel is **Automática** by default. [Quality.ts](src/quality.ts) watches the time between frames in one-second windows and estimates the display's refresh rate from the fastest frames (never assuming less than 60 Hz). Two windows in a row with more than 10% of frames late by a quarter of a refresh step down one level. Fewer late frames still show as stutter, so two or more every second for six seconds try the next level down; if that does not at least halve them, drawing is not the cause and the sharper level returns for at least a minute. After eight calm seconds it tries the next level up; a level that fails such a probe waits twice as long before the next try, up to about four minutes, so a machine on the edge settles instead of flickering. Long single frames (tab switches, shader compiles) and frames while the garage is open are not judged. **Alta**, **Media** and **Baja** fix the level. The choice is kept in `localStorage`, apart from the driver preferences, and the HUD shows the level after the FPS counter.
+**Calidad** in the pause menu is **Automática** by default. [Quality.ts](src/quality.ts) watches the time between frames in one-second windows and estimates the display's refresh rate from the fastest frames (never assuming less than 60 Hz). Two windows in a row with more than 10% of frames late by a quarter of a refresh step down one level. Fewer late frames still show as stutter, so two or more every second for six seconds try the next level down; if that does not at least halve them, drawing is not the cause and the sharper level returns for at least a minute. After eight calm seconds it tries the next level up; a level that fails such a probe waits twice as long before the next try, up to about four minutes, so a machine on the edge settles instead of flickering. Long single frames (tab switches, shader compiles) and frames while the game is paused are not judged. **Alta**, **Media** and **Baja** fix the level. The choice is kept in `localStorage`, apart from the driver preferences, and the HUD shows the level after the FPS counter.
 
 [Render-quality.ts](src/render-quality.ts) applies the levels: render resolution (down to half the device pixel ratio, upscaled by the browser), the dust emission budget and the density of the grass tufts. None of them builds a new shader, so a change costs one canvas resize. Shadows stay on at every level: the sun map is drawn once, and turning off the receivers would recompile the scene's shaders.
 
@@ -51,6 +53,14 @@ To try it as a slow machine, open the page with `?load=12`: every frame then bus
 ## Frame timing
 
 Browsers stamp frames up to a millisecond early or late even when the display shows them at a steady rate. [Frame-clock.ts](src/frame-clock.ts) learns the display's rhythm from those timestamps and gives the game loop even steps, so the scene does not shake at a full frame rate. Missed frames and pauses still advance the scene by the real time. The FPS counter and the automatic quality read the raw timestamps.
+
+## Pause menu
+
+Press **Esc**, or Start / Options on a gamepad, to pause. The menu holds every option (surface, dashboard, graphics, sound, gamepad, driving aids and brakes), **Reiniciar** to start over at lap one, and **Ir al garaje**. The same press resumes. The race stands still behind the menu, the engine idles so the volume sliders can be heard, and the dashboard and the surface change live. The start sequence cannot be paused.
+
+Leaving the pause or the garage with a different model on track restarts the race with the start sequence: the door shuts and the engine starts. This includes **Restablecer ajustes** when it changes the model. Changing only the exhaust, or going back to the same model, resumes the lap.
+
+On a gamepad, the D-pad or left stick moves between controls, left and right adjust sliders and lists, A / cross accepts and B / circle goes back. [Menu-pad.ts](src/menu-pad.ts) reads those presses. A does not pull the handbrake after closing the menu until it is released.
 
 ## Handling
 
@@ -67,7 +77,7 @@ The scenery is still provisional. See [the plan](docs/PLAN.md) and [the visual t
 
 ## Model selection
 
-Press **M** or click **Modelo** to pause and pick an Impero. Each model shows its engine, a short description, peak torque and power, and the full-load curves. Drag to rotate the preview and move the pointer over the curves to read torque and metric horsepower at a given rpm. Press **M** or Escape to return. IndexedDB remembers the model and each model's exhaust configuration. **Restablecer ajustes** goes back to the Impero 2.0 with factory exhausts.
+Choose **Ir al garaje** in the pause menu, or press **M** on track, to pick an Impero. Each model shows its engine, a short description, peak torque and power, and the full-load curves. Drag to rotate the preview and move the pointer over the curves to read torque and metric horsepower at a given rpm. Press **M** or **Volver a pista** to return to the track, or Escape to go back to the pause menu. Picking another model restarts the race with the start sequence. IndexedDB remembers the model and each model's exhaust configuration. **Restablecer ajustes** goes back to the Impero 2.0 with factory exhausts.
 
 | Model | Engine | Peak torque | Peak power | Default exhaust |
 | --- | --- | ---: | ---: | --- |
@@ -85,19 +95,19 @@ Preferences saved when the garage picked engines (format version 1) load as the 
 
 The 1,050 kg rear-drive prototype uses a 2.48 m wheelbase, 1.64 m track and 630 mm tyres. The visible McMillan Impero retains its authored 2.58 m wheelbase, with each axle 5 cm farther from the midpoint than its simulated counterpart.
 
-The default 2.0 I4 delivers 235 Nm at 4,500 rpm and peak power is approximately 190 metric hp at 6,564 rpm. The five-speed automatic uses a 4.15 final drive. Driven wheel speed determines engine rpm with a simplified launch floor. The shift logic limits the influence of wheelspin. Each shift opens the clutch for 150 ms by default. Set **Tiempo de cambio** from 50 to 400 ms in **Cuadro, sonido y ayudas**. No drive torque reaches the wheels while engine speed moves to the new ratio. Reverse uses a separate force curve.
+The default 2.0 I4 delivers 235 Nm at 4,500 rpm and peak power is approximately 190 metric hp at 6,564 rpm. The five-speed automatic uses a 4.15 final drive. Driven wheel speed determines engine rpm with a simplified launch floor. The shift logic limits the influence of wheelspin. Each shift opens the clutch for 150 ms by default. Set **Tiempo de cambio** from 50 to 400 ms in the pause menu. No drive torque reaches the wheels while engine speed moves to the new ratio. Reverse uses a separate force curve.
 
 The straight gravel test in `npm test` runs without corners or track boundaries. The baseline reaches 100 km/h in 7.26 seconds and 182 km/h in fifth. The HUD shows speed, gear and rpm rounded to the nearest 50. The tachometer turns red at 6,500 rpm.
 
 ## Braking and gamepads
 
-Open **Cuadro, sonido y ayudas** to set front bias (50–80%, default 60%) or toggle ABS and corner assistance independently. Keyboard braking reaches full pressure in 180 ms. Steering reduces the pressure ceiling to preserve cornering grip. The HUD shows requested pressure after assistance and highlights ABS when it intervenes. ABS monitors each wheel separately. The handbrake bypasses rear ABS.
+Open the pause menu to set front bias (50–80%, default 60%) or toggle ABS and corner assistance independently. Keyboard braking reaches full pressure in 180 ms. Steering reduces the pressure ceiling to preserve cornering grip. The HUD shows requested pressure after assistance and highlights ABS when it intervenes. ABS monitors each wheel separately. The handbrake bypasses rear ABS.
 
 The Impero's red tail lenses light up when service brake pressure passes 5%. The handbrake leaves them dark. The white reverse lens lights up in reverse. Lamps rise in about 25 ms and fade in about 70 ms. The red, amber and white lenses share one baked texture, so [impero.ts](src/impero.ts) derives a mask from its colours at load time: red lenses in one channel, the reverse lens in another. Only the driven car gets the lamp material. The garage preview keeps the original. A small additive halo on each lit lens stands in for bloom. Lamps change uniforms only, so they never compile a shader mid-drive.
 
 Press a button on a standard-mapped gamepad with the game tab focused. Use the left stick to steer, RT/R2 for throttle, LT/L2 for proportional braking and reverse, and A/cross for the handbrake. After stopping, release LT/L2 fully and squeeze again to reverse. Keyboard controls remain available. Trigger input skips the keyboard ramp and respects the same corner pressure ceiling.
 
-The three driving sliders range from 0% (off) to 100% (original tuning). Countersteering increases steering range and response when correcting a slide. Recovery reduces drive torque and damps rotation during recovery. Traction control limits acceleration torque to preserve lateral grip. Changes apply immediately. Press Escape to close the panel or use **Restablecer ajustes** to restore the digital dashboard and driving and brake defaults.
+The three driving sliders range from 0% (off) to 100% (original tuning). Countersteering increases steering range and response when correcting a slide. Recovery reduces drive torque and damps rotation during recovery. Traction control limits acceleration torque to preserve lateral grip. Changes apply immediately. Use **Restablecer ajustes** to restore the digital dashboard and driving and brake defaults.
 
 ### Vibration
 
@@ -108,7 +118,7 @@ Standard-mapped pads with rumble motors vibrate through the Gamepad API's `dual-
 - Landings thump mainly on the heavy motor and grow with the touchdown closing speed. A gentle settle over a crest stays faint, and the big jump on the sea straight lands near full strength.
 - Scraping along a wall and ABS intervention add a light, short buzz that renews while it lasts.
 
-A playing effect is not restarted on every frame. Only a clearly stronger event replaces it. Vibration stops when the pad disconnects, the window loses focus or the garage opens. Set **Vibración** under **Mando** in **Cuadro, sonido y ayudas** from 0% (off) to 100%. The default is 80%.
+A playing effect is not restarted on every frame. Only a clearly stronger event replaces it. Vibration stops when the pad disconnects, the window loses focus or the game is paused. Set **Vibración** under **Mando** in the pause menu from 0% (off) to 100%. The default is 80%.
 
 Browser support, according to MDN's compatibility data in December 2026: Chrome, Edge and other Chromium-based browsers support `dual-rumble`, and Safari supports it from 16.4. Firefox does not implement `playEffect`, so pads never vibrate there. Browsers without the API ignore vibration. The pad must also have rumble motors and a driver that exposes them, and some Bluetooth pads on some platforms do not.
 
@@ -118,7 +128,7 @@ Browsers keep Web Audio locked until a click or a key press, so once the game ha
 
 The synthesized engine fires one pressure pulse per cylinder through a header pipe and muffler chamber, so idle stays uneven and the six runs smoother than the fours. At low revs, gas bouncing back up the header adds a gurgle between firings. At high revs, the upper firing harmonics open into a scream. The engine grows louder with revs while its low shelf thins out. Upshifts cut the ignition for up to 50 ms as the clutch opens, then the engine runs on without load while the revs fall, each gear lands with a heavy steel knock, a hot engine can pop on a lift, and the limiter skips firings. Downshifts blip the throttle and the airbox adds an induction roar under load. Straight-cut gears whine with the selected pair. The turbo whistles and rushes air as boost builds, vents through a blow-off valve when the throttle closes on boost, and its anti-lag pops on a lift. Sound only: anti-lag does not hold boost in the simulation. Wind noise grows with the square of speed. When the camera orbits to the front, the exhaust drops and dulls, the intake grows and the outlet side mirrors. Each contact contributes to rolling noise, loose gravel or tyre squeal. On gravel, stones crack under the tread and hit the wheel arches over a low rumble. On grass the stones fall silent: blades swish against the tyres even when rolling, and a sliding tyre tears out sods that land as dull low thuds. The shoulder blends both with the share of wheels off the road. On asphalt, the rubber sticks and slips, so the squeal is a rough screech with random pitch and level chatter. Contact speed into a wall or boulder controls impact strength, while speed along it controls scraping. An impact is a heavy body thump, a short run of crunching panels and some debris; soft taps stay dull. Scraping grinds in rough grains over a low rumble. Knocking over a marker post plays a hollow plastic snap and rattle, louder and brighter with closing speed. Set **Motor** and **Ruedas e impactos** independently under **Sonido**. Set both to zero to mute the game.
 
-Choose **Digital** or **Analógico** in **Cuadro, sonido y ayudas**. The left analog dial shows thousands of rpm and the right dial shows km/h. Both layouts include gear, brake pressure and ABS status. IndexedDB stores the dashboard, surface, audio levels, vibration strength, driving aids and brake settings per browser origin in the wrally database. If storage is unavailable, the controls still work for the current page.
+Choose **Digital** or **Analógico** in the pause menu. The left analog dial shows thousands of rpm and the right dial shows km/h. Both layouts include gear, brake pressure and ABS status. IndexedDB stores the dashboard, surface, audio levels, vibration strength, driving aids and brake settings per browser origin in the wrally database. If storage is unavailable, the controls still work for the current page.
 
 ### Saved preferences format
 
@@ -133,9 +143,9 @@ To change the format, append a pure step to `migrations` that turns a record of 
 The HUD shows **Récord**, the best lap saved in this browser for the current surface and model, under the running lap time. Switching surface or model shows that combination's record, or a dash if there is none yet. A lap that beats it is saved at once and the row reads **Nuevo récord** for a few seconds. The per-session **Mejor** highlight in the lap list is unchanged and resets with Enter.
 
 - Records are keyed by surface and model, the two choices that change lap times by design. The exhaust layout and diameter only change the sound and the looks, so all exhaust setups share a record. The driving aids and brake settings are continuous sliders; keying by them would split records into countless near-identical buckets, so they are not part of the key either.
-- Only laps driven entirely with one surface and model count. A lap that spans a surface toggle (T) or a model change in the garage still appears in the lap list but is never saved as a record. Changing either on the grid, before the car first moves, is fine.
-- **Borrar récords** in **Cuadro, sonido y ayudas** clears every record after a second click to confirm. **Restablecer ajustes** leaves records alone: they are results, not settings.
-- If IndexedDB is unavailable, the game runs as usual, the record row stays hidden and the storage warning in the settings panel explains why.
+- Only laps driven entirely with one surface and model count. A lap that spans a surface change still appears in the lap list but is never saved as a record. Changing it on the grid, before the car first moves, is fine. Changing the model restarts the race.
+- **Borrar récords** in the pause menu clears every record after a second click to confirm. **Restablecer ajustes** leaves records alone: they are results, not settings.
+- If IndexedDB is unavailable, the game runs as usual, the record row stays hidden and the storage warning in the pause menu explains why.
 
 Records share the `wrally` database (version 1) and its `preferences` object store with the driver preferences, under the key `records`:
 

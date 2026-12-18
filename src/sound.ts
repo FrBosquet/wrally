@@ -647,6 +647,7 @@ export function drivingAudio() {
     // Play the start sequence. Call from a key press or click, which unlocks
     // audio. Resolves once it is playing, or soon after if it cannot be heard.
     async ignite(spec:Engine) {
+      ignited = undefined
       unlock()
       // A gamepad button does not unlock audio, and resuming would never settle.
       if(!context || !mix || navigator.userActivation?.hasBeenActive===false) return

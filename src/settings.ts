@@ -13,7 +13,7 @@ export type SettingsHooks = {
   model(model:CarModel, pipes:Pipes, changed:boolean):void
 }
 
-// The settings panel (#settings), the surface buttons and the saved driver preferences.
+// The settings in the pause menu (#settings) and the saved driver preferences.
 // It owns the car setup; read `setup` each frame because a surface change replaces it.
 export function createSettings(hooks:SettingsHooks) {
   const settings = document.querySelector<HTMLFormElement>('#settings')!
@@ -78,6 +78,8 @@ export function createSettings(hooks:SettingsHooks) {
     setup.brakeAssist = assist.checked
     hooks.abs(setup.abs)
   }
+  // Enter on a slider would submit the form and reload the page.
+  settings.addEventListener('submit',e => e.preventDefault())
   settings.addEventListener('input',updateSettings)
   settings.addEventListener('change',save)
   settings.addEventListener('pointerup',e => {
@@ -90,10 +92,7 @@ export function createSettings(hooks:SettingsHooks) {
     selectMode(false)
     updateSettings()
     save()
-    ;(e.currentTarget as HTMLElement).blur()
-  })
-  document.querySelector('summary')!.addEventListener('click',e => {
-    if(e.detail) (e.currentTarget as HTMLElement).blur()
+    if((e as MouseEvent).detail) (e.currentTarget as HTMLElement).blur()
   })
   function selectSurface(paved:boolean) {
     const changed = isPaved!==paved
@@ -154,9 +153,6 @@ export function createSettings(hooks:SettingsHooks) {
     toggleSurface() {
       selectSurface(!isPaved)
       save()
-    },
-    close() {
-      settings.closest('details')!.open = false
     }
   }
 }

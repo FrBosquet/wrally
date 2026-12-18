@@ -18,6 +18,7 @@ export function createHud() {
   const fps = document.querySelector('#fps')!
   const audioHint = document.querySelector<HTMLElement>('#audioHint')!
   const padHint = document.querySelector<HTMLElement>('#pad')!
+  const pausePadHint = document.querySelector<HTMLElement>('#pausePad')!
   const showLaps = lapDisplay()
   let analog = false
   let frames = 0, sampleStart = 0
@@ -43,7 +44,7 @@ export function createHud() {
       }
     },
     hints(pad:boolean, audioActive:boolean) {
-      padHint.hidden = !pad
+      padHint.hidden = pausePadHint.hidden = !pad
       audioHint.hidden = audioActive
     },
     update(car:Car, setup:Setup, laps:ReturnType<typeof lapSession>) {

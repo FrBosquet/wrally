@@ -5,7 +5,7 @@ import { beats, cleanLaps, recordKey, type RecordKey, type Records } from './rec
 type Session = Parameters<ReturnType<typeof cleanLaps>>[0]
 
 // The saved best lap for the current surface and model (#record in the HUD)
-// and the "Borrar récords" button in the settings panel.
+// and the "Borrar récords" button in the pause menu.
 export function createRecordBook() {
   const row = document.querySelector<HTMLElement>('#record')!
   const label = row.querySelector('span')!
@@ -48,6 +48,11 @@ export function createRecordBook() {
       const lap = laps(session,key)
       if(lap && records && beats(records,key,lap.ms)) save(lap.key,lap.ms,now)
       render(key,now)
+    },
+    // Keep the row current while the game is paused. The lap does not see these
+    // choices, so trying the other surface and going back leaves it clean.
+    show(paved:boolean, model:string, now:number) {
+      render(recordKey(paved ? 'asphalt' : 'gravel',model),now)
     }
   }
 

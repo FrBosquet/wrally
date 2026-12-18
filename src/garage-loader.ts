@@ -44,6 +44,8 @@ export function garageLoader<Renderer>(load:()=>Promise<Garage<Renderer>>, hooks
 
   return {
     get loaded() { return garage!==undefined },
+    // An open was asked for and waits for the load.
+    get opening() { return opening },
     select(model:CarModel, pipes:Pipes) {
       current = {model,pipes}
       garage?.select(model,pipes)

@@ -46,24 +46,40 @@
     strong { font-size:clamp(32px,4vw,70px); letter-spacing:-2px }
     span { color:#ffb98a }
     @media(max-width:900px) { footer { max-width:33% } aside,footer,section { padding:6px 9px } }
-    .surface { position:fixed; right:3%; top:4%; background:#18191ada; padding:4px; display:flex; gap:3px }
     button { font:italic bold 14px Arial,sans-serif; padding:10px 14px; cursor:pointer; border:0; color:#fff9ed; background:none }
     button:hover { background:#ffffff22 }
     button[aria-pressed=true] { color:#18191a; background:#ffb98a }
     button:focus-visible { outline:2px solid white }
     kbd { align-self:center; border:1px solid #fff9ed88; border-radius:3px; padding:2px 5px; margin:0 6px }
-    @media(max-width:620px) { .surface { top:calc(4% + 56px) } }
-    details { position:fixed; top:calc(4% + 50px); right:3%; background:#18191aed; font-size:13px }
-    summary { cursor:pointer; padding:9px 13px; color:#ffcf9f }
-    details { z-index:1; max-width:94vw }
-    #settings { width:min(268px,94vw); max-height:calc(92vh - 220px); overflow:auto; border-top:1px solid #ffffff30 }
+    /* The pause menu. Its dashboard stays in view behind it, so the settings show live. */
+    #pause { position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; box-sizing:border-box; border:0; margin:0; padding:4vh 4vw; background:#0f11118c; color:#fff9ed }
+    #pause::backdrop { background:none }
+    body:has(#pause[open]) > footer { visibility:hidden }
+    #pause[open] { display:grid; place-items:center }
+    #pausePanel { display:grid; grid-template:minmax(0,1fr) / minmax(0,1fr) minmax(0,1.15fr); width:min(720px,100%); height:min(640px,92vh); background:#18191a; border-top:5px solid #ff4624 }
+    #pauseMenu { display:flex; flex-direction:column; gap:6px; padding:clamp(16px,3vw,30px); min-width:0 }
+    #pauseMenu h1 { margin:0 0 12px; font:italic 900 clamp(30px,4vw,44px)/1 Arial,sans-serif; letter-spacing:-2px }
+    #pauseMenu button { display:flex; align-items:center; gap:10px; text-align:left; font-size:17px; padding:13px 14px; background:#33353a }
+    #pauseMenu button:hover { background:#45474d }
+    #pauseMenu kbd { margin:0 0 0 auto; font:bold 11px Arial,sans-serif }
+    #pauseMenu p { margin:6px 0 0; font-size:12px; line-height:1.5; color:#ddd8d0 }
+    #toGarage[aria-busy=true] { cursor:progress; opacity:.6 }
+    #pauseMenu #garageNotice { background:#0f1111; padding:8px 12px; border-left:5px solid #ff4624 }
+    #pauseMenu #garageNotice[hidden],#pausePad[hidden] { display:none }
+    dialog :is(button,input,select):focus { outline:2px solid white; outline-offset:2px }
+    #settings { overflow:auto; border-left:1px solid #ffffff30; font-size:13px; min-height:0 }
+    @media(max-width:620px) {
+      #pausePanel { grid-template:auto minmax(0,1fr) / 1fr }
+      #pauseMenu h1 { margin-bottom:4px }
+      #pauseMenu button { padding:9px 12px; font-size:15px }
+      #settings { border-left:0; border-top:1px solid #ffffff30 }
+    }
     #settings label { display:block; margin:10px 15px; cursor:pointer }
     #settings output { float:right; color:#ffb98a; font-variant-numeric:tabular-nums }
     #settings em { display:block; color:#ded9cd; font:12px/1.3 Arial,sans-serif; margin-top:3px }
     #settings h3 { margin:13px 15px 6px; color:#ffba86; font-size:11px; text-transform:uppercase; letter-spacing:2px }
     #settings button { width:100%; border-top:1px solid #ffffff30; color:#ffcf9f; font-size:13px }
     #settings button:disabled { opacity:.4; cursor:default; background:none }
-    @media(max-width:620px) { #settings { max-height:calc(92vh - 265px) } }
     input { accent-color:#ff752d; vertical-align:middle }
     input[type=range] { display:block; width:100%; margin:4px 0 }
     .braking { display:flex; align-items:center; gap:7px; font-size:10px; letter-spacing:1px; margin-top:7px }
@@ -71,7 +87,6 @@
     #pressure { height:5px; background:#ff7848; transform:scaleX(0); transform-origin:left }
     #absLight { color:#bdb9b4 }
     #absLight.active { color:#ffb13b }
-    @media(max-width:620px) { details { top:calc(4% + 105px) } }
     #settings .modes { display:flex; background:#0f1111; margin:9px 14px; padding:3px }
     #settings .modes button { border:0; padding:8px; color:#fff9ed }
     #settings .modes button[aria-pressed=true] { color:#18191a }
@@ -86,20 +101,9 @@
     #gauges svg { width:calc(50% - 1px); font:700 12px Arial,sans-serif; text-anchor:middle; dominant-baseline:central }
     #analogGear { position:absolute; bottom:5%; left:50%; transform:translateX(-50%); background:#ff552b; color:#171818; font-size:clamp(22px,3vw,38px); text-align:center; width:1.2em; border:3px solid #18191a }
     .analog .braking { margin:3px auto 0; width:75%; padding:6px 10px; background:#18191ae8 }
-    body:has(.analog) #settings { max-height:max(128px,calc(92vh - 140px - clamp(105px,15vw,189px))) }
     @media(max-width:620px) {
       section.analog { width:42vw }
-      body:has(.analog) #settings { max-height:max(120px,calc(92vh - 195px - 21vw)) }
     }
-    /* The model garage loads on demand (garage.css). Its button and notice are always shown. */
-    #modelButton { display:flex; align-items:center; gap:9px; background:#18191ada; position:fixed; right:3%; top:calc(4% + 92px); font-size:13px }
-    #modelButton:hover { background:#312924 }
-    #modelButton[aria-busy=true] { cursor:progress }
-    #modelButton svg { width:21px; fill:none; stroke:#ffb98a; stroke-width:1.6 }
-    #modelButton kbd { margin:0; font: bold 11px Arial }
-    #garageNotice { position:fixed; right:3%; top:calc(4% + 138px); margin:0; max-width:min(260px,94vw); background:#18191ada; padding:8px 12px; border-left:5px solid #ff4624; font-size:12px }
-    @media(max-width:620px) { #modelButton { top:calc(4% + 147px) } #garageNotice { top:calc(4% + 193px) } }
-    body:has(details[open]) :is(#modelButton,#garageNotice) { display:none }
     #loading { position:fixed; inset:0; z-index:10; display:grid; place-content:center; justify-items:start; gap:14px; padding:0 8vw;
       background:radial-gradient(circle at 70% 30%,#3a3330,#1b1c1d 70%); transition:opacity .45s }
     #loading.done { opacity:0; pointer-events:none }
@@ -132,16 +136,6 @@
       <ol id="lapHistory" aria-label="Tiempos por vuelta"></ol>
     </div>
   </aside>
-  <div class="surface" role="group" aria-label="Superficie de pista">
-    <button id="gravel" aria-pressed="true">Tierra</button>
-    <button id="asphalt" aria-pressed="false">Asfalto</button>
-    <kbd title="Cambiar superficie">T</kbd>
-  </div>
-  <button id="modelButton" aria-haspopup="dialog">
-    <svg viewBox="0 0 24 20" aria-hidden="true"><path d="M2 14v-3l3-1 3-4h8l4 4 2 1v3h-2M6 14h11M7 10h12M11 6v4"/><circle cx="6" cy="14.5" r="2"/><circle cx="18" cy="14.5" r="2"/></svg>
-    Modelo <span id="currentModel"></span><kbd>M</kbd>
-  </button>
-  <p id="garageNotice" role="alert" hidden>No se ha podido cargar el garaje. Pulsa M para volver a intentarlo.</p>
   <dialog id="garage" aria-labelledby="garageTitle">
     <div id="bench">
       <header><h1 id="garageTitle">Modelo</h1><h2>McMillan Impero</h2></header>
@@ -166,9 +160,23 @@
     </div>
     <div id="showroom"><div>McMillan<b id="modelName">Impero</b></div><p>Arrastra para girar el coche</p></div>
   </dialog>
-  <details>
-    <summary>Cuadro, sonido y ayudas</summary>
-    <form id="settings">
+  <dialog id="pause" aria-labelledby="pauseTitle">
+    <div id="pausePanel">
+    <div id="pauseMenu">
+      <h1 id="pauseTitle">Pausa</h1>
+      <button id="continue" type="button" autofocus>Continuar <kbd>Esc</kbd></button>
+      <button id="restart" type="button">Reiniciar</button>
+      <button id="toGarage" type="button" aria-haspopup="dialog">Ir al garaje <kbd>M</kbd></button>
+      <p>Coche: <span id="currentModel"></span>. Si lo cambias, la carrera vuelve a empezar.</p>
+      <p id="garageNotice" role="alert" hidden>No se ha podido cargar el garaje. Vuelve a intentarlo.</p>
+      <p id="pausePad" hidden><span>Mando</span> Cruceta o stick izq. moverse y ajustar · A / ✕ aceptar · B / ○ volver</p>
+    </div>
+    <form id="settings" aria-label="Opciones">
+    <h3>Superficie</h3>
+    <div class="modes" role="group" aria-label="Superficie de pista">
+      <button type="button" id="gravel" aria-pressed="true">Tierra</button>
+      <button type="button" id="asphalt" aria-pressed="false">Asfalto</button>
+    </div>
     <h3>Cuadro de instrumentos</h3>
     <div class="modes" role="group" aria-label="Cuadro de instrumentos">
       <button type="button" id="digitalMode" aria-pressed="true">Digital</button>
@@ -227,9 +235,11 @@
     <button id="restore" type="button">Restablecer ajustes</button>
     <button id="clearRecords" type="button">Borrar récords</button>
     </form>
-  </details>
+    </div>
+  </dialog>
   <footer><span>WASD / Flechas</span> Conducir · <span>S / ↓</span> Frenar · En parado, otra vez para retroceder<br>
-    <span>Espacio</span> Freno de mano · <span>R</span> Volver a pista · <span>Intro</span> Reiniciar<br><span>Arrastrar</span> Orbitar cámara<div id="pad" hidden><span>Mando</span> Stick izq. dirección · Stick der. cámara · RT gas · LT freno · A / ✕ freno de mano<div id="audioHint">Haz clic para activar el sonido</div></div></footer>
+    <span>Espacio</span> Freno de mano · <span>R</span> Volver a pista · <span>Intro</span> Reiniciar<br>
+    <span>Esc</span> Pausa y opciones · <span>M</span> Garaje · <span>T</span> Tierra / asfalto · <span>Arrastrar</span> Orbitar cámara<div id="pad" hidden><span>Mando</span> Stick izq. dirección · Stick der. cámara · RT gas · LT freno · A / ✕ freno de mano · Start pausa<div id="audioHint">Haz clic para activar el sonido</div></div></footer>
   <section aria-label="Instrumentación">
     <div id="gauges"><output id="analogGear" aria-label="Marcha">1</output></div>
     <div id="digital">

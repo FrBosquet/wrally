@@ -115,16 +115,18 @@ export function createGarage(car:T.Group,ground:T.Mesh<T.BufferGeometry,T.Materi
   }
   const edit = ()=>change(active,{layout:layout.value as Layout,diameter:diameter.valueAsNumber})
   layout.onchange = diameter.oninput = edit
+  // Closing from here goes straight back to the track. Escape leaves no return
+  // value, which goes back to the pause menu.
   function toggle() {
-    if(dialog.open) dialog.close()
+    if(dialog.open) dialog.close('track')
     else {
       angle = .34
+      dialog.returnValue = ''
       dialog.showModal()
       buttons.find(b=>b.model===active)?.button.focus()
     }
   }
   element('resume').onclick = toggle
-  dialog.onclose = ()=>element('modelButton').blur()
   function render(renderer:T.WebGLRenderer) {
     const {width,height,left,top} = area.getBoundingClientRect()
     camera.aspect = width/height

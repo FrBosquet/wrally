@@ -7,6 +7,7 @@ import { createNeedles } from './needles.ts'
 import { grade, groundHeight } from './terrain.ts'
 import { orbitCamera } from './orbit.ts'
 import { gamepad, readControls } from './controls.ts'
+import { navigate, padPresses, type MenuPress } from './menu-pad.ts'
 import { padRumble } from './rumble.ts'
 import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
 import { displayCar, shadow, setExhaust, captureCoast, exhaustTips, openDoor, scene, poseCar, showAsphalt, drawPosts, ghost as ghostCar, poseGhost } from './scene.ts'
@@ -54,9 +55,10 @@ resize()
 window.addEventListener('resize',resize)
 
 // The garage module loads on demand (garageLoader below). Startup only needs its
-// dialog element, to know whether it is open, and the model label in the HUD.
+// dialog element, to know whether it is open. It opens on top of the pause menu.
+const pauseDialog = document.querySelector<HTMLDialogElement>('#pause')!
 const garageDialog = document.querySelector<HTMLDialogElement>('#garage')!
-const modelButton = document.querySelector<HTMLButtonElement>('#modelButton')!
+const garageButton = document.querySelector<HTMLButtonElement>('#toGarage')!
 const modelLabel = document.querySelector('#currentModel')!
 const garageNotice = document.querySelector<HTMLElement>('#garageNotice')!
 const hud = createHud()
@@ -107,7 +109,7 @@ const garage = garageLoader(async () => {
   return built
 },{
   busy(loading) {
-    modelButton.setAttribute('aria-busy',String(loading))
+    garageButton.setAttribute('aria-busy',String(loading))
     if(loading) garageNotice.hidden = true
   },
   failed(error,opening) {
@@ -115,36 +117,82 @@ const garage = garageLoader(async () => {
     if(opening) garageNotice.hidden = false
   }
 })
-modelButton.addEventListener('click',() => { if(phase==='driving') garage.toggle() })
 settings.loadModel()
+// The model on track. Choosing another one restarts with the start sequence.
+let driven = settings.model
 const idle = start()
 // The car waits for the driver, then runs the start sequence before the
 // player gets the controls. `ignition` is the time since that sequence began.
 let phase:'waiting'|'starting'|'driving' = 'waiting', ignition = 0
 export async function ignite() {
+  phase = 'waiting'
+  ignition = 0
   await audio.ignite(settings.setup.engine).catch(error => console.warn('Start sounds unavailable',error))
   phase = 'starting'
 }
 export const padPressed = () => !!gamepad()?.buttons.some(button => button.pressed)
-const keys = listenKeys(() => garageDialog.open, action => {
+// Put the car back on the road where it is, or on the grid for a new session.
+function place(restart:boolean) {
+  if(restart) {
+    laps = lapSession()
+    ghost.reset()
+    posts.reset()
+  }
+  car = start(restart ? 0 : car.index)
+  chase = car.yaw
+  capture(car,chase,before)
+  orbit.reset()
+  trails.reset(restart)
+}
+function togglePause() {
+  if(pauseDialog.open) pauseDialog.close()
+  else pauseDialog.showModal()
+}
+function toggleGarage() {
+  if(!garageDialog.open && !pauseDialog.open) pauseDialog.showModal()
+  garage.toggle()
+}
+function restart() {
+  pauseDialog.close()
+  place(true)
+}
+document.querySelector('#continue')!.addEventListener('click',togglePause)
+document.querySelector('#restart')!.addEventListener('click',restart)
+garageButton.addEventListener('click',toggleGarage)
+pauseDialog.addEventListener('close',() => {
+  garageNotice.hidden = true
+  // Do not open a garage that is still loading on top of the race.
+  if(garage.opening) garage.toggle()
+})
+garageDialog.addEventListener('close',() => {
+  if(garageDialog.returnValue==='track' || settings.model!==driven) pauseDialog.close()
+})
+const menu = () => garageDialog.open ? 'garage' : pauseDialog.open ? 'pause' : undefined
+const keys = listenKeys(menu, action => {
   // Keys held during the start sequence still drive once it ends.
   if(phase!=='driving') return
-  if(action==='garage') garage.toggle()
-  else if(action==='closeSettings') settings.close()
+  if(action==='pause') togglePause()
+  else if(action==='garage') toggleGarage()
   else if(action==='surface') settings.toggleSurface()
-  else {
-    if(action==='restart') {
-      laps = lapSession()
-      ghost.reset()
-      posts.reset()
-    }
-    car = start(action==='restart' ? 0 : car.index)
-    chase = car.yaw
-    capture(car,chase,before)
-    orbit.reset()
-    trails.reset(action==='restart')
-  }
+  else place(action==='restart')
 })
+const readPresses = padPresses()
+// The button that accepts in a menu is the handbrake on track. It stays off
+// until it is released.
+let accepting = false
+function pressPad(press:MenuPress) {
+  if(phase!=='driving') return
+  const open = menu()
+  if(press==='start') {
+    if(open==='garage') toggleGarage()
+    else togglePause()
+  } else if(open) {
+    const dialog = open==='garage' ? garageDialog : pauseDialog
+    if(press==='accept') accepting = true
+    if(press==='back') dialog.close()
+    else navigate(dialog,press)
+  }
+}
 // Never leave the motors running while the game cannot see the pad.
 window.addEventListener('blur',rumble.stop)
 document.addEventListener('visibilitychange',rumble.stop)
@@ -153,17 +201,32 @@ const advance = frameClock()
 let pending = 0
 renderer.setAnimationLoop(time => {
   hud.frame(time)
-  quality.frame(time,garageDialog.open)
+  const pad = gamepad()
+  for(const press of readPresses(pad,time)) pressPad(press)
+  const paused = menu()
+  quality.frame(time,!!paused)
   const elapsed = Math.min(.1,advance(time)/1000)
   pending += elapsed
   const setup = settings.setup, isPaved = settings.paved
-  if(garageDialog.open) {
+  if(paused) {
     keys.clear()
     rumble.stop()
     pending = 0
     audio.update(idle,isPaved,undefined,setup.engine)
-    garage.render(renderer)
+    if(paused==='garage') garage.render(renderer)
+    else {
+      // The track stands still behind the menu, with any new surface or dashboard.
+      hud.hints(!!pad,audio.active)
+      hud.update(car,setup,laps)
+      records.show(isPaved,settings.model.id,time)
+      renderer.render(scene,camera)
+    }
     return
+  }
+  if(settings.model!==driven) {
+    driven = settings.model
+    place(true)
+    void ignite()
   }
   if(phase!=='waiting') ignition = followSound(ignition,elapsed,phase==='starting' ? audio.heard : undefined)
   if(phase!=='driving') {
@@ -177,9 +240,10 @@ renderer.setAnimationLoop(time => {
       phase = 'driving'
     }
   }
-  const pad = gamepad()
   hud.hints(!!pad,audio.active)
   const input = readControls(keys,pad)
+  if(!pad?.buttons[0]?.pressed) accepting = false
+  if(accepting) input.slide = keys.has('Space')
   const contact:Contact = {normal:0,tangent:0}
   let landing = 0, knock = 0
   while(pending >= dt) {
