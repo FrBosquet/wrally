@@ -6,12 +6,13 @@ export const imperoUrl = new URL('../cars/mcmillan/1986 Impero/models/impero.glb
 export const axleCentre = gravel.wheelbase*(gravel.frontWeight-.5)
 
 // Lamps switch on like a filament: they rise in about 25 ms and fade in
-// about 70 ms. Brake lamps light above a light pedal touch or with the handbrake.
+// about 70 ms. Brake lamps follow the service brake only, from a light pedal
+// touch upwards. The handbrake does not light them.
 export const brakeThreshold = .05
 export const brakeGlow = 2.2
 export const reverseGlow = 1.3
-export function lampTarget(pressure:number,handbrake:boolean) {
-  return handbrake || pressure>brakeThreshold ? 1 : 0
+export function lampTarget(pressure:number) {
+  return pressure>brakeThreshold ? 1 : 0
 }
 export function lampLevel(level:number,target:number,elapsed:number) {
   const tau = target>level ? .025 : .07
@@ -162,8 +163,8 @@ function tailLamps(model:T.Object3D) {
   let braking = 0, reversing = 0
   return {
     material:lamp,
-    update(pressure:number,handbrake:boolean,backwards:boolean,elapsed:number) {
-      braking = lampLevel(braking,lampTarget(pressure,handbrake),elapsed)
+    update(pressure:number,backwards:boolean,elapsed:number) {
+      braking = lampLevel(braking,lampTarget(pressure),elapsed)
       reversing = lampLevel(reversing,backwards ? 1 : 0,elapsed)
       brake.value.copy(brakeColour).multiplyScalar(brakeGlow*braking)
       reverse.value.copy(reverseColour).multiplyScalar(reverseGlow*reversing)
@@ -207,8 +208,8 @@ export function rigImpero(model:T.Group) {
     hub.position.z += axleCentre-midpoint
     hub.position.y += .01
   }
-  function animate(car:Car,elapsed:number,handbrake=false) {
-    lamps.update(car.pressure,handbrake,inReverse(car),elapsed)
+  function animate(car:Car,elapsed:number) {
+    lamps.update(car.pressure,inReverse(car),elapsed)
     sprung.rotation.set(car.pitch,0,car.roll)
     // The body rises as a crest unloads the springs and sinks on a landing.
     sprung.position.y = .38+Math.max(-.07,Math.min(.05,(1-car.load)*.05))

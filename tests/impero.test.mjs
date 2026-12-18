@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Group,Vector3,Mesh,MeshStandardMaterial,Texture,BufferGeometry,Float32BufferAttribute} from 'three'
 import {imperoUrl,rigImpero,axleCentre,lensMask,lampTarget,lampLevel,brakeThreshold} from '../src/impero.ts'
-import {start} from '../src/drive.ts'
+import {start,step,dt,speed} from '../src/drive.ts'
 
 test('Impero export keeps all four hubs aligned during steering, spin and body roll',()=>{
   // Read the actual export hierarchy without decoding textures in Node.
@@ -51,11 +51,10 @@ test('Tail lamp mask lights red lenses for braking and the white lens for revers
   assert.ok(white[0]===0 && white[1]===255)
 })
 
-test('Lamps switch on above light pedal pressure or with the handbrake and fade smoothly',()=>{
-  assert.equal(lampTarget(0,false),0)
-  assert.equal(lampTarget(brakeThreshold/2,false),0)
-  assert.equal(lampTarget(.3,false),1)
-  assert.equal(lampTarget(0,true),1)
+test('Lamps switch on above light pedal pressure and fade smoothly',()=>{
+  assert.equal(lampTarget(0),0)
+  assert.equal(lampTarget(brakeThreshold/2),0)
+  assert.equal(lampTarget(.3),1)
   let level = 0
   for(let t=0;t<.016;t+=1/120) level = lampLevel(level,1,1/120)
   assert.ok(level>.3 && level<.6)
@@ -99,4 +98,16 @@ test('The driven Impero gets its own tail lamp material and garage clones keep t
   assert.ok(shader.uniforms.reverseRadiance.value.g>1)
   assert.equal(lamp.customProgramCacheKey(),key)
   assert.ok(lamps.material===lamp)
+})
+
+test('The handbrake alone leaves the brake lamps dark; the service brake lights them',()=>{
+  const car = start()
+  for(let i=0;i<3/dt;i++) step(car,{throttle:1,steer:0,slide:false})
+  for(let i=0;i<.5/dt;i++) {
+    step(car,{throttle:0,steer:0,slide:true})
+    assert.equal(lampTarget(car.pressure),0)
+  }
+  assert.ok(speed(car)>3)
+  for(let i=0;i<.3/dt;i++) step(car,{throttle:-1,steer:0,slide:false})
+  assert.equal(lampTarget(car.pressure),1)
 })

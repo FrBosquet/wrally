@@ -200,7 +200,7 @@ shadow.position.set(-.09,.044,axleCentre+.07)
 body.add(shadow)
 
 let pitch = 0, roll = 0
-export function poseCar(car:import('./drive.ts').Car, elapsed:number, handbrake=false) {
+export function poseCar(car:import('./drive.ts').Car, elapsed:number) {
   const {x,z,yaw,offset} = car
   const s = Math.sin(yaw), k = Math.cos(yaw)
   const height = (dx:number,dz:number) => drivingHeight(x+dx,z+dz,offset)
@@ -217,7 +217,7 @@ export function poseCar(car:import('./drive.ts').Car, elapsed:number, handbrake=
   focus.copy(body.position)
   focus.y += .7
   body.rotation.set(pitch,-yaw,roll,'YXZ')
-  rig.animate(car,elapsed,handbrake)
+  rig.animate(car,elapsed)
   // Leave the contact shadow on the ground, fading and spreading with height.
   const ground = height(0,0), clearance = Math.max(0,car.y-ground)
   shadow.position.y = .044-clearance
