@@ -33,7 +33,9 @@ export function lapSession() {
     tick,times,
     get best(){ return best },
     get number(){ return completed+1 },
-    get elapsed(){ return Math.floor((ticks-startedAt)*dt*1000) }
+    get elapsed(){ return Math.floor((ticks-startedAt)*dt*1000) },
+    // Seconds since the current lap began, to the fraction of a physics step.
+    get clock(){ return (ticks-startedAt)*dt }
   }
 }
 

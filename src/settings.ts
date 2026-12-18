@@ -26,6 +26,7 @@ export function createSettings(hooks:SettingsHooks) {
   const motorVolume = document.querySelector<HTMLInputElement>('#motorVolume')!
   const tyreVolume = document.querySelector<HTMLInputElement>('#tyreVolume')!
   const vibration = document.querySelector<HTMLInputElement>('#vibration')!
+  const ghost = document.querySelector<HTMLInputElement>('#ghost')!
   const shiftTime = document.querySelector<HTMLInputElement>('#shiftTime')!
   const split = document.querySelector('#split')!
   const digitalButton = document.querySelector<HTMLButtonElement>('#digitalMode')!
@@ -121,6 +122,8 @@ export function createSettings(hooks:SettingsHooks) {
     get analog() { return analog },
     // Gamepad vibration strength, 0 to 1.
     get vibration() { return vibration.valueAsNumber/100 },
+    // Show the ghost car replaying the session's best lap.
+    get ghost() { return ghost.checked },
     // Restore the saved controls, cluster mode and surface.
     async load() {
       saved = await loadPreferences()
