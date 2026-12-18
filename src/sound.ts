@@ -1,5 +1,5 @@
 import type { Contact } from './roadside.ts'
-import { speed, wheelTerrain, type Car } from './drive.ts'
+import { speed, wheelGrass, type Car } from './drive.ts'
 import { engines, type Engine, type Pipes } from './engines.ts'
 import { gravel } from './vehicle.ts'
 import { engineVoice } from './engine-voice.ts'
@@ -18,7 +18,7 @@ export type View = {behind:number,side:number}
 
 export function tyreSound(car:Car,paved:boolean) {
   const velocity = speed(car)
-  const road = wheelTerrain(car)
+  const grass = wheelGrass(car)
   let dirt = 0, squeal = 0, loose = 0, turf = 0
   function tyre(angle:number,slip:number,grass:number) {
     const fraction = paved ? grass : 1
@@ -30,10 +30,10 @@ export function tyreSound(car:Car,paved:boolean) {
     loose += fraction
     turf += grass
   }
-  tyre(car.frontSlip,car.frontLeftSlip,road.frontLeft)
-  tyre(car.frontSlip,car.frontRightSlip,road.frontRight)
-  tyre(car.rearSlip,car.leftSlip,road.rearLeft)
-  tyre(car.rearSlip,car.rightSlip,road.rearRight)
+  tyre(car.frontSlip,car.frontLeftSlip,grass.frontLeft)
+  tyre(car.frontSlip,car.frontRightSlip,grass.frontRight)
+  tyre(car.rearSlip,car.leftSlip,grass.rearLeft)
+  tyre(car.rearSlip,car.rightSlip,grass.rearRight)
   return {roll:unit(velocity/28),loose:loose/4,grass:turf/4,dirt:Math.sqrt(dirt/4),squeal:Math.sqrt(squeal/4)}
 }
 

@@ -153,7 +153,7 @@ renderer.setAnimationLoop(time => {
   }
   // Follow the ground, not the car, so a jump lifts the car in the frame.
   const ground = poseCar(drawn,elapsed,input.slide)
-  orbit.update(drawn.x,drawn.z,drawnChase,elapsed,pad,ground,groundHeight,grade)
+  orbit.update({x:drawn.x,z:drawn.z,chase:drawnChase,height:ground},elapsed,{pad,floor:groundHeight,grade})
   camera.updateMatrixWorld()
   const look = camera.matrixWorld.elements
   eye.x = camera.position.x

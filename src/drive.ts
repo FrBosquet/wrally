@@ -1,5 +1,5 @@
 import { halfWidth, shoulder, heading, sample } from './course.ts'
-import { integrate, stationary, gravel, gravity, dt, type Input, type Ground } from './vehicle.ts'
+import { integrate, stationary, gravel, gravity, dt, type Input, type Ground, type WheelGrass } from './vehicle.ts'
 import { resolveRoadside, type Contact } from './roadside.ts'
 import { resolveTrunks } from './trunks.ts'
 import { drivingHeight, grade } from './terrain.ts'
@@ -34,7 +34,8 @@ function centreDistance(index:number, x:number, z:number) {
   return Math.sqrt(nearest)
 }
 
-export function wheelTerrain(c:Car, setup=gravel) {
+// Grass fraction under each wheel: 0 on the road, 1 beyond the shoulder.
+export function wheelGrass(c:Car, setup=gravel):WheelGrass {
   const s = Math.sin(c.yaw), k = Math.cos(c.yaw)
   const half = setup.track/2
   const rear = -setup.wheelbase*setup.frontWeight
@@ -82,7 +83,7 @@ export function step(c:Car, input:Input, setup=gravel, contact?:Contact) {
       ground = {slopeX:below.slopeX,slopeZ:below.slopeZ,load:c.load}
     }
   }
-  integrate(c,input,wheelTerrain(c,setup),setup,ground)
+  integrate(c,input,wheelGrass(c,setup),setup,ground)
 
   resolveRoadside(c,contact)
   resolveTrunks(c,contact)

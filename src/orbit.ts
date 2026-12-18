@@ -4,6 +4,13 @@ const restElevation = Math.atan2(10.5-.7,10.5)
 const restRadius = Math.hypot(10.5-.7,10.5)
 const wrap = (angle:number) => Math.atan2(Math.sin(angle),Math.cos(angle))
 
+// What the camera follows: ground position, chase heading and ground height.
+export type OrbitTarget = { x:number, z:number, chase:number, height?:number }
+type Surface = (x:number,z:number)=>number
+// pad: right stick orbits the camera. floor: ground height, keeps the sightline
+// clear of hillsides. grade: road profile, tilts the view ahead on climbs.
+export type OrbitOptions = { pad?:Gamepad, floor?:Surface, grade?:Surface }
+
 export function orbitCamera(canvas:HTMLCanvasElement,camera:PerspectiveCamera) {
   let climb = 0
   let pointer:number|null = null
@@ -41,8 +48,7 @@ export function orbitCamera(canvas:HTMLCanvasElement,camera:PerspectiveCamera) {
     elevation = restElevation
   }
 
-  function update(x:number,z:number,chase:number,elapsed:number,pad?:Gamepad,
-                  height=0, floor?:(x:number,z:number)=>number, grade?:(x:number,z:number)=>number) {
+  function update({x,z,chase,height=0}:OrbitTarget, elapsed:number, {pad,floor,grade}:OrbitOptions = {}) {
     const horizontal = pad?.axes[2] ?? 0, vertical = pad?.axes[3] ?? 0
     const magnitude = Math.hypot(horizontal,vertical)
     const active = pointer!==null || magnitude>.16
