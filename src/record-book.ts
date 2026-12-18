@@ -1,10 +1,10 @@
 import { formatTime } from './laps.ts'
 import { canKeepRecords, clearRecords, keepRecord, loadRecords } from './record-store.ts'
-import { beats, cleanLaps, recordKey, type CarChoice, type RecordKey, type Records } from './records.ts'
+import { beats, cleanLaps, recordKey, type RecordKey, type Records } from './records.ts'
 
 type Session = Parameters<ReturnType<typeof cleanLaps>>[0]
 
-// The saved best lap for the current surface and engine (#record in the HUD)
+// The saved best lap for the current surface and model (#record in the HUD)
 // and the "Borrar récords" button in the settings panel.
 export function createRecordBook() {
   const row = document.querySelector<HTMLElement>('#record')!
@@ -43,8 +43,8 @@ export function createRecordBook() {
       clear.disabled = !canKeepRecords()
     },
     // Call once per frame after the physics steps, with the setup they used.
-    update(session:Session, paved:boolean, car:CarChoice, now:number) {
-      const key = recordKey(paved ? 'asphalt' : 'gravel',car)
+    update(session:Session, paved:boolean, model:string, now:number) {
+      const key = recordKey(paved ? 'asphalt' : 'gravel',model)
       const lap = laps(session,key)
       if(lap && records && beats(records,key,lap.ms)) save(lap.key,lap.ms,now)
       render(key,now)

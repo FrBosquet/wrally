@@ -8,7 +8,8 @@ import { orbitCamera } from './orbit.ts'
 import { gamepad, readControls } from './controls.ts'
 import { padRumble } from './rumble.ts'
 import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
-import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt, drawPosts } from './scene.ts'
+import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt, drawPosts, ghost as ghostCar, poseGhost } from './scene.ts'
+import { ghostPose, ghostRecorder } from './ghost.ts'
 import { createPosts } from './posts.ts'
 import { dt, start, step, type Car } from './drive.ts'
 import { forwardOf, forwardSpeed, lateralOf, lateralSpeed } from './frame.ts'
@@ -19,6 +20,8 @@ import { createHud } from './hud.ts'
 import { createSettings } from './settings.ts'
 import { createRecordBook } from './record-book.ts'
 import { listenKeys } from './input.ts'
+import { renderQuality } from './render-quality.ts'
+import { setTuftDensity } from './vegetation.ts'
 
 const renderer = new WebGLRenderer({antialias:true})
 // Only static scenery casts into the sun map. The moving car has a contact shadow.
@@ -36,8 +39,9 @@ const camera = new PerspectiveCamera(54,1,.1,500)
 const trails = createTrails(scene)
 const needles = createNeedles(scene)
 const orbit = orbitCamera(renderer.domElement,camera)
+const quality = renderQuality(renderer,{dust:trails.setBudget,tufts:setTuftDensity})
 function resize() {
-  renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+  renderer.setPixelRatio(quality.pixelRatio())
   renderer.setSize(innerWidth,innerHeight)
   camera.aspect = innerWidth/innerHeight
   camera.updateProjectionMatrix()
@@ -46,10 +50,10 @@ resize()
 window.addEventListener('resize',resize)
 
 // The garage module loads on demand (garageLoader below). Startup only needs its
-// dialog element, to know whether it is open, and the engine label in the HUD.
+// dialog element, to know whether it is open, and the model label in the HUD.
 const garageDialog = document.querySelector<HTMLDialogElement>('#garage')!
-const motorButton = document.querySelector<HTMLButtonElement>('#motorButton')!
-const motorLabel = document.querySelector('#currentMotor')!
+const modelButton = document.querySelector<HTMLButtonElement>('#modelButton')!
+const modelLabel = document.querySelector('#currentModel')!
 const garageNotice = document.querySelector<HTMLElement>('#garageNotice')!
 const hud = createHud()
 const audio = drivingAudio()
@@ -62,12 +66,12 @@ const settings = createSettings({
     if(changed) trails.reset(true)
     showAsphalt(paved)
   },
-  engine(engine,config,changed) {
+  model(model,config,changed) {
     if(changed) car.boost = 0
     setExhaust(config)
     audio.pipes(config)
-    motorLabel.textContent = engine.name
-    garage.select(engine,config)
+    modelLabel.textContent = model.name
+    garage.select(model,config)
   }
 })
 await settings.load()
@@ -78,11 +82,14 @@ await records.load()
 // first frames stall the browser while the GPU links shaders.
 stage('Preparando los gráficos',.7)
 await renderer.compileAsync(scene,camera)
+// The ghost stays visible until its programs are compiled, then waits for a best lap.
+ghostCar.visible = false
 captureCoast(renderer)
 // The reflection probe gives the car an environment map, which needs new programs.
 await renderer.compileAsync(scene,camera)
 
 let car = start(), chase = car.yaw, laps = lapSession()
+const ghost = ghostRecorder(), ghostShown = ghostPose()
 const posts = createPosts(), eye = {x:0,z:0,fx:0,fz:0}
 // Draw a blend of the last two physics steps. ?interpolate=0 draws the latest step.
 const interpolate = new URLSearchParams(location.search).get('interpolate')!=='0'
@@ -90,13 +97,13 @@ const before = capture(car,chase,pose()), after = pose(), shown = pose()
 const view:Car = {...car}
 const garage = garageLoader(async () => {
   const {createGarage} = await import('./garage.ts')
-  const built = createGarage(displayCar,shadow,scene.environment,(engine,config)=>settings.chooseEngine(engine,config))
+  const built = createGarage(displayCar,shadow,scene.environment,(model,config)=>settings.chooseModel(model,config))
   // A failed compile only costs a stall on the first open.
   await built.compile(renderer).catch(error => console.warn(error))
   return built
 },{
   busy(loading) {
-    motorButton.setAttribute('aria-busy',String(loading))
+    modelButton.setAttribute('aria-busy',String(loading))
     if(loading) garageNotice.hidden = true
   },
   failed(error,opening) {
@@ -104,8 +111,8 @@ const garage = garageLoader(async () => {
     if(opening) garageNotice.hidden = false
   }
 })
-motorButton.addEventListener('click',() => garage.toggle())
-settings.loadEngine()
+modelButton.addEventListener('click',() => garage.toggle())
+settings.loadModel()
 const idle = start()
 const keys = listenKeys(() => garageDialog.open, action => {
   if(action==='garage') garage.toggle()
@@ -114,6 +121,7 @@ const keys = listenKeys(() => garageDialog.open, action => {
   else {
     if(action==='restart') {
       laps = lapSession()
+      ghost.reset()
       posts.reset()
     }
     car = start(action==='restart' ? 0 : car.index)
@@ -129,6 +137,7 @@ document.addEventListener('visibilitychange',rumble.stop)
 let prev = performance.now(), pending = 0
 renderer.setAnimationLoop(time => {
   hud.frame(time)
+  quality.frame(time,garageDialog.open)
   const elapsed = Math.max(0,Math.min(.1,(time-prev)/1000))
   pending += elapsed
   prev = time
@@ -152,6 +161,7 @@ renderer.setAnimationLoop(time => {
     knock = Math.max(knock,posts.tick(car))
     trails.tick(car,isPaved)
     laps.tick(car)
+    ghost.tick(laps,car)
     landing = Math.max(landing,car.landing)
     // Bias the view toward travel during a slide without flipping in reverse.
     const forward = forwardSpeed(car), sideways = lateralSpeed(car)
@@ -180,6 +190,9 @@ renderer.setAnimationLoop(time => {
   }
   // Follow the ground, not the car, so a jump lifts the car in the frame.
   const ground = poseCar(drawn,elapsed)
+  // The ghost replays at the lap time of the drawn car, which trails the latest step.
+  const replay = laps.clock-(interpolate ? dt-pending : 0)
+  poseGhost(settings.ghost && ghost.pose(replay,ghostShown) ? ghostShown : undefined,drawn,elapsed)
   orbit.update({x:drawn.x,z:drawn.z,chase:drawnChase,height:ground},elapsed,{pad,floor:groundHeight,grade})
   camera.updateMatrixWorld()
   const look = camera.matrixWorld.elements
@@ -189,7 +202,7 @@ renderer.setAnimationLoop(time => {
   eye.fz = -look[10]
   posts.respawn(car,eye)
   drawPosts(posts,interpolate ? pending/dt : 1)
-  records.update(laps,isPaved,setup.engine.id,time)
+  records.update(laps,isPaved,settings.model.id,time)
   hud.update(car,setup,laps)
   renderer.render(scene,camera)
 })

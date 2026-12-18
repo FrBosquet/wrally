@@ -5,9 +5,11 @@ import { buildCoast, drivingHeight, grade, verge } from './terrain.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { axleCentre, imperoUrl, rigImpero, exhaustRig } from './impero.ts'
 import * as T from 'three'
-import { heading, road, halfWidth, shoulder } from './drive.ts'
+import { heading, road, halfWidth, shoulder, start, type Car } from './drive.ts'
+import type { GhostPose } from './ghost.ts'
 import { layout, POST, type Posts } from './posts.ts'
 import { forwardSpeed } from './frame.ts'
+import { gravel } from './vehicle.ts'
 
 export const scene = new T.Scene()
 scene.background = new T.Color(0xa7d7eb)
@@ -166,17 +168,46 @@ const [model,focus] = await Promise.all([
   new GLTFLoader().loadAsync(imperoUrl),plantCoast(scene)
 ])
 export const displayCar = model.scene.clone()
-export const setExhaust = exhaustRig(model.scene)
+const ghostModel = model.scene.clone()
+const driverExhaust = exhaustRig(model.scene)
 const rig = rigImpero(model.scene)
 export const body = rig.body
 scene.add(body)
+
+// The ghost car: an unlit, translucent blue copy that casts and receives no
+// shadow. Its own materials have no 'Tail' name, so rigImpero gives it no lamps.
+const ghostOpacity = .42
+const ghostMaterials = new Map<T.Material,T.MeshBasicMaterial>()
+ghostModel.traverse(part => {
+  if(!(part instanceof T.Mesh)) return
+  const source = part.material as T.MeshStandardMaterial
+  let material = ghostMaterials.get(source)
+  if(!material) {
+    material = new T.MeshBasicMaterial({map:source.map,color:0x8fd3ff,transparent:true,opacity:ghostOpacity,name:'Ghost'})
+    ghostMaterials.set(source,material)
+  }
+  part.material = material
+})
+const ghostExhaust = exhaustRig(ghostModel)
+const ghostRig = rigImpero(ghostModel)
+ghostModel.traverse(part => {
+  if(part instanceof T.Mesh) part.receiveShadow = false
+})
+for(const material of ghostMaterials.values()) material.depthWrite = true
+export const ghost = ghostRig.body
+scene.add(ghost)
+export function setExhaust(pipes:import('./engines.ts').Pipes) {
+  driverExhaust(pipes)
+  ghostExhaust(pipes)
+}
 
 // Capture a single outdoor reflection probe for the car's PBR materials.
 const reflection = new T.WebGLCubeRenderTarget(128)
 export function captureCoast(renderer:T.WebGLRenderer) {
   const probe = new T.CubeCamera(.2,280,reflection)
   probe.position.set(0,grade(0,-18)+1.4,-18)
-  body.visible = false
+  const ghostShown = ghost.visible
+  body.visible = ghost.visible = false
   scene.environment = null
   try {
     probe.update(renderer,scene)
@@ -184,6 +215,7 @@ export function captureCoast(renderer:T.WebGLRenderer) {
     scene.environmentIntensity = .38
   } finally {
     body.visible = true
+    ghost.visible = ghostShown
   }
 }
 
@@ -199,8 +231,9 @@ shadow.rotation.x = -Math.PI/2
 shadow.position.set(-.09,.044,axleCentre+.07)
 body.add(shadow)
 
-let pitch = 0, roll = 0
-export function poseCar(car:import('./drive.ts').Car, elapsed:number) {
+type Tilt = {pitch:number,roll:number}
+// Place a car body on the ground or along its flight, and return the ground height under it.
+function placeBody(target:T.Object3D, car:Car, elapsed:number, tilt:Tilt) {
   const {x,z,yaw,offset} = car
   const s = Math.sin(yaw), k = Math.cos(yaw)
   const height = (dx:number,dz:number) => drivingHeight(x+dx,z+dz,offset)
@@ -208,20 +241,56 @@ export function poseCar(car:import('./drive.ts').Car, elapsed:number) {
   const forward = forwardSpeed(car)
   const targetPitch = car.airborne ? Math.atan2(car.vy,Math.max(3,Math.abs(forward)))
     : Math.atan((height(s,-k)-height(-s,k))/2)
-  const targetRoll = car.airborne ? roll : Math.atan((height(k,s)-height(-k,-s))/2)
+  const targetRoll = car.airborne ? tilt.roll : Math.atan((height(k,s)-height(-k,-s))/2)
   // Ease only out of a flight. Grounded poses track the surface exactly.
-  const ease = car.airborne || Math.abs(targetPitch-pitch)>.02 ? 1-Math.exp(-elapsed*14) : 1
-  pitch += (targetPitch-pitch)*ease
-  roll += (targetRoll-roll)*ease
-  body.position.set(x,car.y,z)
+  const ease = car.airborne || Math.abs(targetPitch-tilt.pitch)>.02 ? 1-Math.exp(-elapsed*14) : 1
+  tilt.pitch += (targetPitch-tilt.pitch)*ease
+  tilt.roll += (targetRoll-tilt.roll)*ease
+  target.position.set(x,car.y,z)
+  target.rotation.set(tilt.pitch,-yaw,tilt.roll,'YXZ')
+  return height(0,0)
+}
+
+const driven:Tilt = {pitch:0,roll:0}
+export function poseCar(car:Car, elapsed:number) {
+  const ground = placeBody(body,car,elapsed,driven)
   focus.copy(body.position)
   focus.y += .7
-  body.rotation.set(pitch,-yaw,roll,'YXZ')
   rig.animate(car,elapsed)
   // Leave the contact shadow on the ground, fading and spreading with height.
-  const ground = height(0,0), clearance = Math.max(0,car.y-ground)
+  const clearance = Math.max(0,car.y-ground)
   shadow.position.y = .044-clearance
   shadow.scale.setScalar(1+.12*clearance)
   shadow.material.opacity = .58*Math.max(.25,1-.3*clearance)
   return ground
+}
+
+// Draw the ghost at a replayed pose, or hide it. It fades as the driven car
+// comes close so it never hides the road ahead of the chase camera.
+const ghostView = start(), ghostTilt:Tilt = {pitch:0,roll:0}
+export function poseGhost(pose:GhostPose|undefined, near:{x:number,z:number}, elapsed:number) {
+  ghost.visible = !!pose
+  if(!pose) return
+  const view = ghostView
+  view.x = pose.x
+  view.y = pose.y
+  view.z = pose.z
+  view.yaw = pose.yaw
+  view.offset = pose.offset
+  view.steer = pose.steer
+  view.pitch = pose.pitch
+  view.roll = pose.roll
+  view.load = pose.load
+  view.vy = pose.vy
+  view.airborne = pose.airborne>.5
+  view.vx = Math.sin(pose.yaw)*pose.forward
+  view.vz = -Math.cos(pose.yaw)*pose.forward
+  // Wheels roll with the road. The ghost never brakes or reverses its lamps.
+  const spin = pose.forward/gravel.wheelRadius
+  view.frontLeftOmega = view.frontRightOmega = view.leftOmega = view.rightOmega = spin
+  view.pressure = view.gas = 0
+  placeBody(ghost,view,elapsed,ghostTilt)
+  ghostRig.animate(view,elapsed)
+  const fade = Math.min(1,Math.max(.25,(Math.hypot(pose.x-near.x,pose.z-near.z)-2)/6))
+  for(const material of ghostMaterials.values()) material.opacity = ghostOpacity*fade
 }

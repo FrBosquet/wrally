@@ -87,18 +87,19 @@ test('a spinning wheel can emit smoke without drawing a stationary streak',()=>{
   assert.equal(tracks.geometry.drawRange.count,0)
 })
 
-// Eight steps at 18 m/s, moved sideways from the centreline of point 144.
+// Eight steps (by default) at 18 m/s, moved sideways from the centreline of point 144.
 // With a zero stride the car keeps its place, and the grass under it.
-function drive(offset:number,paved:boolean,slip=0,stride=.15) {
+function drive(offset:number,paved:boolean,slip=0,stride=.15,budget=1,steps=8) {
   const scene = new Scene()
   const trails = createTrails(scene)
+  trails.setBudget(budget)
   const plume = drawn(scene)[1]
   const car = start(144)
   car.x += offset*Math.cos(car.yaw)
   car.z += offset*Math.sin(car.yaw)
   car.vz = -18
   car.leftSlip = car.rightSlip = car.frontLeftSlip = car.frontRightSlip = slip
-  for(let i=0;i<8;i++) {
+  for(let i=0;i<steps;i++) {
     car.z -= stride
     trails.tick(car,paved)
   }
@@ -171,4 +172,11 @@ test('the dust pool stays bounded and clods fall back to the ground',()=>{
   assert.ok(clods>0)
   trails.update(1.2,720)
   for(let i=0;i<capacity;i++) if(tints.getW(i)) assert.equal(sizes.getX(i),0)
+})
+
+test('a lower dust budget emits fewer, denser puffs over the same distance',()=>{
+  const base = drive(8,false,.4,.15,1,40), reduced = drive(8,false,.4,.15,.4,40)
+  assert.ok(reduced.puffs.length>0)
+  assert.ok(reduced.puffs.length<.6*base.puffs.length,`${reduced.puffs.length} of ${base.puffs.length} puffs`)
+  assert.ok(mean(reduced.puffs,'alpha')>1.3*mean(base.puffs,'alpha'))
 })

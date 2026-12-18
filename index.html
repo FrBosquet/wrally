@@ -75,6 +75,8 @@
     #settings .modes { display:flex; background:#0f1111; margin:9px 14px; padding:3px }
     #settings .modes button { border:0; padding:8px; color:#fff9ed }
     #settings .modes button[aria-pressed=true] { color:#18191a }
+    #settings select { display:block; width:100%; margin:6px 0 2px; padding:6px 8px; font:bold 13px Arial,sans-serif; color:#fff9ed; background:#0f1111; border:1px solid #ffffff30; cursor:pointer }
+    #fps[data-quality]::after { content:' · ' attr(data-quality); color:#ffb98a }
     #storageWarning { display:block; margin:10px 15px }
     #storageWarning[hidden] { display:none }
     #gauges { display:none }
@@ -89,15 +91,15 @@
       section.analog { width:42vw }
       body:has(.analog) #settings { max-height:max(120px,calc(92vh - 195px - 21vw)) }
     }
-    /* The engine garage loads on demand (garage.css). Its button and notice are always shown. */
-    #motorButton { display:flex; align-items:center; gap:9px; background:#18191ada; position:fixed; right:3%; top:calc(4% + 92px); font-size:13px }
-    #motorButton:hover { background:#312924 }
-    #motorButton[aria-busy=true] { cursor:progress }
-    #motorButton svg { width:21px; fill:none; stroke:#ffb98a; stroke-width:1.6 }
-    #motorButton kbd { margin:0; font: bold 11px Arial }
+    /* The model garage loads on demand (garage.css). Its button and notice are always shown. */
+    #modelButton { display:flex; align-items:center; gap:9px; background:#18191ada; position:fixed; right:3%; top:calc(4% + 92px); font-size:13px }
+    #modelButton:hover { background:#312924 }
+    #modelButton[aria-busy=true] { cursor:progress }
+    #modelButton svg { width:21px; fill:none; stroke:#ffb98a; stroke-width:1.6 }
+    #modelButton kbd { margin:0; font: bold 11px Arial }
     #garageNotice { position:fixed; right:3%; top:calc(4% + 138px); margin:0; max-width:min(260px,94vw); background:#18191ada; padding:8px 12px; border-left:5px solid #ff4624; font-size:12px }
-    @media(max-width:620px) { #motorButton { top:calc(4% + 147px) } #garageNotice { top:calc(4% + 193px) } }
-    body:has(details[open]) :is(#motorButton,#garageNotice) { display:none }
+    @media(max-width:620px) { #modelButton { top:calc(4% + 147px) } #garageNotice { top:calc(4% + 193px) } }
+    body:has(details[open]) :is(#modelButton,#garageNotice) { display:none }
     #loading { position:fixed; inset:0; z-index:10; display:grid; place-content:center; justify-items:start; gap:14px; padding:0 8vw;
       background:radial-gradient(circle at 70% 30%,#3a3330,#1b1c1d 70%); transition:opacity .45s }
     #loading.done { opacity:0; pointer-events:none }
@@ -131,15 +133,16 @@
     <button id="asphalt" aria-pressed="false">Asfalto</button>
     <kbd title="Cambiar superficie">T</kbd>
   </div>
-  <button id="motorButton" aria-haspopup="dialog">
-    <svg viewBox="0 0 24 20" aria-hidden="true"><path d="M6 5h10l3 4h3v7h-3v-3h-2v5H9l-3-4H3V7h3zM8 2h7m-3 0v3M1 7v7"/></svg>
-    Motor <span id="currentMotor"></span><kbd>M</kbd>
+  <button id="modelButton" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 20" aria-hidden="true"><path d="M2 14v-3l3-1 3-4h8l4 4 2 1v3h-2M6 14h11M7 10h12M11 6v4"/><circle cx="6" cy="14.5" r="2"/><circle cx="18" cy="14.5" r="2"/></svg>
+    Modelo <span id="currentModel"></span><kbd>M</kbd>
   </button>
   <p id="garageNotice" role="alert" hidden>No se ha podido cargar el garaje. Pulsa M para volver a intentarlo.</p>
   <dialog id="garage" aria-labelledby="garageTitle">
     <div id="bench">
-      <header><h1 id="garageTitle">Motor</h1><h2>McMillan Impero</h2></header>
-      <div id="choices" role="group" aria-label="Motorización"></div>
+      <header><h1 id="garageTitle">Modelo</h1><h2>McMillan Impero</h2></header>
+      <div id="choices" role="group" aria-label="Modelo"></div>
+      <p id="modelInfo"><b id="modelEngine"></b> <span id="modelDescription"></span></p>
       <div id="peaks">
         <div>Par máximo<output id="nm"></output><span id="nmRpm"></span></div>
         <div>Potencia máxima<output id="cv"></output><span id="cvRpm"></span></div>
@@ -157,7 +160,7 @@
       </div>
       <footer><button id="resume">Volver a pista <kbd>M</kbd></button></footer>
     </div>
-    <div id="showroom"><div>McMillan<b>Impero</b></div><p>Arrastra para girar el coche</p></div>
+    <div id="showroom"><div>McMillan<b id="modelName">Impero</b></div><p>Arrastra para girar el coche</p></div>
   </dialog>
   <details>
     <summary>Cuadro, sonido y ayudas</summary>
@@ -168,6 +171,16 @@
       <button type="button" id="analogMode" aria-pressed="false">Analógico</button>
     </div>
     <span id="storageWarning" hidden>El navegador no permite guardar los ajustes.</span>
+    <h3>Gráficos</h3>
+    <label for="quality">Calidad
+      <em>Automática baja la resolución, el polvo y la hierba cuando el equipo no llega a la frecuencia de la pantalla.</em>
+      <select id="quality">
+        <option value="auto" selected>Automática</option>
+        <option value="high">Alta</option>
+        <option value="medium">Media</option>
+        <option value="low">Baja</option>
+      </select>
+    </label>
     <h3>Sonido</h3>
     <label for="motorVolume">Motor <output for="motorVolume">65 %</output>
       <input id="motorVolume" type="range" value="65">
@@ -179,6 +192,10 @@
     <label for="vibration">Vibración <output for="vibration">80 %</output>
       <em>Golpes, aterrizajes, roces y ABS.</em>
       <input id="vibration" type="range" value="80">
+    </label>
+    <h3>Carrera</h3>
+    <label><input id="ghost" type="checkbox" checked> Coche fantasma
+      <em>Repite tu mejor vuelta de la sesión.</em>
     </label>
     <h3>Conducción</h3>
     <label for="steeringAssist">Contravolante <output for="steeringAssist">100 %</output>

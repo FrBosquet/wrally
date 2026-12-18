@@ -40,6 +40,14 @@ The simulation always advances in fixed 1/120 s steps. Each frame draws the car 
 
 To compare, open the page with `?interpolate=0` (for example `http://localhost:5173/?interpolate=0`). The car and camera then jump to the latest step on every frame, as before.
 
+## Render quality
+
+**Calidad** in the settings panel is **Automática** by default. [Quality.ts](src/quality.ts) watches the time between frames in one-second windows and estimates the display's refresh rate from the fastest frames (never assuming less than 60 Hz). Two windows in a row with more than 10% of frames late by a quarter of a refresh step down one level. After eight calm seconds it tries the next level up; a level that fails such a probe waits twice as long before the next try, up to about four minutes, so a machine on the edge settles instead of flickering. Long single frames (tab switches, shader compiles) and frames while the garage is open are not judged. **Alta**, **Media** and **Baja** fix the level. The choice is kept in `localStorage`, apart from the driver preferences, and the HUD shows the level after the FPS counter.
+
+[Render-quality.ts](src/render-quality.ts) applies the levels: render resolution (down to half the device pixel ratio, upscaled by the browser), the dust emission budget and the density of the grass tufts. None of them builds a new shader, so a change costs one canvas resize. Shadows stay on at every level: the sun map is drawn once, and turning off the receivers would recompile the scene's shaders.
+
+To try it as a slow machine, open the page with `?load=12`: every frame then busy-waits 12 ms at full resolution, scaled by the pixels drawn. Set `wrallyLoad` in the console to change the load while driving.
+
 ## Handling
 
 The 120 Hz simulation uses four wheel contacts and rear-wheel drive with a sprung body. Edit the gravel preset in [vehicle.ts](src/vehicle.ts) to tune the car. Its comments describe each group of parameters: shifting, brakes and ABS, steering rates, slide recovery and the drive cap. [Drive.ts](src/drive.ts) handles course progress and recovery.
@@ -53,17 +61,21 @@ The 120 Hz simulation uses four wheel contacts and rear-wheel drive with a sprun
 
 The scenery is still provisional. See [the plan](docs/PLAN.md) and [the visual target](docs/concepts/README.md).
 
-## Engine selection
+## Model selection
 
-Press **M** or click **Motor** to pause and inspect the Impero. Drag to rotate the preview and move the pointer over the full-load curves to read torque and metric horsepower at a given rpm. Press **M** or Escape to return. IndexedDB remembers the engine and each engine's exhaust configuration.
+Press **M** or click **Modelo** to pause and pick an Impero. Each model shows its engine, a short description, peak torque and power, and the full-load curves. Drag to rotate the preview and move the pointer over the curves to read torque and metric horsepower at a given rpm. Press **M** or Escape to return. IndexedDB remembers the model and each model's exhaust configuration. **Restablecer ajustes** goes back to the Impero 2.0 with factory exhausts.
 
-| Engine | Peak torque | Peak power | Default exhaust |
-| --- | ---: | ---: | --- |
-| 2.0 I4 | 235 Nm | 190 CV | Left, 114 mm |
-| 2.8 I6 | 310 Nm | 239 CV | Both sides, 100 mm |
-| 2.0 I4 Turbo | 370 Nm | 290 CV | Left, 130 mm |
+| Model | Engine | Peak torque | Peak power | Default exhaust |
+| --- | --- | ---: | ---: | --- |
+| Impero 2.0 | 2.0 I4 | 235 Nm | 190 CV | Left, 114 mm |
+| Impero 2.8 | 2.8 I6 | 310 Nm | 239 CV | Both sides, 100 mm |
+| Impero RS | 2.0 I4 Turbo | 370 Nm | 290 CV | Left, 130 mm |
 
-[Engine presets](src/engines.ts) drive both the chart and simulation. The turbo curve assumes steady full throttle. Boost builds from 1,750 to 3,500 rpm with a 0.32 s spool time constant and decays faster on lift. All three share the gearbox, mass and tyres. The I6 keeps its twin outlets. The fours allow left, right or twin outlets. The outlet side pans the exhaust sound, and wider pipes sound louder and darker.
+Each model is a JSON spec in [the Impero specs folder](cars/mcmillan/1986%20Impero/specs/) (`impero-2.0.json`, `impero-2.8.json`, `impero-rs.json`) with an `id` that matches the file name, the display `name`, a Spanish `description` for the garage and the `engine` it uses from the [engine catalogue](src/engines.ts). [models.ts](src/models.ts) imports the files, validates them and lists them in garage order. Unknown fields are rejected, so wheels, looks, suspension or weight get a typed field there when a model first needs to differ in them. Until then all models share the baseline car. To add a model, add its spec file and its import in models.ts. `npm test` fails if the two disagree.
+
+The engine presets drive both the chart and simulation, and the sound follows the model's engine. The turbo curve assumes steady full throttle. Boost builds from 1,750 to 3,500 rpm with a 0.32 s spool time constant and decays faster on lift. All three share the gearbox, mass and tyres. The exhaust is edited per model and starts from its engine's factory layout. The I6 keeps its twin outlets. The fours allow left, right or twin outlets. The outlet side pans the exhaust sound, and wider pipes sound louder and darker.
+
+Preferences saved when the garage picked engines (format version 1) load as the matching model: the I4 as the Impero 2.0, the I6 as the Impero 2.8 and the turbo as the Impero RS, each with its exhaust settings.
 
 ## Vehicle baseline
 
@@ -92,7 +104,7 @@ Standard-mapped pads with rumble motors vibrate through the Gamepad API's `dual-
 - Landings thump mainly on the heavy motor and grow with the touchdown closing speed. A gentle settle over a crest stays faint, and the big jump on the sea straight lands near full strength.
 - Scraping along a wall and ABS intervention add a light, short buzz that renews while it lasts.
 
-A playing effect is not restarted on every frame. Only a clearly stronger event replaces it. Vibration stops when the pad disconnects, the window loses focus or the engine dialog opens. Set **Vibración** under **Mando** in **Cuadro, sonido y ayudas** from 0% (off) to 100%. The default is 80%.
+A playing effect is not restarted on every frame. Only a clearly stronger event replaces it. Vibration stops when the pad disconnects, the window loses focus or the garage opens. Set **Vibración** under **Mando** in **Cuadro, sonido y ayudas** from 0% (off) to 100%. The default is 80%.
 
 Browser support, according to MDN's compatibility data in December 2026: Chrome, Edge and other Chromium-based browsers support `dual-rumble`, and Safari supports it from 16.4. Firefox does not implement `playEffect`, so pads never vibrate there. Browsers without the API ignore vibration. The pad must also have rumble motors and a driver that exposes them, and some Bluetooth pads on some platforms do not.
 
@@ -102,12 +114,20 @@ Click or press a key to unlock Web Audio, including when driving with a gamepad.
 
 Choose **Digital** or **Analógico** in **Cuadro, sonido y ayudas**. The left analog dial shows thousands of rpm and the right dial shows km/h. Both layouts include gear, brake pressure and ABS status. IndexedDB stores the dashboard, surface, audio levels, vibration strength, driving aids and brake settings per browser origin in the wrally database. If storage is unavailable, the controls still work for the current page.
 
+### Saved preferences format
+
+The settings live in one record under the key `driver` in the `preferences` object store. Its shape is `{version, model, pipes, paved, analog, controls}`, where `model` is a model id, `pipes` holds the exhaust settings edited per model id, and `controls` maps each settings input id to a number (slider) or a boolean (checkbox). The record's `version` is independent of the IndexedDB database version, which only changes with the object stores. Records saved before versioning have no `version` field and the same shape as version 1, so they are read as version 1. Version 1 stored `engine` and exhaust settings by engine id; the step to version 2 replaces them with the model that uses each engine.
+
+[`src/preference-schema.ts`](src/preference-schema.ts) holds the pure logic, with no DOM or storage. On load it runs the migration steps from the record's version to the current one, then validates field by field: an unknown model, an exhaust layout or diameter the garage cannot produce, a non-boolean flag or a control that is neither a finite number nor a boolean falls back to its default while the rest is kept. A record that is not an object, has a bad version, fails a migration or comes from a newer build is ignored, and the defaults apply. Loading never writes, so a newer build's record stays until the player changes a setting in the older build, which then overwrites it with its own version.
+
+To change the format, append a pure step to `migrations` that turns a record of the previous version into the new shape, update `DriverPreferences` and `validate`, and add a test that loads a record of the previous version. The current version is `migrations.length + 1`. Never edit or remove a step that has shipped.
+
 ## Lap records
 
-The HUD shows **Récord**, the best lap saved in this browser for the current surface and engine, under the running lap time. Switching surface or engine shows that combination's record, or a dash if there is none yet. A lap that beats it is saved at once and the row reads **Nuevo récord** for a few seconds. The per-session **Mejor** highlight in the lap list is unchanged and resets with Enter.
+The HUD shows **Récord**, the best lap saved in this browser for the current surface and model, under the running lap time. Switching surface or model shows that combination's record, or a dash if there is none yet. A lap that beats it is saved at once and the row reads **Nuevo récord** for a few seconds. The per-session **Mejor** highlight in the lap list is unchanged and resets with Enter.
 
-- Records are keyed by surface and engine, the two choices that change lap times by design. The exhaust layout and diameter only change the sound and the model, so all exhaust setups share a record. The driving aids and brake settings are continuous sliders; keying by them would split records into countless near-identical buckets, so they are not part of the key either.
-- Only laps driven entirely with one surface and engine count. A lap that spans a surface toggle (T) or an engine change in the garage still appears in the lap list but is never saved as a record. Changing either on the grid, before the car first moves, is fine.
+- Records are keyed by surface and model, the two choices that change lap times by design. The exhaust layout and diameter only change the sound and the looks, so all exhaust setups share a record. The driving aids and brake settings are continuous sliders; keying by them would split records into countless near-identical buckets, so they are not part of the key either.
+- Only laps driven entirely with one surface and model count. A lap that spans a surface toggle (T) or a model change in the garage still appears in the lap list but is never saved as a record. Changing either on the grid, before the car first moves, is fine.
 - **Borrar récords** in **Cuadro, sonido y ayudas** clears every record after a second click to confirm. **Restablecer ajustes** leaves records alone: they are results, not settings.
 - If IndexedDB is unavailable, the game runs as usual, the record row stays hidden and the storage warning in the settings panel explains why.
 
@@ -117,13 +137,13 @@ Records share the `wrally` database (version 1) and its `preferences` object sto
 {
   "version": 1,
   "best": {
-    "gravel/i4": {"ms": 61234, "date": "2026-12-18T10:00:00.000Z"},
-    "asphalt/turbo": {"ms": 51890, "date": "2026-12-18T10:12:41.512Z"}
+    "gravel/impero-2.0": {"ms": 61234, "date": "2026-12-18T10:00:00.000Z"},
+    "asphalt/impero-rs": {"ms": 51890, "date": "2026-12-18T10:12:41.512Z"}
   }
 }
 ```
 
-Keys are `<surface>/<engine>`, with `gravel` or `asphalt` and an engine id from [engines.ts](src/engines.ts). `recordKey()` and the `CarChoice` type in [records.ts](src/records.ts) are the only places that tie records to the engine, so they can key by car model instead once the engine selector becomes a model selector. `ms` is the lap time in whole milliseconds and `date` is when it was set, as an ISO 8601 string. [Records.ts](src/records.ts) holds the pure logic: keys, comparison, validation and migration. Invalid entries are dropped on load, and anything unreadable loads as no records. A value whose `version` is newer than the game understands is neither shown nor overwritten until the driver clears the records. To change the format, append a migration step to `recordMigrations`, which raises the version. [Record-store.ts](src/record-store.ts) reads and writes the value; each save reads and writes in one transaction, so a better time set in another tab is kept.
+Keys are `<surface>/<model>`, with `gravel` or `asphalt` and a model id from [models.ts](src/models.ts). `ms` is the lap time in whole milliseconds and `date` is when it was set, as an ISO 8601 string. [Records.ts](src/records.ts) holds the pure logic: keys, comparison, validation and migration. Invalid entries are dropped on load, and anything unreadable loads as no records. A value whose `version` is newer than the game understands is neither shown nor overwritten until the driver clears the records. To change the format, append a migration step to `recordMigrations`, which raises the version. [Record-store.ts](src/record-store.ts) reads and writes the value; each save reads and writes in one transaction, so a better time set in another tab is kept.
 
 ## Regenerating the car
 

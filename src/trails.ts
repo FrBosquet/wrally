@@ -90,6 +90,9 @@ export function createTrails(scene:T.Scene) {
   ] as const
   const wheels = contacts.map(w=>({...w,last:new T.Vector3(),edge:new T.Vector3(),alpha:0,travel:0}))
   let nextMark = 0, nextCloud = 0
+  // Share of the full dust emission, lowered by the render quality. Fewer,
+  // denser puffs keep the cloud's look with less blended overdraw.
+  let budget = 1, thicken = 1
   plume.visible = false
   const pos = new T.Vector3(), edge = new T.Vector3(), tint = [0,0,0]
 
@@ -140,14 +143,14 @@ export function createTrails(scene:T.Scene) {
       // Grass gives way at lower slip: rolling through it already churns earth.
       const churn = clamp(skid+turf*(.25+skid))
       const emission = loose*(.26+.26*churn)+turf*(.12+.1*churn)+(1-loose)*smoke*.19
-      const spacing = .58-.15*loose-.2*turf
+      const spacing = (.58-.15*loose-.2*turf)/budget
       wheel.travel = emission>.005 ? wheel.travel+activity*dt : 0
       if(wheel.travel>spacing) {
         wheel.travel %= spacing
         const strength = clamp((activity-1.6)/(13-5*loose-3*turf))
         const n = emit(x,pos.y+.17,z), cloud = particles[n]
         cloud.life = .55+.38*Math.random()+churn*.26+.6*loose+.35*turf
-        cloud.alpha = emission*strength
+        cloud.alpha = Math.min(1,emission*strength*thicken)
         cloud.dx = car.vx*.12+Math.random()*1.7-.85
         cloud.dz = car.vz*.12+Math.random()*1.7-.85
         cloud.lift = .48+Math.random()*.75+.44*loose-.12*turf
@@ -158,7 +161,7 @@ export function createTrails(scene:T.Scene) {
         tints.setXYZW(n,tint[0],tint[1],tint[2],0)
         tints.needsUpdate = true
         // Clods of earth and torn grass arc up off the tread and drop back.
-        if(Math.random()<.45*turf*(.35+churn)) {
+        if(Math.random()<.45*turf*(.35+churn)/budget) {
           const m = emit(x,pos.y+.08,z), bit = particles[m]
           bit.life = .45+.3*Math.random()
           bit.alpha = .95*clamp(strength*2)
@@ -234,5 +237,10 @@ export function createTrails(scene:T.Scene) {
     plume.visible = visible
     if(visible) centres.needsUpdate = sizes.needsUpdate = true
   }
-  return {tick,update,reset}
+  // Emit this share (0 to 1] of the full dust.
+  function setBudget(share:number) {
+    budget = Math.min(1,Math.max(.1,share))
+    thicken = 1/Math.sqrt(budget)
+  }
+  return {tick,update,reset,setBudget}
 }

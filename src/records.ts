@@ -1,17 +1,13 @@
-import { engines, type EngineId } from './engines.ts'
+import { models } from './models.ts'
 
-// Best laps kept across visits: one per surface and engine, the two choices that
-// change lap times by design. The exhaust only changes the sound and the model,
-// and the driving aids are sliders that would split records into countless
+// Best laps kept across visits: one per surface and car model, the two choices
+// that change lap times by design. The exhaust only changes the sound and the
+// looks, and the driving aids are sliders that would split records into countless
 // near-identical buckets, so neither is part of the key.
 // This module is pure: record-store.ts reads and writes it in IndexedDB.
 export type Surface = 'gravel'|'asphalt'
-// The car choice a record belongs to: the engine for now. When the engine
-// selector becomes a model selector, point these two lines at the model id and
-// its list, and add a migration step that renames the stored keys.
-export type CarChoice = EngineId
-const carChoices = Object.keys(engines) as CarChoice[]
-export type RecordKey = `${Surface}/${CarChoice}`
+// A surface and a model id from models.ts.
+export type RecordKey = `${Surface}/${string}`
 export type LapRecord = {ms:number, date:string}
 export type Records = Partial<Record<RecordKey,LapRecord>>
 type Value = Record<string,unknown>
@@ -23,10 +19,10 @@ export const recordMigrations:Migration[] = []
 export const recordsVersion = recordMigrations.length+1
 
 export const recordKeys:RecordKey[] = (['gravel','asphalt'] as const).flatMap(surface =>
-  carChoices.map(car => recordKey(surface,car)))
+  models.map(model => recordKey(surface,model.id)))
 
-export function recordKey(surface:Surface, car:CarChoice):RecordKey {
-  return `${surface}/${car}`
+export function recordKey(surface:Surface, model:string):RecordKey {
+  return `${surface}/${model}`
 }
 
 function isObject(value:unknown):value is Value {
@@ -81,9 +77,9 @@ export function withRecord(records:Records, key:RecordKey, lap:LapRecord):Record
 type Session = {readonly times:readonly {ms:number}[], readonly elapsed:number}
 
 // Follows the lap session frame by frame and returns each newly completed lap
-// that was driven entirely with one surface and engine, with that key. Call it
+// that was driven entirely with one surface and model, with that key. Call it
 // after the frame's physics steps, with the key those steps used. A lap that
-// spans a surface toggle or a car change never counts as a record.
+// spans a surface toggle or a model change never counts as a record.
 export function cleanLaps() {
   let session:Session|undefined, key:RecordKey|undefined, mixed = false
   let seen:object|undefined
