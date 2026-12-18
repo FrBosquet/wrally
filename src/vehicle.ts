@@ -1,4 +1,4 @@
-import { baseline, boostTarget, torqueAt } from './engines.ts'
+import { baseline, boostTarget, torqueAt, type Engine } from './engines.ts'
 import { forwardSpeed, lateralSpeed } from './frame.ts'
 export { torqueAt } from './engines.ts'
 // SI units, except engine speed (rpm) and ratios. Positive yaw turns right.
@@ -70,6 +70,44 @@ export const asphalt = {
   cornerDamping: .56, lockDamping: 4.2
 }
 export type Setup = typeof gravel
+
+// Tyre compounds on each surface. The baseline car has the right tyre for either
+// one: dirt tyres match it on gravel and road tyres match it on asphalt. The wrong
+// tyre grips less and builds lateral force later. Grass is loose, so it follows gravel.
+type TyreFit = Pick<Setup,'surfaceGrip'|'grassGrip'|'frontResponse'|'rearResponse'>
+const fit = ({surfaceGrip,grassGrip,frontResponse,rearResponse}:Setup):TyreFit => ({surfaceGrip,grassGrip,frontResponse,rearResponse})
+export const tyres = {
+  road: {
+    gravel: {surfaceGrip:.8, grassGrip:.64, frontResponse:7, rearResponse:8.9},
+    asphalt: {...fit(asphalt), grassGrip:.64}
+  },
+  dirt: {
+    gravel: fit(gravel),
+    asphalt: {surfaceGrip:1.08, grassGrip:gravel.grassGrip, frontResponse:9.5, rearResponse:13}
+  }
+} satisfies Record<string,Record<'gravel'|'asphalt',TyreFit>>
+export type TyreId = keyof typeof tyres
+
+export type Chassis = {
+  // Kerb mass in kg, its fraction on the front axle and the centre of gravity height in metres.
+  mass:number, frontWeight:number, cgHeight:number
+  // Spring and damper rates in roll and pitch, as multiples of the baseline car.
+  stiffness:number, damping:number
+}
+
+// The baseline car on a surface with a model's engine, chassis and tyres.
+export function setupFor(model:{engine:Engine,chassis:Chassis,tyres:TyreId}, paved:boolean):Setup {
+  const base = paved ? asphalt : gravel
+  const {mass,frontWeight,cgHeight,stiffness,damping} = model.chassis
+  const heft = mass/base.mass
+  return {
+    ...base, ...tyres[model.tyres][paved ? 'asphalt' : 'gravel'], engine:model.engine,
+    mass, frontWeight, cgHeight,
+    yawInertia:base.yawInertia*heft, rollInertia:base.rollInertia*heft, pitchInertia:base.pitchInertia*heft,
+    rollStiffness:base.rollStiffness*stiffness, pitchStiffness:base.pitchStiffness*stiffness, diveStiffness:base.diveStiffness*stiffness,
+    rollDamping:base.rollDamping*damping, pitchDamping:base.pitchDamping*damping, diveDamping:base.diveDamping*damping
+  }
+}
 export const dt = 1/120
 export type Input = { throttle:number, steer:number, slide:boolean, analogBrake?:boolean }
 export const gravity = 9.81

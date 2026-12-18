@@ -10,7 +10,7 @@ import { gamepad, readControls } from './controls.ts'
 import { navigate, padPresses, type MenuPress } from './menu-pad.ts'
 import { padRumble } from './rumble.ts'
 import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
-import { displayCar, shadow, setExhaust, captureCoast, exhaustTips, openDoor, scene, poseCar, showAsphalt, drawPosts, ghost as ghostCar, poseGhost } from './scene.ts'
+import { displayCar, shadow, setExhaust, setLook, captureCoast, exhaustTips, openDoor, scene, poseCar, showAsphalt, drawPosts, ghost as ghostCar, poseGhost } from './scene.ts'
 import { ghostPose, ghostRecorder } from './ghost.ts'
 import { createPosts } from './posts.ts'
 import { dt, start, step, type Car } from './drive.ts'
@@ -65,19 +65,20 @@ const hud = createHud()
 const audio = drivingAudio()
 const rumble = padRumble()
 const settings = createSettings({
-  volume: (motor,tyres) => audio.volume(motor,tyres),
+  volume: (motor,tyres,music) => audio.volume(motor,tyres,music),
   abs: enabled => hud.abs(enabled),
-  analog: enabled => hud.analog(enabled),
   surface(paved,changed) {
     if(changed) trails.reset(true)
     showAsphalt(paved)
   },
-  model(model,config,changed) {
+  model(model,changed) {
     if(changed) car.boost = 0
-    setExhaust(config)
-    audio.pipes(config)
+    setExhaust(model.exhaust)
+    setLook(model)
+    audio.pipes(model.exhaust)
+    hud.analog(model.dashboard==='analog')
     modelLabel.textContent = model.name
-    garage.select(model,config)
+    garage.select(model)
   }
 })
 await settings.load()
@@ -103,7 +104,7 @@ const before = capture(car,chase,pose()), after = pose(), shown = pose()
 const view:Car = {...car}
 const garage = garageLoader(async () => {
   const {createGarage} = await import('./garage.ts')
-  const built = createGarage(displayCar,shadow,scene.environment,(model,config)=>settings.chooseModel(model,config))
+  const built = createGarage(displayCar,shadow,scene.environment,model=>settings.chooseModel(model))
   // A failed compile only costs a stall on the first open.
   await built.compile(renderer).catch(error => console.warn(error))
   return built
@@ -215,7 +216,7 @@ renderer.setAnimationLoop(time => {
     audio.update(idle,isPaved,undefined,setup.engine)
     if(paused==='garage') garage.render(renderer)
     else {
-      // The track stands still behind the menu, with any new surface or dashboard.
+      // The track stands still behind the menu, with any new surface.
       hud.hints(!!pad,audio.active)
       hud.update(car,setup,laps)
       records.show(isPaved,settings.model.id,time)

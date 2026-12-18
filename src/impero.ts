@@ -1,6 +1,8 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { gravel } from './vehicle.ts'
 import { inReverse, type Car } from './drive.ts'
+import type { CarModel, KitPart } from './models.ts'
 
 export const imperoUrl = new URL('../cars/mcmillan/1986 Impero/models/impero.glb',import.meta.url).href
 export const axleCentre = gravel.wheelbase*(gravel.frontWeight-.5)
@@ -276,4 +278,101 @@ export function exhaustRig(model:T.Object3D) {
     })
   }
   return {fit,tips}
+}
+
+// The material with the plain cream of the sheet's body and rims.
+const creamName = 'F4E4C9'
+const paintNames = [creamName,'DoorPaint','Bonnet']
+const rimNames = [creamName,'C3B39C','CFBFA7','413B39','887969','Rim','Hub']
+const wheelNames = ['Wheel_FL','Wheel_FR','Wheel_RL','Wheel_RR']
+const kitNodes:Record<KitPart,readonly string[]> = {
+  flares:['Kit_Arch_FL','Kit_Arch_FR','Kit_Arch_RL','Kit_Arch_RR','Kit_Sill_L','Kit_Sill_R'],
+  spoiler:['Spoiler'],
+  mudflaps:['Mudflap_FL','Mudflap_FR','Mudflap_RL','Mudflap_RR'],
+  cage:['RollCage']
+}
+// Without flares, pull the bumpers and wheels in to meet the narrow body.
+const narrow = {nodes:['Kit_Bumper_Front','Kit_Bumper_Rear','Splitter'], scale:.91, tuck:.08}
+
+// Dirt tyres add two staggered rows of angled lugs to the smooth exported tyre.
+// The wheel turns about x, has a 310 mm radius and is 232 mm wide.
+const rubberName = '1F2026'
+function lugs() {
+  const blocks:T.BufferGeometry[] = []
+  const perRow = 16
+  for(const side of [-1,1]) for(let i=0;i<perRow;i++) {
+    const block = new T.BoxGeometry(.1,.028,.042)
+    block.rotateY(side*.45)
+    block.translate(side*.056,.306,0)
+    block.rotateX((i+(side>0 ? .5 : 0))*2*Math.PI/perRow)
+    blocks.push(block)
+  }
+  return mergeGeometries(blocks)
+}
+
+// Returns a function that dresses this copy of the car as a model. The copy gets
+// its own paint and rim materials, so other copies keep theirs. The ghost has
+// neither, so only its parts change. Call it before rigImpero, which moves the
+// wheels out of the model.
+export function lookRig(model:T.Object3D) {
+  const node = (name:string)=>{
+    const part = model.getObjectByName(name)
+    if(!part) throw new Error('Missing Impero part '+name)
+    return part
+  }
+  const wheels = wheelNames.map(node)
+  const kit = Object.entries(kitNodes).map(([id,names])=>({id:id as KitPart,parts:names.map(node)}))
+  const trim = narrow.nodes.map(node)
+  function own(roots:readonly T.Object3D[],names:readonly string[],skip:readonly T.Object3D[] = []) {
+    const copies = new Map<T.Material,{material:T.MeshStandardMaterial,base:T.Color}>()
+    const visit = (part:T.Object3D)=>{
+      if(skip.includes(part)) return
+      if(part instanceof T.Mesh && names.includes(part.material.name)) {
+        let copy = copies.get(part.material)
+        if(!copy) {
+          const material = part.material.clone() as T.MeshStandardMaterial
+          copy = {material,base:material.color.clone()}
+          copies.set(part.material,copy)
+        }
+        part.material = copy.material
+      }
+      part.children.forEach(visit)
+    }
+    roots.forEach(visit)
+    return [...copies.values()]
+  }
+  const paint = own([model],paintNames,wheels), rims = own(wheels,rimNames)
+  // Scaling by the ratio to the exported cream keeps the shading baked into the textures.
+  const cream = paint.find(({material})=>material.name===creamName)?.base
+  const ratio = new T.Color()
+  function tint(materials:typeof paint,hex:string) {
+    if(!cream) return
+    ratio.set(hex)
+    ratio.setRGB(ratio.r/cream.r,ratio.g/cream.g,ratio.b/cream.b)
+    for(const {material,base} of materials) material.color.copy(base).multiply(ratio)
+  }
+  const tread = lugs()
+  const treads = wheels.map(wheel=>{
+    let rubber:T.Mesh|undefined
+    wheel.traverse(part=>{
+      if(part instanceof T.Mesh && (!rubber || part.material.name===rubberName)) rubber = part
+    })
+    const mesh = new T.Mesh(tread,rubber?.material)
+    mesh.name = 'Tread'
+    wheel.add(mesh)
+    return mesh
+  })
+  let tucked = 0
+  return ({look,tyres}:Pick<CarModel,'look'|'tyres'>)=>{
+    for(const mesh of treads) mesh.visible = tyres==='dirt'
+    tint(paint,look.paint)
+    tint(rims,look.rims)
+    for(const {id,parts} of kit) for(const part of parts) part.visible = look.kit.includes(id)
+    const wide = look.kit.includes('flares')
+    for(const part of trim) part.scale.x = wide ? 1 : narrow.scale
+    // Move by the difference: rigImpero resets the wheel positions when it adds the hubs.
+    const tuck = wide ? 0 : narrow.tuck
+    wheels.forEach((wheel,i)=>{ wheel.position.x += (i%2 ? -1 : 1)*(tuck-tucked) })
+    tucked = tuck
+  }
 }

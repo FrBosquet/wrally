@@ -1,4 +1,3 @@
-import type { Layout, Pipes } from './engines.ts'
 import { defaultModel, modelById, modelForEngine } from './models.ts'
 
 // The saved driver preferences after migration and validation: every field is
@@ -6,10 +5,7 @@ import { defaultModel, modelById, modelForEngine } from './models.ts'
 export type DriverPreferences = {
   // A model id from models.ts.
   model:string
-  // Exhaust settings edited in the garage, by model id.
-  pipes:Partial<Record<string,Pipes>>
   paved:boolean
-  analog:boolean
   // Settings form values by input id: numbers for sliders, booleans for checkboxes.
   controls:Record<string,number|boolean>
 }
@@ -25,19 +21,17 @@ export type Migration = (record:StoredRecord) => StoredRecord
 // version 1 shape, so they are read as version 1.
 export const migrations:readonly Migration[] = [
   // 1 → 2: the garage picks a model instead of an engine.
-  engineToModel
+  engineToModel,
+  // 2 → 3: the model sets the dashboard and the exhaust.
+  dropModelTraits
 ]
 
 export const preferencesVersion = migrations.length+1
 
-// Frozen because it is shared: copy pipes or controls before changing them.
+// Frozen because it is shared: copy controls before changing them.
 export const defaultPreferences:DriverPreferences = Object.freeze({
-  model:defaultModel.id, pipes:Object.freeze({}), paved:false, analog:false, controls:Object.freeze({})
+  model:defaultModel.id, paved:false, controls:Object.freeze({})
 })
-
-// The garage's exhaust diameter slider range, in millimetres.
-const diameter = {min:80, max:140}
-const layouts:readonly Layout[] = ['left','right','dual']
 
 const isRecord = (value:unknown):value is StoredRecord =>
   typeof value==='object' && value!==null && !Array.isArray(value)
@@ -58,29 +52,19 @@ function engineToModel(record:StoredRecord):StoredRecord {
   return next
 }
 
+// Version 2 stored the driver's choice of dashboard and the exhaust settings edited per model.
+function dropModelTraits({analog:_, pipes:__, ...record}:StoredRecord):StoredRecord {
+  return record
+}
+
 // Runs the steps that take a record from its version to the latest one.
 export function migrate(record:StoredRecord, version:number, steps:readonly Migration[] = migrations):StoredRecord {
   for(let v = version; v<=steps.length; v++) record = steps[v-1]!(record)
   return record
 }
 
-function validPipes(value:unknown):Pipes|undefined {
-  if(!isRecord(value)) return
-  const {layout, diameter:size} = value
-  if(!layouts.includes(layout as Layout)) return
-  if(typeof size!=='number' || !Number.isFinite(size) || size<diameter.min || size>diameter.max) return
-  return {layout:layout as Layout, diameter:size}
-}
-
 // Keeps each field that is valid and falls back to its default otherwise.
 export function validate(record:StoredRecord):DriverPreferences {
-  const pipes:DriverPreferences['pipes'] = {}
-  if(isRecord(record.pipes)) {
-    for(const [id,config] of Object.entries(record.pipes)) {
-      const valid = validPipes(config)
-      if(isModelId(id) && valid) pipes[id] = valid
-    }
-  }
   const controls:DriverPreferences['controls'] = {}
   if(isRecord(record.controls)) {
     for(const [id,value] of Object.entries(record.controls)) {
@@ -89,9 +73,7 @@ export function validate(record:StoredRecord):DriverPreferences {
   }
   return {
     model:isModelId(record.model) ? record.model : defaultPreferences.model,
-    pipes,
     paved:typeof record.paved==='boolean' ? record.paved : defaultPreferences.paved,
-    analog:typeof record.analog==='boolean' ? record.analog : defaultPreferences.analog,
     controls
   }
 }

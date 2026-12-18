@@ -2,5 +2,10 @@
   "id": "impero-2.8",
   "name": "Impero 2.8",
   "description": "Seis en línea con más par desde abajo. Suave, lleno y con doble salida de escape.",
-  "engine": "i6"
+  "engine": "i6",
+  "exhaust": {"layout": "dual", "diameter": 100},
+  "dashboard": "analog",
+  "tyres": "road",
+  "chassis": {"mass": 1190, "frontWeight": 0.57, "cgHeight": 0.48, "stiffness": 1.25, "damping": 1.15},
+  "look": {"paint": "#1d4a3a", "rims": "#d5d7da", "kit": ["flares"]}
 }

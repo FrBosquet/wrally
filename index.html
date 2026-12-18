@@ -51,7 +51,7 @@
     button[aria-pressed=true] { color:#18191a; background:#ffb98a }
     button:focus-visible { outline:2px solid white }
     kbd { align-self:center; border:1px solid #fff9ed88; border-radius:3px; padding:2px 5px; margin:0 6px }
-    /* The pause menu. Its dashboard stays in view behind it, so the settings show live. */
+    /* The pause menu. The track stays in view behind it, so a new surface shows live. */
     #pause { position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; box-sizing:border-box; border:0; margin:0; padding:4vh 4vw; background:#0f11118c; color:#fff9ed }
     #pause::backdrop { background:none }
     body:has(#pause[open]) > footer { visibility:hidden }
@@ -140,7 +140,7 @@
     <div id="bench">
       <header><h1 id="garageTitle">Modelo</h1><h2>McMillan Impero</h2></header>
       <div id="choices" role="group" aria-label="Modelo"></div>
-      <p id="modelInfo"><b id="modelEngine"></b> <span id="modelDescription"></span></p>
+      <p id="modelInfo"><b id="modelEngine"></b> <b id="modelChassis"></b></p>
       <div id="peaks">
         <div>Par máximo<output id="nm"></output><span id="nmRpm"></span></div>
         <div>Potencia máxima<output id="cv"></output><span id="cvRpm"></span></div>
@@ -149,16 +149,9 @@
         <figcaption>Plena carga · RPM × 1000</figcaption>
         <svg id="chart" viewBox="0 0 360 174" role="img" aria-label="Curvas de par en Nm y potencia en CV"></svg>
       </figure>
-      <div id="pipes">
-        <h2>Escape</h2>
-        <select id="layout" aria-label="Disposición del escape">
-          <option value="left">Izquierdo</option><option value="right">Derecho</option><option value="dual">Doble lateral</option>
-        </select>
-        <label>Diámetro<input id="diameter" type="range" min="80" max="140" step="2"><output id="mm"></output></label>
-      </div>
       <footer><button id="resume">Volver a pista <kbd>M</kbd></button></footer>
     </div>
-    <div id="showroom"><div>McMillan<b id="modelName">Impero</b></div><p>Arrastra para girar el coche</p></div>
+    <div id="showroom"><div>McMillan<b id="modelName">Impero</b><span id="modelDescription"></span></div><p>Arrastra para girar el coche</p></div>
   </dialog>
   <dialog id="pause" aria-labelledby="pauseTitle">
     <div id="pausePanel">
@@ -177,11 +170,6 @@
       <button type="button" id="gravel" aria-pressed="true">Tierra</button>
       <button type="button" id="asphalt" aria-pressed="false">Asfalto</button>
     </div>
-    <h3>Cuadro de instrumentos</h3>
-    <div class="modes" role="group" aria-label="Cuadro de instrumentos">
-      <button type="button" id="digitalMode" aria-pressed="true">Digital</button>
-      <button type="button" id="analogMode" aria-pressed="false">Analógico</button>
-    </div>
     <span id="storageWarning" hidden>El navegador no permite guardar los ajustes.</span>
     <h3>Gráficos</h3>
     <label for="quality">Calidad
@@ -199,6 +187,9 @@
     </label>
     <label for="tyreVolume">Ruedas e impactos <output for="tyreVolume">75 %</output>
       <input id="tyreVolume" type="range" value="75">
+    </label>
+    <label for="musicVolume">Música <output for="musicVolume">40 %</output>
+      <input id="musicVolume" type="range" value="40">
     </label>
     <h3>Mando</h3>
     <label for="vibration">Vibración <output for="vibration">80 %</output>

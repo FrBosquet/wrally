@@ -6,8 +6,8 @@ import {
 } from '../src/preference-schema.ts'
 
 const driver:DriverPreferences = {
-  model:'impero-rs', pipes:{'impero-rs':{layout:'right',diameter:136}, 'impero-2.0':{layout:'dual',diameter:90}},
-  paved:true, analog:true,
+  model:'impero-rs',
+  paved:true,
   controls:{motorVolume:40, tyreVolume:75, vibration:0, steeringAssist:60, bias:58, abs:false, assist:true}
 }
 
@@ -17,11 +17,11 @@ const engineDriver = {
   paved:true, analog:true, controls:driver.controls
 }
 
-test('a record saved before versioning loads as the matching model with its exhaust',()=>{
+test('a record saved before versioning loads as the matching model',()=>{
   assert.deepEqual(readPreferences(structuredClone(engineDriver)),driver)
-  // Older saves could omit the engine and pipes; they still get the Impero 2.0 and its stock exhaust.
+  // Older saves could omit the engine and pipes; they still get the Impero 2.0.
   assert.deepEqual(readPreferences({paved:false, analog:true, controls:{abs:true}}),
-    {...defaultPreferences, analog:true, controls:{abs:true}})
+    {...defaultPreferences, controls:{abs:true}})
 })
 
 test('version 1 engines map to the Impero that uses them',()=>{
@@ -29,12 +29,16 @@ test('version 1 engines map to the Impero that uses them',()=>{
   for(const [engine,model] of [['i4','impero-2.0'],['i6','impero-2.8'],['turbo','impero-rs']]) {
     const loaded = readPreferences({version:1, engine, pipes, paved:false, analog:false, controls:{}})
     assert.equal(loaded?.model,model)
-    assert.deepEqual(loaded?.pipes,{
-      'impero-2.0':{layout:'right',diameter:120}, 'impero-2.8':{layout:'dual',diameter:100}, 'impero-rs':{layout:'left',diameter:96}
-    })
+    assert.ok(loaded && !('pipes' in loaded),'the model sets the exhaust')
   }
-  // An unknown engine falls back to the default model; its exhaust is dropped with it.
+  // An unknown engine falls back to the default model.
   assert.deepEqual(readPreferences({version:1, engine:'v12', pipes:{v12:{layout:'dual',diameter:100}}}),defaultPreferences)
+})
+
+test('version 2 loads without its dashboard and exhaust choices, which now come from the model',()=>{
+  const pipes = {'impero-rs':{layout:'right',diameter:136}}
+  assert.deepEqual(readPreferences({...driver, version:2, analog:true, pipes}),driver)
+  assert.deepEqual(migrate({paved:true, analog:true, pipes},2),{paved:true})
 })
 
 test('the current version round-trips',()=>{
@@ -57,27 +61,18 @@ test('malformed fields fall back to their defaults and the rest is kept',()=>{
   const loaded = readPreferences({
     version:preferencesVersion,
     model:'impero-v12',
-    pipes:{
-      'impero-2.8':{layout:'dual', diameter:104},
-      'impero-2.0':{layout:'center', diameter:100},
-      'impero-rs':{layout:'left', diameter:400},
-      'impero-v12':{layout:'dual', diameter:100},
-      constructor:{layout:'left', diameter:100}
-    },
     paved:'yes',
-    analog:1,
     controls:{motorVolume:50, tyreVolume:'loud', vibration:NaN, abs:true, assist:null}
   })
   assert.deepEqual(loaded,{
-    model:'impero-2.0', pipes:{'impero-2.8':{layout:'dual', diameter:104}}, paved:false, analog:false,
+    model:'impero-2.0', paved:false,
     controls:{motorVolume:50, abs:true}
   })
-  assert.deepEqual(readPreferences({version:preferencesVersion, pipes:[], controls:'all'}),defaultPreferences)
+  assert.deepEqual(readPreferences({version:preferencesVersion, controls:'all'}),defaultPreferences)
 })
 
 test('the defaults are frozen so loaded preferences cannot change them',()=>{
   assert.ok(Object.isFrozen(defaultPreferences))
-  assert.ok(Object.isFrozen(defaultPreferences.pipes))
   assert.ok(Object.isFrozen(defaultPreferences.controls))
 })
 
@@ -104,7 +99,7 @@ test('migration steps run in order from the record version',()=>{
 
 test('a future migration step upgrades older records on load',()=>{
   const steps = [renameBias]
-  const old = {paved:true, analog:false, model:'impero-2.8', controls:{bias:62, abs:true}}
+  const old = {paved:true, model:'impero-2.8', controls:{bias:62, abs:true}}
   const upgraded = {...defaultPreferences, paved:true, model:'impero-2.8', controls:{abs:true, brakeBias:62}}
   assert.deepEqual(readPreferences(old,steps),upgraded,'unversioned records start at version 1')
   assert.deepEqual(readPreferences({...old, version:1},steps),upgraded)

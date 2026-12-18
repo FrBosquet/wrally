@@ -52,7 +52,7 @@ test('exhaust diameter changes preserve symmetric outlet centres',()=>{
   body.add(left)
   const configure = exhaustRig(body).fit
   const right = defined(body.getObjectByName('ExhaustRight'))
-  configure(engines.i6.pipes)
+  configure({layout:'dual',diameter:100})
   for(const pipe of [left,right]) {
     assert.ok(pipe.visible)
     const tip = pipe.localToWorld(new Vector3(-.46,.244,2.169))
@@ -62,6 +62,6 @@ test('exhaust diameter changes preserve symmetric outlet centres',()=>{
   }
   configure({layout:'right',diameter:80})
   assert.ok(!left.visible && right.visible)
-  configure(engines.i4.pipes)
+  configure({layout:'left',diameter:114})
   assert.ok(left.visible && !right.visible)
 })

@@ -1,7 +1,7 @@
 import './garage.css'
 import * as T from 'three'
-import { curve, type Engine, type Layout, type Pipes } from './engines.ts'
-import { exhaustRig } from './impero.ts'
+import { curve, type Engine } from './engines.ts'
+import { exhaustRig, lookRig } from './impero.ts'
 import { models, type CarModel } from './models.ts'
 
 const element = (id:string)=>document.getElementById(id)!
@@ -52,13 +52,14 @@ function plot(engine:Engine) {
   }
 }
 
+const tyreNames = {road:'Neumáticos de asfalto',dirt:'Neumáticos de tierra'}
+const kilos = (n:number)=>n.toLocaleString('es-ES').replace(/^(\d)(\d{3})$/,'$1.$2')+' kg'
+
 // The model garage dialog and its rotating preview of the car. main.ts loads
 // this module on demand through garage-loader.ts.
 export function createGarage(car:T.Group,ground:T.Mesh<T.BufferGeometry,T.Material>,environment:T.Texture|null,
-                             change:(model:CarModel,pipes?:Pipes)=>void) {
+                             change:(model:CarModel)=>void) {
   const dialog = element('garage') as HTMLDialogElement
-  const layout = element('layout') as HTMLSelectElement
-  const diameter = element('diameter') as HTMLInputElement
   const area = element('showroom')
   const preview = new T.Scene()
   preview.background = new T.Color(0x303236)
@@ -77,7 +78,7 @@ export function createGarage(car:T.Group,ground:T.Mesh<T.BufferGeometry,T.Materi
   shadow.scale.setScalar(1)
   shadow.position.set(0,.01,0)
   preview.add(car,shadow,floor,light,rim,new T.HemisphereLight(0xfffaff,0xd4cdd0,1.4))
-  const pipes = exhaustRig(car).fit
+  const pipes = exhaustRig(car).fit, dress = lookRig(car)
   let active:CarModel, angle = .34
   let pointerX = 0
   area.onpointerdown = e=>{
@@ -95,26 +96,22 @@ export function createGarage(car:T.Group,ground:T.Mesh<T.BufferGeometry,T.Materi
     const data = figures.get(model.engine)!
     name.textContent = model.name
     button.append(name,`${data.power} CV · ${data.torque} Nm`)
-    button.setAttribute('aria-describedby','modelInfo')
+    button.setAttribute('aria-describedby','modelInfo modelDescription')
     button.onclick = ()=>{ if(model!==active) change(model) }
     element('choices').append(button)
     return {model,button}
   })
-  function select(model:CarModel,config:Pipes) {
+  function select(model:CarModel) {
     if(active?.engine!==model.engine) plot(model.engine)
     active = model
     for(const entry of buttons) entry.button.setAttribute('aria-pressed',String(model===entry.model))
     element('modelEngine').textContent = `${model.engine.name} · ${model.engine.cylinders} cilindros`
+    element('modelChassis').textContent = `${kilos(model.chassis.mass)} · ${tyreNames[model.tyres]}`
     element('modelDescription').textContent = model.description
     element('modelName').textContent = model.name
-    layout.value = config.layout
-    layout.disabled = model.engine.id==='i6'
-    diameter.value = String(config.diameter)
-    element('mm').textContent = diameter.value+' mm'
-    pipes(config)
+    pipes(model.exhaust)
+    dress(model)
   }
-  const edit = ()=>change(active,{layout:layout.value as Layout,diameter:diameter.valueAsNumber})
-  layout.onchange = diameter.oninput = edit
   // Closing from here goes straight back to the track. Escape leaves no return
   // value, which goes back to the pause menu.
   function toggle() {
