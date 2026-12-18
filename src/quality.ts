@@ -7,6 +7,11 @@
 // the fastest frames seen recently (never assumed slower than 60 Hz). A window
 // with many slow frames is overloaded: two in a row step the level down.
 //
+// A few slow frames every second barely move the average, yet show as constant
+// stutter. When they persist, the controller tries the level below. If that does
+// not at least halve them, drawing is not the cause (another program is busy, for
+// example), so it returns to the sharper level and leaves them alone for a while.
+//
 // Under vsync a fast machine and a barely fast enough one both show one frame
 // per refresh, so headroom cannot be read from frame times. Instead, after a
 // long calm spell the controller probes the next level up. A probe that fails
@@ -25,6 +30,14 @@ export type QualityTuning = {
   downShare:number
   // ...and this many overloaded windows in a row step the level down.
   downWindows:number
+  // A window stutters with at least this many slow frames...
+  stutterFrames:number
+  // ...and this many stuttering windows in a row try the next level down.
+  stutterWindows:number
+  // Windows to judge whether the lower level cured the stutter...
+  trialWindows:number
+  // ...and to ignore stutter for when it did not.
+  stutterRest:number
   // A window is calm at or below this share of slow frames...
   calmShare:number
   // ...and this many calm windows in a row probe the next level up.
@@ -53,6 +66,10 @@ export const defaultTuning:QualityTuning = {
   slowRatio:1.25,
   downShare:.1,
   downWindows:2,
+  stutterFrames:2,
+  stutterWindows:6,
+  trialWindows:5,
+  stutterRest:60,
   calmShare:.04,
   upWindows:8,
   probeWindows:10,
@@ -85,6 +102,12 @@ export function qualityController(tuning:Partial<QualityTuning> = {}) {
   let overloaded = 0, calm = 0, held = 0
   let probing = false
   let pauses = 0
+  // Stuttering windows in a row, and the slow frames in them.
+  let stutters = 0, stutterSlow = 0
+  // Windows left to ignore stutter.
+  let rest = 0
+  // While a lower level is on trial: the slow frames per window it has to halve.
+  let trial = 0, trialSlow = 0
 
   function restartWindow() {
     elapsed = count = 0
@@ -92,10 +115,11 @@ export function qualityController(tuning:Partial<QualityTuning> = {}) {
   function interrupt() {
     restartWindow()
     warmup = t.warmupWindows
-    overloaded = calm = 0
+    overloaded = calm = stutters = stutterSlow = 0
   }
   function change(next:number, probe:boolean) {
     level = next
+    trial = trialSlow = 0
     probing = probe
     held = 0
     interrupt()
@@ -106,6 +130,12 @@ export function qualityController(tuning:Partial<QualityTuning> = {}) {
     scratch.set(intervals.subarray(0,n))
     const sorted = scratch.subarray(0,n).sort()
     return sorted[Math.floor(n*.1)]
+  }
+
+  // A step down soon after a probe up means that probe failed.
+  function stepDown() {
+    if(probing && held<=t.probeWindows) backoff[level] = Math.min(t.maxBackoff,backoff[level]*2)
+    change(level-1,false)
   }
 
   // Judge a finished window. Returns true when the level changed.
@@ -127,10 +157,31 @@ export function qualityController(tuning:Partial<QualityTuning> = {}) {
     overloaded = share>t.downShare ? overloaded+1 : 0
     calm = share<=t.calmShare ? calm+1 : 0
     if(overloaded>=t.downWindows && level>0) {
-      if(probing && held<=t.probeWindows) backoff[level] = Math.min(t.maxBackoff,backoff[level]*2)
-      change(level-1,false)
+      stepDown()
       return true
     }
+    if(trial) {
+      trialSlow += slow
+      if(held<t.trialWindows) return false
+      const cured = trialSlow/held<=trial/2
+      trial = trialSlow = 0
+      if(!cured) {
+        change(level+1,false)
+        rest = t.stutterRest
+        return true
+      }
+    }
+    if(rest>0) rest--
+    else if(slow>=t.stutterFrames && level>0) {
+      stutters++
+      stutterSlow += slow
+      if(stutters>=t.stutterWindows) {
+        const before = stutterSlow/stutters
+        stepDown()
+        trial = before
+        return true
+      }
+    } else stutters = stutterSlow = 0
     if(level<top && calm>=t.upWindows*backoff[level+1]) {
       change(level+1,true)
       return true
@@ -166,7 +217,7 @@ export function qualityController(tuning:Partial<QualityTuning> = {}) {
     // Jump to a level, as when the player fixes the quality, and forget failed probes.
     reset(next = top) {
       backoff.fill(1)
-      pauses = 0
+      pauses = rest = 0
       change(Math.max(0,Math.min(top,next)),false)
     }
   }

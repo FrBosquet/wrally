@@ -184,6 +184,40 @@ test('without vsync, frame times are judged the same way',()=>{
   assert.equal(quality.level,3)
 })
 
+// A 100 Hz display that shows a share of the frames one refresh late.
+const hz100 = 10
+function stuttering(shareAt:(level:number)=>number) {
+  let owed = 0
+  return (level:number) => {
+    owed += shareAt(level)
+    if(owed<1) return 7
+    owed--
+    return 17
+  }
+}
+
+test('constant light stutter steps down to the level that cures it',()=>{
+  for(const late of [.026,.05,.08]) {
+    const quality = qualityController()
+    const run = simulate(quality,300,hz100,stuttering(level => level===3 ? late : 0))
+    assert.equal(run.changes[0]?.level,2,`${late*100} % late`)
+    assert.ok(run.changes[0].at<9,`stepped down after ${run.changes[0].at} s`)
+    for(const change of run.changes) assert.ok(change.level>=2)
+    assert.ok(share(run,2)>.75,`${late*100} % late: ${share(run,2)}`)
+  }
+})
+
+test('stutter that a lower level does not cure keeps the sharp image',()=>{
+  for(const late of [.026,.05,.08]) {
+    const quality = qualityController()
+    // Another program causes it, so every level stutters the same.
+    const run = simulate(quality,600,hz100,stuttering(() => late))
+    assert.ok(run.changes.length>0)
+    for(const change of run.changes) assert.ok(change.level>=2)
+    assert.ok(share(run,3)>.85,`${late*100} % late: ${share(run,3)}`)
+  }
+})
+
 test('reset jumps to a level and clears failed probes',()=>{
   const quality = qualityController()
   quality.reset(1)
