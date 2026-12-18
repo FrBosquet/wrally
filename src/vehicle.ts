@@ -14,7 +14,54 @@ export const gravel = {
   counterSteer: .78, recoveryDrive: .48,
   straightDrive: .88, ...baseline, finalDrive: 4.15, gears: [3.35,2.37,1.78,1.38,1.04],
   wheelRadius: .315, shiftRpm: 7000, shiftTime: .15,
-  rollingDrag: .3, linearDrag: .006, aeroDrag: .00072
+  rollingDrag: .3, linearDrag: .006, aeroDrag: .00072,
+  // Shifts read the lower of driven wheel rpm and road speed rpm times this
+  // margin, so wheelspin cannot trigger an upshift. Downshift below this
+  // fraction of shiftRpm in the lower gear.
+  shiftSpinMargin: 1.16, downshiftRpm: .78,
+  // Slipping clutch: rpm added above idle per unit of throttle at launch.
+  launchRpm: 1350,
+  // Turbo boost time constants (s) while it builds and while it decays.
+  boostRise: .32, boostFall: .11,
+  // Throttle smoothing rate (1/s) for digital input.
+  throttleResponse: 8,
+  // Viscous diff torque cap (N m).
+  diffLockLimit: 450,
+  // Total service brake force as a fraction of the car's weight.
+  brakeForce: .92,
+  // Brake assist lowers the pressure ceiling by this fraction at full cornering.
+  cornerBrakeCut: .40,
+  // Service brake released on each axle at full slide severity, and extra
+  // rear release at full cornering.
+  slideFrontRelease: .62, slideRearRelease: .9, cornerRearRelease: .35,
+  // Handbrake force at the rear contact patches (N).
+  handbrakeForce: 11000,
+  // ABS releases torque once braking slip passes absSlip, losing absRelease
+  // of the torque per unit of excess slip, above absMinSpeed (m/s).
+  absSlip: .13, absRelease: 7, absMinSpeed: 2,
+  // Below this total speed (m/s) a held brake stops the car or selects reverse.
+  stopSpeed: .10,
+  // Reverse drive: grip fraction cap and force (N) that fades with speed squared.
+  reverseDrive: .9, reverseForce: 4800, reverseFade: 40,
+  // Steering rates (1/s) winding on, releasing and catching a slide.
+  steerRate: 4.5, steerReturn: 12, catchRate: 12, catchRateGain: 12,
+  // Steering range shrinks by 1/(1+steerSpeedFalloff*speed^2).
+  steerSpeedFalloff: .0028,
+  // Lateral speed (m/s) at which opposite lock gets full counter-steer help.
+  counterSlideSpeed: 4,
+  // Slide severity grows from zero at slideAngle to one at
+  // slideAngle+slideAngleRange (rad of body slip).
+  slideAngle: .12, slideAngleRange: .4,
+  // Rate (1/s) at which the recovery aid fades after the catch is released.
+  recoveryFade: 1.9,
+  // The straight-line drive cap fades as rear slip angle grows from
+  // driveSlipAngle over driveSlipRange (rad). Steering or yaw lowers that cap
+  // by up to turnReserve. In a full slide drive is capped at slideDrive.
+  driveSlipAngle: .09, driveSlipRange: .12, turnReserve: .10, slideDrive: 1.12,
+  // Rear load shifted to the outer wheel per radian of roll, and its cap.
+  rollTransfer: 3, rollTransferLimit: .55,
+  // Cap on the pitch load transfer, as a fraction of the supported weight.
+  pitchTransferLimit: .25
 }
 // Same car and drivetrain. The paved surface builds lateral force sooner.
 export const asphalt = {
@@ -45,7 +92,7 @@ function engine(c:State, u:number, p:Setup) {
   const shaft = Math.abs(c.leftOmega+c.rightOmega)*.5*p.finalDrive*30/Math.PI
   // Use driven wheel rpm for shifts, with a road speed floor to reject wheelspin.
   const road = Math.abs(u)*p.finalDrive*30/(Math.PI*p.wheelRadius)
-  const rpm = Math.min(shaft,road*1.16)
+  const rpm = Math.min(shaft,road*p.shiftSpinMargin)
   // The clutch stays open while the next gear engages. No drive torque
   // reaches the wheels and engine speed moves towards the new ratio.
   if(c.shift>0) c.shift = Math.max(0,c.shift-dt)
@@ -53,28 +100,28 @@ function engine(c:State, u:number, p:Setup) {
     c.shiftFrom = c.rpm
     c.gear++
     c.shift = p.shiftTime
-  } else if(c.gear && road*p.gears[c.gear-1] < p.shiftRpm*.78) {
+  } else if(c.gear && road*p.gears[c.gear-1] < p.shiftRpm*p.downshiftRpm) {
     c.shiftFrom = c.rpm
     c.gear--
     c.shift = p.shiftTime
   }
   const ratio = p.gears[c.gear]
-  const launch = p.idleRpm+Math.abs(c.gas)*1350
+  const launch = p.idleRpm+Math.abs(c.gas)*p.launchRpm
   const engaged = Math.max(launch,shaft*ratio)
   c.rpm = c.shift>0 ? engaged+(c.shiftFrom-engaged)*Math.min(1,c.shift/p.shiftTime) : engaged
   const target = p.engine.boost ? boostTarget(c.rpm)*Math.max(0,c.gas) : 0
-  c.boost += (target-c.boost)*dt/(target>c.boost ? .32 : .11)
+  c.boost += (target-c.boost)*dt/(target>c.boost ? p.boostRise : p.boostFall)
   if(c.shift>0) return 0
   return torqueAt(c.rpm,p,c.boost)*ratio*p.finalDrive/p.wheelRadius
 }
 
 // Release brake torque as measured braking slip approaches lock-up.
 function absTorque(c:State,p:Setup,torque:number,slip:number,speed:number) {
-  if(!p.abs || !torque || Math.abs(speed)<2) return torque
-  const excess = -Math.sign(speed)*slip-.13
+  if(!p.abs || !torque || Math.abs(speed)<p.absMinSpeed) return torque
+  const excess = -Math.sign(speed)*slip-p.absSlip
   if(excess<=0) return torque
   c.absActive = true
-  return torque*Math.max(0,1-7*excess)
+  return torque*Math.max(0,1-p.absRelease*excess)
 }
 
 // Independent wheel spin, longitudinal slip and ABS, with shared rack angle.
@@ -109,7 +156,7 @@ function rearAxle(c:State, p:Setup, u:number, drive:number, brake:number, handbr
   for(let i=0;i<6;i++) {
     c.leftSlip = (c.leftOmega*radius-left)/Math.max(3,Math.abs(left))
     c.rightSlip = (c.rightOmega*radius-right)/Math.max(3,Math.abs(right))
-    const lock = clamp((c.leftOmega-c.rightOmega)*p.diffLock,450)
+    const lock = clamp((c.leftOmega-c.rightOmega)*p.diffLock,p.diffLockLimit)
     for(let sign=1; sign>=-1; sign-=2) {
       const slip = sign>0 ? c.leftSlip : c.rightSlip
 
@@ -137,20 +184,20 @@ export function integrate(c:State, input:Input, terrain=onRoad, p=gravel, ground
   const u = c.vx*s-c.vz*k, v = c.vx*k+c.vz*s
   const speed = Math.abs(u)
   const frontArm = p.wheelbase*(1-p.frontWeight), rearArm = p.wheelbase*p.frontWeight
-  const counter = input.steer*c.rearSlip>0 ? Math.min(1,Math.abs(v)/4) : 0
+  const counter = input.steer*c.rearSlip>0 ? Math.min(1,Math.abs(v)/p.counterSlideSpeed) : 0
   const slip = Math.atan2(v,Math.max(3,speed))
-  const severity = Math.min(1,Math.max(0,(Math.abs(slip)-.12)/.4))
+  const severity = Math.min(1,Math.max(0,(Math.abs(slip)-p.slideAngle)/p.slideAngleRange))
   const catchInput = counter*severity*Math.abs(input.steer)
   // Fade the assist after release so the rear does not snap back under power.
-  c.recovery = Math.max(catchInput,c.recovery*(1-dt*1.9))
+  c.recovery = Math.max(catchInput,c.recovery*(1-dt*p.recoveryFade))
   // Steering boost is independent of the yaw and torque recovery aid.
   const boost = counter*p.steeringAssist
   const steeringRange = p.maxSteer+(p.counterSteer-p.maxSteer)*boost*severity
-  const target = input.steer*steeringRange/(1+.0028*u*u*(1-boost))
+  const target = input.steer*steeringRange/(1+p.steerSpeedFalloff*u*u*(1-boost))
   // Build steering progressively on key-down and release it quickly.
   const winding = Math.abs(target)>Math.abs(c.steer)
-  const rate = winding ? 4.5 : 12
-  const boostedRate = counter>0 ? 12+12*catchInput : rate
+  const rate = winding ? p.steerRate : p.steerReturn
+  const boostedRate = counter>0 ? p.catchRate+p.catchRateGain*catchInput : rate
   c.steer += (target-c.steer)*dt*(rate+(boostedRate-rate)*p.steeringAssist)
   const a = Math.sin(c.steer), b = Math.cos(c.steer)
   const frontV = v+frontArm*c.turn
@@ -166,13 +213,13 @@ export function integrate(c:State, input:Input, terrain=onRoad, p=gravel, ground
     ? p.diveStiffness*c.pitch+p.diveDamping*c.pitchRate
     : p.pitchStiffness*c.pitch+p.pitchDamping*c.pitchRate
   const frontLoad = support*(p.frontWeight-climb*p.cgHeight/p.wheelbase)
-    -clamp(pitchMoment/p.wheelbase,support*.25)
+    -clamp(pitchMoment/p.wheelbase,support*p.pitchTransferLimit)
   const grass = (frontGrass+rearGrass)/2
   const gripLoss = p.surfaceGrip-p.grassGrip
   const power = engine(c,u,p)
   // A press that started as braking stays a brake until fully released.
   // Check total speed so a sideways slide cannot select reverse.
-  const stopped = Math.hypot(u,v)<.10
+  const stopped = Math.hypot(u,v)<p.stopSpeed
   if(input.throttle>=0) c.brakeHeld = false
   else if(!stopped && (u>=0 || c.gas>=0)) c.brakeHeld = true
   const braking = c.brakeHeld || (input.throttle>0 && u<-.15)
@@ -181,7 +228,7 @@ export function integrate(c:State, input:Input, terrain=onRoad, p=gravel, ground
   const demand = braking ? Math.abs(input.throttle) : 0
   const pedal = input.analogBrake ? demand : Math.min(demand,c.pressure+dt/p.brakeRise)
   const corner = Math.min(1,Math.abs(c.steer)*5+Math.abs(c.frontSlip)*2)
-  const ceiling = p.brakeAssist ? 1-.40*corner : 1
+  const ceiling = p.brakeAssist ? 1-p.cornerBrakeCut*corner : 1
   const rolling = u*b+frontV*a
   const split = c.turn*p.track*.5*b
   if(!c.pressure) {
@@ -189,36 +236,36 @@ export function integrate(c:State, input:Input, terrain=onRoad, p=gravel, ground
     c.frontRightOmega = (rolling-split)/p.wheelRadius
   }
   c.pressure = Math.min(pedal,ceiling)
-  const brake = weight*.92*c.pressure
+  const brake = weight*p.brakeForce*c.pressure
   // Back off the service brakes as the car slides across its direction of travel.
   // Limit each axle separately because pitching forward unloads the rear tyres.
   const halfFront = frontLoad*p.frontGrip/2
   const halfRear = (support-frontLoad)*p.rearGrip/2
-  const loadShift = clamp(c.roll*3,.55)
+  const loadShift = clamp(c.roll*p.rollTransfer,p.rollTransferLimit)
   const leftLimit = halfRear*(1+loadShift)*(p.surfaceGrip-gripLoss*terrain.rearLeft)
   const rightLimit = halfRear*(1-loadShift)*(p.surfaceGrip-gripLoss*terrain.rearRight)
   const rearLimit = leftLimit+rightLimit
-  const frontBrake = brake*p.brakeBias*(1-.62*severity)
-  const rearBrake = brake*(1-p.brakeBias)*(1-.9*severity)*(1-.35*corner)
+  const frontBrake = brake*p.brakeBias*(1-p.slideFrontRelease*severity)
+  const rearBrake = brake*(1-p.brakeBias)*(1-p.slideRearRelease*severity)*(1-p.cornerRearRelease*corner)
   const frontResponse = p.frontResponse+(gravel.frontResponse-p.frontResponse)*frontGrass
   const fl = frontWheel(c,p,true,rolling+split,halfFront*(p.surfaceGrip-gripLoss*terrain.frontLeft),frontBrake/2,frontResponse)
   const fr = frontWheel(c,p,false,rolling-split,halfFront*(p.surfaceGrip-gripLoss*terrain.frontRight),frontBrake/2,frontResponse)
   const front = {x:fl.x+fr.x,y:fl.y+fr.y}
   const brakeMoment = (fl.x-fr.x)*b*p.track*.5
   // Smooth digital throttle taps. Braking and handbrake disengage drive.
-  c.gas += (input.throttle-c.gas)*dt*8
+  c.gas += (input.throttle-c.gas)*dt*p.throttleResponse
   if(braking || input.slide) c.gas = 0
   // Reserve lateral grip for corrections. Ease off the torque cap in a slide.
-  const blend = Math.min(1,Math.max(0,(Math.abs(c.rearSlip)-.09)/.12))
-  const reserveGrip = p.straightDrive-.10*Math.min(1,Math.abs(c.turn)*4+Math.abs(c.steer)*6)
+  const blend = Math.min(1,Math.max(0,(Math.abs(c.rearSlip)-p.driveSlipAngle)/p.driveSlipRange))
+  const reserveGrip = p.straightDrive-p.turnReserve*Math.min(1,Math.abs(c.turn)*4+Math.abs(c.steer)*6)
   const reserve = Math.max(0,power-reserveGrip*rearLimit)
   // Keep the rear tyres pulling, but give them room to resist sideways slip.
-  const limited = Math.min(power-reserve*(1-blend),rearLimit*1.12)
+  const limited = Math.min(power-reserve*(1-blend),rearLimit*p.slideDrive)
   const available = power-(power-limited)*p.tractionAssist
   const assisted = available-p.stabilityAssist*c.recovery*Math.max(0,available-p.recoveryDrive*rearLimit)
-  const drive = c.gas*(c.gas>0 ? assisted : Math.min(.9*rearLimit,Math.max(0,4800-40*u*u)))
+  const drive = c.gas*(c.gas>0 ? assisted : Math.min(p.reverseDrive*rearLimit,Math.max(0,p.reverseForce-p.reverseFade*u*u)))
   const rear = rearAxle(c,p,u,drive*p.wheelRadius,
-    (input.slide ? 11000 : rearBrake)*p.wheelRadius,input.slide,
+    (input.slide ? p.handbrakeForce : rearBrake)*p.wheelRadius,input.slide,
     leftLimit,rightLimit,p.rearResponse+(gravel.rearResponse-p.rearResponse)*rearGrass)
 
   const side = front.y*b+front.x*a
