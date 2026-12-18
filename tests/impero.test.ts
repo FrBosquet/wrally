@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Group,Vector3,Mesh,MeshStandardMaterial,Texture,BufferGeometry,Float32BufferAttribute} from 'three'
+import {Group,Vector3,Mesh,MeshBasicMaterial,MeshStandardMaterial,Points,Scene,Texture,BufferGeometry,Float32BufferAttribute} from 'three'
 import type {Color,Object3D,WebGLProgramParametersWithUniforms,WebGLRenderer} from 'three'
 import {imperoUrl,rigImpero,axleCentre,lensMask,lampTarget,lampLevel,brakeThreshold} from '../src/impero.ts'
 import {start,step,dt,speed} from '../src/drive.ts'
+import {createTrails} from '../src/trails.ts'
 import {defined,stub} from './helpers.ts'
 
 test('Impero export keeps all four hubs aligned during steering, spin and body roll',()=>{
@@ -118,4 +119,33 @@ test('The handbrake alone leaves the brake lamps dark; the service brake lights 
   assert.ok(speed(car)>3)
   for(let i=0;i<.3/dt;i++) step(car,{throttle:-1,steer:0,slide:false})
   assert.equal(lampTarget(car.pressure),1)
+})
+
+test('A depth-only copy of each window hides the dust behind it, but not the ground',()=>{
+  const model = new Group()
+  for(const id of ['FL','FR','RL','RR']) {
+    const wheel = new Group()
+    wheel.name = 'Wheel_'+id
+    model.add(wheel)
+  }
+  const pane = (name:string) => new Mesh(new BufferGeometry(),new MeshStandardMaterial({name,transparent:name!=='Paint'}))
+  const panes = [pane('Glass'),pane('Windscreen')], paint = pane('Paint'), ghost = pane('Ghost')
+  model.add(...panes,paint,ghost)
+  rigImpero(model)
+  const scene = new Scene()
+  createTrails(scene)
+  const dust = defined(scene.children.find(part=>part instanceof Points))
+  for(const glass of panes) {
+    assert.equal(glass.material.depthWrite,false)
+    const seal = glass.children[0]
+    assert.ok(seal instanceof Mesh && seal.material instanceof MeshBasicMaterial)
+    assert.equal(seal.geometry,glass.geometry)
+    assert.equal(seal.material.colorWrite,false)
+    assert.equal(seal.material.depthWrite,true)
+    // Opaque objects always draw first, so the seal has to sort with the translucent ones.
+    assert.equal(seal.material.transparent,true)
+    assert.ok(seal.renderOrder>glass.renderOrder && seal.renderOrder<dust.renderOrder)
+  }
+  assert.equal(paint.children.length,0)
+  assert.equal(ghost.children.length,0)
 })

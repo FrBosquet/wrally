@@ -177,12 +177,33 @@ function tailLamps(model:T.Object3D) {
   }
 }
 
+// Glass is translucent, so it does not write depth and dust drawn after it would
+// show inside the cabin. This invisible copy of each pane writes only depth. It
+// draws after every other translucent surface, so the ground and the far panes
+// stay visible through the windows, and before the dust (render order 2).
+export const sealOrder = 1
+function sealGlass(model:T.Object3D) {
+  const panes:T.Mesh[] = []
+  model.traverse(part=>{
+    if(part instanceof T.Mesh && /^(Glass|Windscreen)$/.test(part.material.name)) panes.push(part)
+  })
+  const material = new T.MeshBasicMaterial({transparent:true,colorWrite:false,side:T.DoubleSide,name:'GlassSeal'})
+  material.forceSinglePass = true
+  for(const pane of panes) {
+    const seal = new T.Mesh(pane.geometry,material)
+    seal.name = 'GlassSeal'
+    seal.renderOrder = sealOrder
+    pane.add(seal)
+  }
+}
+
 export function rigImpero(model:T.Group) {
   model.traverse(part=>{
     if(!(part instanceof T.Mesh)) return
     part.receiveShadow = true
     if(part.material.transparent) part.material.depthWrite = false
   })
+  sealGlass(model)
   const lamps = tailLamps(model)
   const body = new T.Group()
   const sprung = new T.Group()
