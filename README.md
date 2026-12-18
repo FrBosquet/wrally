@@ -53,17 +53,21 @@ The 120 Hz simulation uses four wheel contacts and rear-wheel drive with a sprun
 
 The scenery is still provisional. See [the plan](docs/PLAN.md) and [the visual target](docs/concepts/README.md).
 
-## Engine selection
+## Model selection
 
-Press **M** or click **Motor** to pause and inspect the Impero. Drag to rotate the preview and move the pointer over the full-load curves to read torque and metric horsepower at a given rpm. Press **M** or Escape to return. IndexedDB remembers the engine and each engine's exhaust configuration.
+Press **M** or click **Modelo** to pause and pick an Impero. Each model shows its engine, a short description, peak torque and power, and the full-load curves. Drag to rotate the preview and move the pointer over the curves to read torque and metric horsepower at a given rpm. Press **M** or Escape to return. IndexedDB remembers the model and each model's exhaust configuration. **Restablecer ajustes** goes back to the Impero 2.0 with factory exhausts.
 
-| Engine | Peak torque | Peak power | Default exhaust |
-| --- | ---: | ---: | --- |
-| 2.0 I4 | 235 Nm | 190 CV | Left, 114 mm |
-| 2.8 I6 | 310 Nm | 239 CV | Both sides, 100 mm |
-| 2.0 I4 Turbo | 370 Nm | 290 CV | Left, 130 mm |
+| Model | Engine | Peak torque | Peak power | Default exhaust |
+| --- | --- | ---: | ---: | --- |
+| Impero 2.0 | 2.0 I4 | 235 Nm | 190 CV | Left, 114 mm |
+| Impero 2.8 | 2.8 I6 | 310 Nm | 239 CV | Both sides, 100 mm |
+| Impero RS | 2.0 I4 Turbo | 370 Nm | 290 CV | Left, 130 mm |
 
-[Engine presets](src/engines.ts) drive both the chart and simulation. The turbo curve assumes steady full throttle. Boost builds from 1,750 to 3,500 rpm with a 0.32 s spool time constant and decays faster on lift. All three share the gearbox, mass and tyres. The I6 keeps its twin outlets. The fours allow left, right or twin outlets. The outlet side pans the exhaust sound, and wider pipes sound louder and darker.
+Each model is a JSON spec in [the Impero specs folder](cars/mcmillan/1986%20Impero/specs/) (`impero-2.0.json`, `impero-2.8.json`, `impero-rs.json`) with an `id` that matches the file name, the display `name`, a Spanish `description` for the garage and the `engine` it uses from the [engine catalogue](src/engines.ts). [models.ts](src/models.ts) imports the files, validates them and lists them in garage order. Unknown fields are rejected, so wheels, looks, suspension or weight get a typed field there when a model first needs to differ in them. Until then all models share the baseline car. To add a model, add its spec file and its import in models.ts. `npm test` fails if the two disagree.
+
+The engine presets drive both the chart and simulation, and the sound follows the model's engine. The turbo curve assumes steady full throttle. Boost builds from 1,750 to 3,500 rpm with a 0.32 s spool time constant and decays faster on lift. All three share the gearbox, mass and tyres. The exhaust is edited per model and starts from its engine's factory layout. The I6 keeps its twin outlets. The fours allow left, right or twin outlets. The outlet side pans the exhaust sound, and wider pipes sound louder and darker.
+
+Preferences saved when the garage picked engines (format version 1) load as the matching model: the I4 as the Impero 2.0, the I6 as the Impero 2.8 and the turbo as the Impero RS, each with its exhaust settings.
 
 ## Vehicle baseline
 
@@ -92,7 +96,7 @@ Standard-mapped pads with rumble motors vibrate through the Gamepad API's `dual-
 - Landings thump mainly on the heavy motor and grow with the touchdown closing speed. A gentle settle over a crest stays faint, and the big jump on the sea straight lands near full strength.
 - Scraping along a wall and ABS intervention add a light, short buzz that renews while it lasts.
 
-A playing effect is not restarted on every frame. Only a clearly stronger event replaces it. Vibration stops when the pad disconnects, the window loses focus or the engine dialog opens. Set **Vibración** under **Mando** in **Cuadro, sonido y ayudas** from 0% (off) to 100%. The default is 80%.
+A playing effect is not restarted on every frame. Only a clearly stronger event replaces it. Vibration stops when the pad disconnects, the window loses focus or the garage opens. Set **Vibración** under **Mando** in **Cuadro, sonido y ayudas** from 0% (off) to 100%. The default is 80%.
 
 Browser support, according to MDN's compatibility data in December 2026: Chrome, Edge and other Chromium-based browsers support `dual-rumble`, and Safari supports it from 16.4. Firefox does not implement `playEffect`, so pads never vibrate there. Browsers without the API ignore vibration. The pad must also have rumble motors and a driver that exposes them, and some Bluetooth pads on some platforms do not.
 
@@ -104,9 +108,9 @@ Choose **Digital** or **Analógico** in **Cuadro, sonido y ayudas**. The left an
 
 ### Saved preferences format
 
-The settings live in one record under the key `driver` in the `preferences` object store. Its shape is `{version, engine, pipes, paved, analog, controls}`, where `controls` maps each settings input id to a number (slider) or a boolean (checkbox). The record's `version` is independent of the IndexedDB database version, which only changes with the object stores. Records saved before versioning have no `version` field and the same shape as version 1, so they are read as version 1.
+The settings live in one record under the key `driver` in the `preferences` object store. Its shape is `{version, model, pipes, paved, analog, controls}`, where `model` is a model id, `pipes` holds the exhaust settings edited per model id, and `controls` maps each settings input id to a number (slider) or a boolean (checkbox). The record's `version` is independent of the IndexedDB database version, which only changes with the object stores. Records saved before versioning have no `version` field and the same shape as version 1, so they are read as version 1. Version 1 stored `engine` and exhaust settings by engine id; the step to version 2 replaces them with the model that uses each engine.
 
-[`src/preference-schema.ts`](src/preference-schema.ts) holds the pure logic, with no DOM or storage. On load it runs the migration steps from the record's version to the current one, then validates field by field: an unknown engine, an exhaust layout or diameter the garage cannot produce, a non-boolean flag or a control that is neither a finite number nor a boolean falls back to its default while the rest is kept. A record that is not an object, has a bad version, fails a migration or comes from a newer build is ignored, and the defaults apply. Loading never writes, so a newer build's record stays until the player changes a setting in the older build, which then overwrites it with its own version.
+[`src/preference-schema.ts`](src/preference-schema.ts) holds the pure logic, with no DOM or storage. On load it runs the migration steps from the record's version to the current one, then validates field by field: an unknown model, an exhaust layout or diameter the garage cannot produce, a non-boolean flag or a control that is neither a finite number nor a boolean falls back to its default while the rest is kept. A record that is not an object, has a bad version, fails a migration or comes from a newer build is ignored, and the defaults apply. Loading never writes, so a newer build's record stays until the player changes a setting in the older build, which then overwrites it with its own version.
 
 To change the format, append a pure step to `migrations` that turns a record of the previous version into the new shape, update `DriverPreferences` and `validate`, and add a test that loads a record of the previous version. The current version is `migrations.length + 1`. Never edit or remove a step that has shipped.
 

@@ -1,13 +1,15 @@
 import './garage.css'
 import * as T from 'three'
-import { curve, engines, type Engine, type Layout, type Pipes } from './engines.ts'
+import { curve, type Engine, type Layout, type Pipes } from './engines.ts'
 import { exhaustRig } from './impero.ts'
+import { models, type CarModel } from './models.ts'
 
 const element = (id:string)=>document.getElementById(id)!
 const rpm = (n:number)=>n.toLocaleString('es-ES').replace(/^(\d)(\d{3})$/,'$1.$2')+' rpm'
+const figures = new Map(models.map(model=>[model.engine,curve(model.engine)]))
 
 function plot(engine:Engine) {
-  const data = curve(engine)
+  const data = figures.get(engine)!
   element('nm').textContent = data.torque+' Nm'
   element('cv').textContent = data.power+' CV'
   element('nmRpm').textContent = rpm(data.torqueAtRpm)
@@ -50,10 +52,10 @@ function plot(engine:Engine) {
   }
 }
 
-// The engine garage dialog and its rotating preview of the car. main.ts loads
+// The model garage dialog and its rotating preview of the car. main.ts loads
 // this module on demand through garage-loader.ts.
 export function createGarage(car:T.Group,ground:T.Mesh<T.BufferGeometry,T.Material>,environment:T.Texture|null,
-                             change:(engine:Engine,pipes?:Pipes)=>void) {
+                             change:(model:CarModel,pipes?:Pipes)=>void) {
   const dialog = element('garage') as HTMLDialogElement
   const layout = element('layout') as HTMLSelectElement
   const diameter = element('diameter') as HTMLInputElement
@@ -76,7 +78,7 @@ export function createGarage(car:T.Group,ground:T.Mesh<T.BufferGeometry,T.Materi
   shadow.position.set(0,.01,0)
   preview.add(car,shadow,floor,light,rim,new T.HemisphereLight(0xfffaff,0xd4cdd0,1.4))
   const pipes = exhaustRig(car)
-  let active:Engine, angle = .34
+  let active:CarModel, angle = .34
   let pointerX = 0
   area.onpointerdown = e=>{
     area.setPointerCapture(e.pointerId)
@@ -87,19 +89,26 @@ export function createGarage(car:T.Group,ground:T.Mesh<T.BufferGeometry,T.Materi
     angle += (e.clientX-pointerX)*6/area.clientWidth
     pointerX = e.clientX
   }
-  const buttons = Object.values(engines).map(engine=>{
+  const buttons = models.map(model=>{
     const button = document.createElement('button')
-    button.textContent = engine.name
-    button.onclick = ()=>{ if(engine!==active) change(engine) }
+    const name = document.createElement('b')
+    const data = figures.get(model.engine)!
+    name.textContent = model.name
+    button.append(name,`${data.power} CV · ${data.torque} Nm`)
+    button.setAttribute('aria-describedby','modelInfo')
+    button.onclick = ()=>{ if(model!==active) change(model) }
     element('choices').append(button)
-    return {engine,button}
+    return {model,button}
   })
-  function select(engine:Engine,config:Pipes) {
-    if(active!==engine) plot(engine)
-    active = engine
-    for(const entry of buttons) entry.button.setAttribute('aria-pressed',String(engine===entry.engine))
+  function select(model:CarModel,config:Pipes) {
+    if(active?.engine!==model.engine) plot(model.engine)
+    active = model
+    for(const entry of buttons) entry.button.setAttribute('aria-pressed',String(model===entry.model))
+    element('modelEngine').textContent = `${model.engine.name} · ${model.engine.cylinders} cilindros`
+    element('modelDescription').textContent = model.description
+    element('modelName').textContent = model.name
     layout.value = config.layout
-    layout.disabled = engine.id==='i6'
+    layout.disabled = model.engine.id==='i6'
     diameter.value = String(config.diameter)
     element('mm').textContent = diameter.value+' mm'
     pipes(config)
@@ -111,11 +120,11 @@ export function createGarage(car:T.Group,ground:T.Mesh<T.BufferGeometry,T.Materi
     else {
       angle = .34
       dialog.showModal()
-      buttons.find(b=>b.engine===active)?.button.focus()
+      buttons.find(b=>b.model===active)?.button.focus()
     }
   }
   element('resume').onclick = toggle
-  dialog.onclose = ()=>element('motorButton').blur()
+  dialog.onclose = ()=>element('modelButton').blur()
   function render(renderer:T.WebGLRenderer) {
     const {width,height,left,top} = area.getBoundingClientRect()
     camera.aspect = width/height

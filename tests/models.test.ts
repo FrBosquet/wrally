@@ -1,0 +1,49 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync, readdirSync} from 'node:fs'
+import {defaultModel, modelById, modelForEngine, models, parseModel, parseModels} from '../src/models.ts'
+import {engines} from '../src/engines.ts'
+
+const specs = new URL('../cars/mcmillan/1986%20Impero/specs/', import.meta.url)
+// Every JSON file in the specs folder is a model spec, except the body-fit measurements.
+const files = readdirSync(specs).filter(name => name.endsWith('.json') && name!=='measurements.json').sort()
+
+test('the garage lists every model spec in the specs folder',()=>{
+  assert.deepEqual(models.map(model => model.id+'.json').sort(),files)
+  for(const file of files) {
+    const raw:unknown = JSON.parse(readFileSync(new URL(file,specs),'utf8'))
+    const model = parseModel(raw,file)
+    assert.equal(model.id+'.json',file,'the id matches the file name')
+    assert.deepEqual(modelById(model.id),model)
+  }
+})
+
+test('each Impero uses its engine and the 2.0 is the default',()=>{
+  assert.deepEqual(models.map(model => [model.name,model.engine]),[
+    ['Impero 2.0',engines.i4],
+    ['Impero 2.8',engines.i6],
+    ['Impero RS',engines.turbo]
+  ])
+  assert.equal(defaultModel.id,'impero-2.0')
+  for(const model of models) assert.ok(model.description.length>20,model.id+' has a garage description')
+})
+
+test('a spec with a missing, unknown or misspelt field is rejected',()=>{
+  const good = {id:'impero-x',name:'Impero X',description:'Prueba.',engine:'i4'}
+  assert.equal(parseModel(good,'x.json').engine,engines.i4)
+  assert.throws(() => parseModel({...good,engine:'v8'},'x.json'),/"engine" must be one of i4, i6, turbo/)
+  assert.throws(() => parseModel({...good,name:' '},'x.json'),/"name"/)
+  assert.throws(() => parseModel({...good,wieght:1050},'x.json'),/unknown field "wieght"/)
+  const {description:_, ...missing} = good
+  assert.throws(() => parseModel(missing,'x.json'),/"description"/)
+  assert.throws(() => parseModel([],'x.json'),/expected an object/)
+  assert.throws(() => parseModels([['a.json',good],['b.json',good]]),/duplicate id/)
+  assert.throws(() => parseModels([]),/No car models/)
+})
+
+test('engine ids from older saves map to the matching model',()=>{
+  assert.equal(modelForEngine('i4')?.id,'impero-2.0')
+  assert.equal(modelForEngine('i6')?.id,'impero-2.8')
+  assert.equal(modelForEngine('turbo')?.id,'impero-rs')
+  assert.equal(modelForEngine('v8'),undefined)
+})

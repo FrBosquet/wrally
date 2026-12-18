@@ -16,7 +16,7 @@ globalThis.document = stub<Document>({
 })
 
 const driver:Preferences = {
-  engine:'i6', pipes:{i6:{layout:'dual',diameter:104}}, paved:true, analog:false,
+  model:'impero-2.8', pipes:{'impero-2.8':{layout:'dual',diameter:104}}, paved:true, analog:false,
   controls:{steeringAssist:.4, abs:true}
 }
 
@@ -82,9 +82,9 @@ test('saves are stamped with the format version',async ()=>{
   assert.deepEqual(await raw(),{version:preferencesVersion, ...driver})
 })
 
-test('a save from before versioning is restored unchanged',async ()=>{
-  const {engine, pipes, paved, analog, controls} = driver
-  await raw({engine, pipes, paved, analog, controls})
+test('a save from the engine garage before versioning loads as the matching model',async ()=>{
+  const {paved, analog, controls} = driver
+  await raw({engine:'i6', pipes:{i6:{layout:'dual',diameter:104}}, paved, analog, controls})
   assert.deepEqual(await loadPreferences(),driver)
 })
 
