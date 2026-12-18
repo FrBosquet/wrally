@@ -1,5 +1,5 @@
 import { lapSession } from './laps.ts'
-import { createGarage } from './garage.ts'
+import { garageLoader } from './garage-loader.ts'
 import { drivingAudio } from './sound.ts'
 import { createTrails } from './trails.ts'
 import { createNeedles } from './needles.ts'
@@ -14,7 +14,7 @@ import { dt, start, step, type Car } from './drive.ts'
 import { forwardOf, forwardSpeed, lateralOf, lateralSpeed } from './frame.ts'
 import type { Contact } from './roadside.ts'
 import { blend, capture, pose } from './interpolation.ts'
-import { stage } from './loading.ts'
+import { painted, stage } from './loading.ts'
 import { createHud } from './hud.ts'
 import { createSettings } from './settings.ts'
 import { listenKeys } from './input.ts'
@@ -44,6 +44,12 @@ function resize() {
 resize()
 window.addEventListener('resize',resize)
 
+// The garage module loads on demand (garageLoader below). Startup only needs its
+// dialog element, to know whether it is open, and the engine label in the HUD.
+const garageDialog = document.querySelector<HTMLDialogElement>('#garage')!
+const motorButton = document.querySelector<HTMLButtonElement>('#motorButton')!
+const motorLabel = document.querySelector('#currentMotor')!
+const garageNotice = document.querySelector<HTMLElement>('#garageNotice')!
 const hud = createHud()
 const audio = drivingAudio()
 const rumble = padRumble()
@@ -59,6 +65,7 @@ const settings = createSettings({
     if(changed) car.boost = 0
     setExhaust(config)
     audio.pipes(config)
+    motorLabel.textContent = engine.name
     garage.select(engine,config)
   }
 })
@@ -77,10 +84,26 @@ const posts = createPosts(), eye = {x:0,z:0,fx:0,fz:0}
 const interpolate = new URLSearchParams(location.search).get('interpolate')!=='0'
 const before = capture(car,chase,pose()), after = pose(), shown = pose()
 const view:Car = {...car}
-const garage = createGarage(displayCar,shadow,scene.environment,(engine,config)=>settings.chooseEngine(engine,config))
+const garage = garageLoader(async () => {
+  const {createGarage} = await import('./garage.ts')
+  const built = createGarage(displayCar,shadow,scene.environment,(engine,config)=>settings.chooseEngine(engine,config))
+  // A failed compile only costs a stall on the first open.
+  await built.compile(renderer).catch(error => console.warn(error))
+  return built
+},{
+  busy(loading) {
+    motorButton.setAttribute('aria-busy',String(loading))
+    if(loading) garageNotice.hidden = true
+  },
+  failed(error,opening) {
+    console.error(error)
+    if(opening) garageNotice.hidden = false
+  }
+})
+motorButton.addEventListener('click',() => garage.toggle())
 settings.loadEngine()
 const idle = start()
-const keys = listenKeys(() => garage.dialog.open, action => {
+const keys = listenKeys(() => garageDialog.open, action => {
   if(action==='garage') garage.toggle()
   else if(action==='closeSettings') settings.close()
   else if(action==='surface') settings.toggleSurface()
@@ -106,7 +129,7 @@ renderer.setAnimationLoop(time => {
   pending += elapsed
   prev = time
   const setup = settings.setup, isPaved = settings.paved
-  if(garage.dialog.open) {
+  if(garageDialog.open) {
     keys.clear()
     rumble.stop()
     pending = 0
@@ -164,4 +187,10 @@ renderer.setAnimationLoop(time => {
   drawPosts(posts,interpolate ? pending/dt : 1)
   hud.update(car,setup,laps)
   renderer.render(scene,camera)
+})
+// Fetch the garage once the first frames are on screen, so its first open is instant.
+painted().then(() => {
+  const prefetch = () => { garage.prefetch() }
+  if('requestIdleCallback' in window) requestIdleCallback(prefetch,{timeout:3000})
+  else setTimeout(prefetch,1000)
 })

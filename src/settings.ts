@@ -132,7 +132,7 @@ export function createSettings(hooks:SettingsHooks) {
       selectMode(saved?.analog===true)
       selectSurface(saved?.paved===true)
     },
-    // Restore the saved engine and exhaust. The engine hook needs the garage, which is built later.
+    // Restore the saved engine and exhaust. The engine hook needs the garage loader, which main creates later.
     loadEngine() {
       pipes = saved?.pipes ?? {}
       applyEngine(saved?.engine && Object.hasOwn(engines,saved.engine) ? engines[saved.engine] : engines.i4)
