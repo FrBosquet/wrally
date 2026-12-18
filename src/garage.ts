@@ -50,6 +50,8 @@ function plot(engine:Engine) {
   }
 }
 
+// The engine garage dialog and its rotating preview of the car. main.ts loads
+// this module on demand through garage-loader.ts.
 export function createGarage(car:T.Group,ground:T.Mesh<T.BufferGeometry,T.Material>,environment:T.Texture|null,
                              change:(engine:Engine,pipes?:Pipes)=>void) {
   const dialog = element('garage') as HTMLDialogElement
@@ -96,7 +98,6 @@ export function createGarage(car:T.Group,ground:T.Mesh<T.BufferGeometry,T.Materi
     if(active!==engine) plot(engine)
     active = engine
     for(const entry of buttons) entry.button.setAttribute('aria-pressed',String(engine===entry.engine))
-    element('currentMotor').textContent = engine.name
     layout.value = config.layout
     layout.disabled = engine.id==='i6'
     diameter.value = String(config.diameter)
@@ -113,7 +114,7 @@ export function createGarage(car:T.Group,ground:T.Mesh<T.BufferGeometry,T.Materi
       buttons.find(b=>b.engine===active)?.button.focus()
     }
   }
-  element('motorButton').onclick = element('resume').onclick = toggle
+  element('resume').onclick = toggle
   dialog.onclose = ()=>element('motorButton').blur()
   function render(renderer:T.WebGLRenderer) {
     const {width,height,left,top} = area.getBoundingClientRect()
@@ -126,5 +127,9 @@ export function createGarage(car:T.Group,ground:T.Mesh<T.BufferGeometry,T.Materi
     renderer.render(preview,camera)
     renderer.setViewport(0,0,innerWidth,innerHeight)
   }
-  return {dialog,select,toggle,render}
+  // Link the preview's shader programs off the main thread so the first open does not stall.
+  function compile(renderer:T.WebGLRenderer) {
+    return renderer.compileAsync(preview,camera)
+  }
+  return {select,toggle,render,compile}
 }
