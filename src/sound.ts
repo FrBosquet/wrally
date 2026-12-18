@@ -4,12 +4,15 @@ import { engines, type Engine, type Pipes } from './engines.ts'
 import { gravel } from './vehicle.ts'
 import { engineVoice } from './engine-voice.ts'
 import { tyreVoice } from './tyre-voice.ts'
+import { catchAt, controlAt, crankAt, doorAt, doorSlam, ignitionGas, ignitionRpm, starterCrank } from './ignition.ts'
 
 const unit = (v:number)=>Math.min(1,Math.max(0,v))
 // Levels for the wall impact, grind and marker post knock, relative to the tyre bus.
 const CRASH = 1.7, GRIND = .7, KNOCK = 1.5
 // Levels for a pine strike: the trunk thump and the shaken crown.
 const TRUNK = 1.6, RUSTLE = 1.1
+// Levels for the door shutting and the starter motor.
+const DOOR = 1.3, STARTER = .4
 // Engine bus lift over the tyres and wind.
 const PRESENCE = 1
 // Camera direction from the car: behind is 1 from the rear, -1 from the
@@ -279,7 +282,10 @@ export function createMix(ctx:BaseAudioContext) {
   presence.gain.value = PRESENCE
   presence.connect(master)
   const engine = gain(presence), tyres = gain(master)
-  const exhaust = gain(engine)
+  // Closed until the engine catches during the start sequence.
+  const running = ctx.createGain()
+  running.connect(engine)
+  const exhaust = gain(running)
   const pulses = gain(exhaust)
   const tailpipe = filter(pulses,'lowpass',1200,.5)
   // Outlet side and bore: wider pipes sound louder and darker.
@@ -318,7 +324,7 @@ export function createMix(ctx:BaseAudioContext) {
   }
   let voice:AudioWorkletNode|undefined
   // Induction roar from the airbox, centred at the front of the car.
-  const inductionLevel = gain(engine)
+  const inductionLevel = gain(running)
   const airbox = filter(inductionLevel,'bandpass',600,1.3)
   // Tyre screech and gravel.
   const rubber = ctx.createGain()
@@ -449,7 +455,7 @@ export function createMix(ctx:BaseAudioContext) {
   // Straight-cut gears whine at the mesh frequency of the selected pair.
   const gearbox = ctx.createOscillator()
   gearbox.type = 'triangle'
-  const meshLevel = gain(engine)
+  const meshLevel = gain(running)
   const mesh = filter(meshLevel,'bandpass',1500,3)
   gearbox.connect(mesh)
   gearbox.start()
@@ -499,6 +505,28 @@ export function createMix(ctx:BaseAudioContext) {
   const wind = band(tyres,480,.7), gust = band(tyres,1700,2.5)
   flutter(wind.hz,.27,90)
   flutter(gust.hz,.41,260)
+  // Shut the door, crank the starter and let the engine voice in as it catches.
+  // Returns when the sequence starts on the audio clock.
+  function ignite(spec:Engine) {
+    const door = doorSlam(ctx.sampleRate), starter = starterCrank(ctx.sampleRate,spec.cylinders)
+    const now = ctx.currentTime
+    function at(pcm:Float32Array<ArrayBuffer>,delay:number,volume:number,bus:AudioNode) {
+      const clip = ctx.createBuffer(1,pcm.length,ctx.sampleRate)
+      clip.copyToChannel(pcm,0)
+      const source = ctx.createBufferSource()
+      const level = gain(bus)
+      level.gain.value = volume
+      source.buffer = clip
+      source.connect(level)
+      source.onended = ()=>level.disconnect()
+      source.start(now+delay)
+    }
+    at(door,doorAt,DOOR,tyres)
+    at(starter,crankAt,STARTER,engine)
+    running.gain.setValueAtTime(0,now)
+    running.gain.setTargetAtTime(1,now+catchAt,.03)
+    return now
+  }
   let gear = 0, downshift = false, lastLoad = 0
   function set(param:AudioParam,value:number,tau=.035) {
     param.setTargetAtTime(value,ctx.currentTime,tau)
@@ -574,12 +602,14 @@ export function createMix(ctx:BaseAudioContext) {
     set(tyres.gain,wheels/100)
     set(master.gain,.56)
   }
-  return {update,volume,pipes,knock,ready}
+  return {update,volume,pipes,knock,ignite,ready}
 }
 
 export function drivingAudio() {
   let context:AudioContext|undefined, mix:ReturnType<typeof createMix>|undefined
   let motor = 0, wheels = 0, outlets:Pipes|undefined
+  // When the start sequence began on the audio clock.
+  let ignited:number|undefined
   function unlock() {
     if(!window.AudioContext) return
     if(!context) {
@@ -605,11 +635,29 @@ export function drivingAudio() {
       mix?.volume(m,w)
     },
     update(car:Car,paved:boolean,contact?:Contact,spec:Engine=engines.i4,view?:View) {
-      if(context?.state==='running') mix?.update(car,paved,contact,spec,view)
+      if(context?.state!=='running') return
+      // The picture follows the speakers, so the voice has to run ahead of it.
+      const t = ignited===undefined ? controlAt : context.currentTime-ignited
+      mix?.update(t<controlAt ? {...car,rpm:ignitionRpm(t),gas:ignitionGas(t)} : car,paved,contact,spec,view)
     },
     pipes(config:Pipes) {
       outlets = config
       mix?.pipes(config)
+    },
+    // Play the start sequence. Call from a key press or click, which unlocks
+    // audio. Resolves once it is playing, or soon after if it cannot be heard.
+    async ignite(spec:Engine) {
+      unlock()
+      // A gamepad button does not unlock audio, and resuming would never settle.
+      if(!context || !mix || navigator.userActivation?.hasBeenActive===false) return
+      const unlocked = Promise.all([context.resume(),mix.ready]).then(()=>true)
+      const timeout = new Promise<boolean>(resolve=>setTimeout(()=>resolve(false),500))
+      if(await Promise.race([unlocked,timeout])) ignited = mix.ignite(spec)
+    },
+    // The point of the start sequence now coming out of the speakers, in seconds.
+    get heard() {
+      if(ignited===undefined || context?.state!=='running') return
+      return context.currentTime-ignited-context.baseLatency-(context.outputLatency || 0)
     },
     knock(closing:number) {
       if(context?.state==='running') mix?.knock(closing)

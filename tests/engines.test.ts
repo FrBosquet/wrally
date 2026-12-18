@@ -50,7 +50,7 @@ test('exhaust diameter changes preserve symmetric outlet centres',()=>{
   const body = new Group(), left = new Group()
   left.name = 'Exhaust'
   body.add(left)
-  const configure = exhaustRig(body)
+  const configure = exhaustRig(body).fit
   const right = defined(body.getObjectByName('ExhaustRight'))
   configure(engines.i6.pipes)
   for(const pipe of [left,right]) {

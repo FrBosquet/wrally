@@ -2,13 +2,14 @@ import { lapSession } from './laps.ts'
 import { garageLoader } from './garage-loader.ts'
 import { drivingAudio } from './sound.ts'
 import { createTrails } from './trails.ts'
+import { createSteam } from './steam.ts'
 import { createNeedles } from './needles.ts'
 import { grade, groundHeight } from './terrain.ts'
 import { orbitCamera } from './orbit.ts'
 import { gamepad, readControls } from './controls.ts'
 import { padRumble } from './rumble.ts'
 import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
-import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt, drawPosts, ghost as ghostCar, poseGhost } from './scene.ts'
+import { displayCar, shadow, setExhaust, captureCoast, exhaustTips, openDoor, scene, poseCar, showAsphalt, drawPosts, ghost as ghostCar, poseGhost } from './scene.ts'
 import { ghostPose, ghostRecorder } from './ghost.ts'
 import { createPosts } from './posts.ts'
 import { dt, start, step, type Car } from './drive.ts'
@@ -16,6 +17,7 @@ import { forwardOf, forwardSpeed, lateralOf, lateralSpeed } from './frame.ts'
 import type { Contact } from './roadside.ts'
 import { blend, capture, pose } from './interpolation.ts'
 import { painted, stage } from './loading.ts'
+import { catchAt, controlAt, doorAngle, followSound, ignitionGas, ignitionRpm } from './ignition.ts'
 import { createHud } from './hud.ts'
 import { createSettings } from './settings.ts'
 import { createRecordBook } from './record-book.ts'
@@ -38,6 +40,7 @@ document.body.append(renderer.domElement)
 const camera = new PerspectiveCamera(54,1,.1,500)
 const trails = createTrails(scene)
 const needles = createNeedles(scene)
+const steam = createSteam(scene)
 const orbit = orbitCamera(renderer.domElement,camera)
 const quality = renderQuality(renderer,{dust:trails.setBudget,tufts:setTuftDensity})
 function resize() {
@@ -111,10 +114,20 @@ const garage = garageLoader(async () => {
     if(opening) garageNotice.hidden = false
   }
 })
-modelButton.addEventListener('click',() => garage.toggle())
+modelButton.addEventListener('click',() => { if(phase==='driving') garage.toggle() })
 settings.loadModel()
 const idle = start()
+// The car waits for the driver, then runs the start sequence before the
+// player gets the controls. `ignition` is the time since that sequence began.
+let phase:'waiting'|'starting'|'driving' = 'waiting', ignition = 0
+export async function ignite() {
+  await audio.ignite(settings.setup.engine).catch(error => console.warn('Start sounds unavailable',error))
+  phase = 'starting'
+}
+export const padPressed = () => !!gamepad()?.buttons.some(button => button.pressed)
 const keys = listenKeys(() => garageDialog.open, action => {
+  // Keys held during the start sequence still drive once it ends.
+  if(phase!=='driving') return
   if(action==='garage') garage.toggle()
   else if(action==='closeSettings') settings.close()
   else if(action==='surface') settings.toggleSurface()
@@ -150,6 +163,18 @@ renderer.setAnimationLoop(time => {
     garage.render(renderer)
     return
   }
+  if(phase!=='waiting') ignition = followSound(ignition,elapsed,phase==='starting' ? audio.heard : undefined)
+  if(phase!=='driving') {
+    pending = 0
+    openDoor(doorAngle(ignition))
+    car.rpm = ignitionRpm(ignition)
+    car.gas = ignitionGas(ignition)
+    if(ignition>=controlAt) {
+      car.rpm = setup.idleRpm
+      car.gas = 0
+      phase = 'driving'
+    }
+  }
   const pad = gamepad()
   hud.hints(!!pad,audio.active)
   const input = readControls(keys,pad)
@@ -176,7 +201,8 @@ renderer.setAnimationLoop(time => {
   // Where the camera sits around the car, from the previous frame.
   const ox = camera.position.x-car.x, oz = camera.position.z-car.z
   const reach = Math.hypot(ox,oz) || 1
-  audio.update(car,isPaved,contact,setup.engine,{
+  // Stay silent behind the start prompt, even if a key already unlocked audio.
+  if(phase!=='waiting') audio.update(car,isPaved,contact,setup.engine,{
     behind:-forwardOf(ox,oz,car.yaw)/reach,
     side:lateralOf(ox,oz,car.yaw)/reach
   })
@@ -190,6 +216,7 @@ renderer.setAnimationLoop(time => {
   }
   // Follow the ground, not the car, so a jump lifts the car in the frame.
   const ground = poseCar(drawn,elapsed)
+  steam.update(elapsed,renderer.domElement.height,ignition-catchAt,car,exhaustTips())
   // The ghost replays at the lap time of the drawn car, which trails the latest step.
   const replay = laps.clock-(interpolate ? dt-pending : 0)
   poseGhost(settings.ghost && ghost.pose(replay,ghostShown) ? ghostShown : undefined,drawn,elapsed)

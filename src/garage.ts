@@ -77,7 +77,7 @@ export function createGarage(car:T.Group,ground:T.Mesh<T.BufferGeometry,T.Materi
   shadow.scale.setScalar(1)
   shadow.position.set(0,.01,0)
   preview.add(car,shadow,floor,light,rim,new T.HemisphereLight(0xfffaff,0xd4cdd0,1.4))
-  const pipes = exhaustRig(car)
+  const pipes = exhaustRig(car).fit
   let active:CarModel, angle = .34
   let pointerX = 0
   area.onpointerdown = e=>{

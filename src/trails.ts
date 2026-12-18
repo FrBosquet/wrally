@@ -23,6 +23,36 @@ export function dustTint(loose:number, grass:number, out:number[]=[0,0,0]) {
   return out
 }
 
+// Soft round sprites sized in metres, for dust and exhaust vapour.
+export function puffMaterial() {
+  return new T.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    uniforms:{height:{value:1}},
+    vertexShader:`
+      attribute vec2 sizeOpacity;
+      attribute vec4 tint;
+      uniform float height;
+      varying float opacity;
+      varying vec4 colour;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position,1.);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = sizeOpacity.x * height * projectionMatrix[1][1] / max(1.,-2.*mv.z);
+        opacity = sizeOpacity.y;
+        colour = tint;
+      }`,
+    fragmentShader:`
+      varying float opacity;
+      varying vec4 colour;
+      void main() {
+        vec2 p = gl_PointCoord*2.-1.;
+        float edge = dot(p,p) + .05*sin(11.*p.x)*sin(9.*p.y);
+        gl_FragColor = vec4(colour.rgb,opacity*(1.-smoothstep(.55*colour.a,1.,edge)));
+        #include <colorspace_fragment>
+      }`
+  })
+}
+
 // Two dynamic draws, with fixed memory even over many laps.
 export function createTrails(scene:T.Scene) {
   const marks = new T.BufferGeometry()
@@ -49,32 +79,7 @@ export function createTrails(scene:T.Scene) {
   mist.setAttribute('tint',tints)
   mist.setAttribute('position',centres)
   mist.setAttribute('sizeOpacity',sizes)
-  const dust = new T.ShaderMaterial({
-    transparent:true,depthWrite:false,
-    uniforms:{height:{value:1}},
-    vertexShader:`
-      attribute vec2 sizeOpacity;
-      attribute vec4 tint;
-      uniform float height;
-      varying float opacity;
-      varying vec4 colour;
-      void main() {
-        vec4 mv = modelViewMatrix * vec4(position,1.);
-        gl_Position = projectionMatrix * mv;
-        gl_PointSize = sizeOpacity.x * height * projectionMatrix[1][1] / max(1.,-2.*mv.z);
-        opacity = sizeOpacity.y;
-        colour = tint;
-      }`,
-    fragmentShader:`
-      varying float opacity;
-      varying vec4 colour;
-      void main() {
-        vec2 p = gl_PointCoord*2.-1.;
-        float edge = dot(p,p) + .05*sin(11.*p.x)*sin(9.*p.y);
-        gl_FragColor = vec4(colour.rgb,opacity*(1.-smoothstep(.55*colour.a,1.,edge)));
-        #include <colorspace_fragment>
-      }`
-  })
+  const dust = puffMaterial()
   const plume = new T.Points(mist,dust)
   plume.frustumCulled = false
   plume.renderOrder = 2

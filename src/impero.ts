@@ -197,6 +197,14 @@ function sealGlass(model:T.Object3D) {
   }
 }
 
+// The doors hang on their front edge. Positive angles swing the driver's door,
+// on the left, out from the body.
+export function driverDoor(model:T.Object3D) {
+  const door = model.getObjectByName('Door_L')
+  if(!door) throw new Error('Missing Impero door')
+  return (angle:number)=>{ door.rotation.y = -angle }
+}
+
 export function rigImpero(model:T.Group) {
   model.traverse(part=>{
     if(!(part instanceof T.Mesh)) return
@@ -243,19 +251,29 @@ export function rigImpero(model:T.Group) {
 }
 
 // V7 exports the pipe in body coordinates with a 114 mm tip at (-.46,.244).
+const tip = new T.Vector3(-.46,.244,2.17)
 export function exhaustRig(model:T.Object3D) {
   const left = model.getObjectByName('Exhaust')
   if(!left?.parent) throw new Error('Missing Impero exhaust')
-  const right = left.clone()
+  const right = left.clone(), pair = [left,right]
   right.name = 'ExhaustRight'
   left.parent.add(right)
-  return ({layout,diameter}:import('./engines.ts').Pipes)=>{
+  function fit({layout,diameter}:import('./engines.ts').Pipes) {
     const scale = diameter/114
-    for(const pipe of [left,right]) {
+    for(const pipe of pair) {
       const side = pipe===left ? -1 : 1
       pipe.visible = layout==='dual' || layout===(side<0?'left':'right')
       pipe.scale.set(-side*scale,scale,1)
       pipe.position.set(side*.46*(1-scale),.244*(1-scale),0)
     }
   }
+  // World positions of the tips in use. The right pipe mirrors the left one.
+  const ends = [new T.Vector3(),new T.Vector3()]
+  function tips() {
+    return pair.filter(pipe=>pipe.visible).map((pipe,i)=>{
+      pipe.updateWorldMatrix(true,false)
+      return pipe.localToWorld(ends[i].copy(tip))
+    })
+  }
+  return {fit,tips}
 }

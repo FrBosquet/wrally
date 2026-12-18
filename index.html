@@ -108,11 +108,15 @@
     #loading p { margin:0; font:italic bold 15px Arial,sans-serif; color:#fff9ed; min-height:1.2em }
     #loading .track { width:min(360px,70vw); height:6px; background:#ffffff26; overflow:hidden }
     #loadingBar { height:100%; background:#ff752d; transform:scaleX(.1); transform-origin:left; transition:transform .4s }
+    #loading.ready { cursor:pointer }
+    #loading.ready .track { visibility:hidden }
+    #loading.ready p { animation:ready 1.4s ease-in-out infinite alternate }
+    @keyframes ready { to { opacity:.45 } }
     #loading.failed .track { display:none }
     #loading small { max-width:min(520px,84vw); font:12px/1.4 monospace; color:#d5d4ce; overflow-wrap:anywhere }
     #loading button { background:#ff552b; color:#18191a }
     #loading button:hover { background:#ff7848 }
-    @media(prefers-reduced-motion:reduce) { #loading,#loadingBar { transition:none } }
+    @media(prefers-reduced-motion:reduce) { #loading,#loadingBar { transition:none } #loading.ready p { animation:none } }
   </style>
 </head>
 <body>
