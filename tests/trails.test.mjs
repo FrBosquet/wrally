@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Scene} from 'three'
 import {createTrails, dustColors, dustTint} from '../src/trails.ts'
-import {start, wheelTerrain} from '../src/drive.ts'
+import {start, wheelGrass} from '../src/drive.ts'
 import {grade} from '../src/terrain.ts'
 
 function assertTint(tints,i,colour) {
@@ -99,7 +99,7 @@ function drive(offset,paved,slip=0,stride=.15) {
     if(!sizes.getX(i) || tints.getW(i)) continue
     puffs.push({width:sizes.getX(i),alpha:sizes.getY(i),tint:[0,1,2].map(c=>tints.getComponent(i,c))})
   }
-  return {puffs,grass:wheelTerrain(car),trails,plume,car}
+  return {puffs,grass:wheelGrass(car),trails,plume,car}
 }
 const mean = (list,key) => list.reduce((sum,item)=>sum+item[key],0)/list.length
 

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { type Car, speed, wheelTerrain, sample } from './drive.ts'
+import { type Car, speed, wheelGrass, sample } from './drive.ts'
 import { drivingHeight, grade } from './terrain.ts'
 import { dt, gravel } from './vehicle.ts'
 
@@ -111,7 +111,7 @@ export function createTrails(scene:T.Scene) {
 
   function tick(car:Car,paved:boolean) {
     const velocity = speed(car)
-    const grass = wheelTerrain(car)
+    const grass = wheelGrass(car)
     const s = Math.sin(car.yaw), k = Math.cos(car.yaw)
 
     for(const wheel of wheels) {
