@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {IDBFactory as FakeIDBFactory} from 'fake-indexeddb'
 import {loadPreferences, savePreferences} from '../src/preferences.ts'
+import {preferencesVersion} from '../src/preference-schema.ts'
 import {stub} from './helpers.ts'
 
 type Preferences = Parameters<typeof savePreferences>[0]
@@ -15,7 +16,7 @@ globalThis.document = stub<Document>({
 })
 
 const driver:Preferences = {
-  engine:'i6', pipes:{i6:{layout:'dual',diameter:63}}, paved:true, analog:false,
+  engine:'i6', pipes:{i6:{layout:'dual',diameter:104}}, paved:true, analog:false,
   controls:{steeringAssist:.4, abs:true}
 }
 
@@ -58,4 +59,41 @@ test('a value storage cannot keep shows the warning instead of throwing',async (
   assert.doesNotThrow(() => savePreferences(broken))
   assert.equal(warning.hidden,false)
   assert.deepEqual(await loadPreferences(),{...driver,paved:false,controls:{}})
+})
+
+// Reads or writes the stored record directly, as another build of the game would.
+function raw(write?:unknown):Promise<unknown> {
+  return new Promise((resolve,reject) => {
+    const open = indexedDB.open('wrally',1)
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const tx = open.result.transaction('preferences','readwrite')
+      const store = tx.objectStore('preferences')
+      const request = write===undefined ? store.get('driver') : store.put(write,'driver')
+      tx.oncomplete = () => { open.result.close(); resolve(request.result) }
+      tx.onerror = () => reject(tx.error)
+    }
+  })
+}
+
+test('saves are stamped with the format version',async ()=>{
+  savePreferences(driver)
+  await loadPreferences()
+  assert.deepEqual(await raw(),{version:preferencesVersion, ...driver})
+})
+
+test('a save from before versioning is restored unchanged',async ()=>{
+  const {engine, pipes, paved, analog, controls} = driver
+  await raw({engine, pipes, paved, analog, controls})
+  assert.deepEqual(await loadPreferences(),driver)
+})
+
+test('a save from a newer build loads as nothing and stays until the next save',async ()=>{
+  const newer = {...driver, version:preferencesVersion+1, cluster:'analog'}
+  await raw(newer)
+  assert.equal(await loadPreferences(),undefined)
+  assert.deepEqual(await raw(),newer,'loading does not rewrite it')
+  savePreferences(driver)
+  await loadPreferences()
+  assert.deepEqual(await raw(),{version:preferencesVersion, ...driver})
 })

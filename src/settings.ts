@@ -1,9 +1,9 @@
 import { engines, type EngineId, type Pipes } from './engines.ts'
+import { defaultPreferences, type DriverPreferences } from './preference-schema.ts'
 import { loadPreferences, savePreferences } from './preferences.ts'
 import { asphalt, gravel, type Setup } from './vehicle.ts'
 
 type Engine = Setup['engine']
-type Saved = Awaited<ReturnType<typeof loadPreferences>>
 
 // What the settings change outside the form.
 export type SettingsHooks = {
@@ -36,7 +36,7 @@ export function createSettings(hooks:SettingsHooks) {
   let setup = {...gravel}
   let isPaved = false
   let analog = false
-  let saved:Saved
+  let saved:DriverPreferences = defaultPreferences
 
   function selectMode(enabled:boolean) {
     analog = enabled
@@ -123,19 +123,19 @@ export function createSettings(hooks:SettingsHooks) {
     get vibration() { return vibration.valueAsNumber/100 },
     // Restore the saved controls, cluster mode and surface.
     async load() {
-      saved = await loadPreferences()
+      saved = await loadPreferences() ?? defaultPreferences
       for(const field of fields) {
-        const value = saved?.controls?.[field.id]
+        const value = saved.controls[field.id]
         if(field.type==='checkbox' && typeof value==='boolean') field.checked = value
         if(field.type==='range' && typeof value==='number') field.valueAsNumber = value
       }
-      selectMode(saved?.analog===true)
-      selectSurface(saved?.paved===true)
+      selectMode(saved.analog)
+      selectSurface(saved.paved)
     },
     // Restore the saved engine and exhaust. The engine hook needs the garage loader, which main creates later.
     loadEngine() {
-      pipes = saved?.pipes ?? {}
-      applyEngine(saved?.engine && Object.hasOwn(engines,saved.engine) ? engines[saved.engine] : engines.i4)
+      pipes = {...saved.pipes}
+      applyEngine(engines[saved.engine])
     },
     // The garage picked an engine, with new exhaust settings if they were edited.
     chooseEngine(engine:Engine, config?:Pipes) {
