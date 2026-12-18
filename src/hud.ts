@@ -1,0 +1,63 @@
+import { lapDisplay, type lapSession } from './laps.ts'
+import { updateGauges } from './instruments.ts'
+import { speed, type Car } from './drive.ts'
+import type { Setup } from './vehicle.ts'
+import { barColour, gearLabel, rpmLabel } from './readout.ts'
+
+// The on-screen instruments: speed, gear, revs, brake pressure, ABS light,
+// analog gauges, FPS counter, lap timing and the pad/audio hints.
+export function createHud() {
+  const cluster = document.querySelector('section')!
+  const readout = document.querySelector('#speed')!
+  const gear = document.querySelector('#gear')!
+  const analogGear = document.querySelector('#analogGear')!
+  const rpm = document.querySelector('#rpm')!
+  const bar = document.querySelector<HTMLElement>('#bar')!
+  const pressure = document.querySelector<HTMLElement>('#pressure')!
+  const absLight = document.querySelector<HTMLElement>('#absLight')!
+  const fps = document.querySelector('#fps')!
+  const audioHint = document.querySelector<HTMLElement>('#audioHint')!
+  const padHint = document.querySelector<HTMLElement>('#pad')!
+  const showLaps = lapDisplay()
+  let analog = false
+  let frames = 0, sampleStart = 0
+  document.addEventListener('visibilitychange',()=>{ sampleStart = 0 })
+  return {
+    analog(enabled:boolean) {
+      analog = enabled
+      cluster.classList.toggle('analog',analog)
+    },
+    abs(enabled:boolean) {
+      absLight.textContent = enabled ? 'ABS' : 'ABS OFF'
+    },
+    // Count rendered frames independently of the fixed simulation step.
+    frame(time:number) {
+      if(!sampleStart) {
+        sampleStart = time
+        frames = 0
+      } else frames++
+      if(time-sampleStart>=500) {
+        fps.textContent = Math.round(frames*1000/(time-sampleStart))+' FPS'
+        frames = 0
+        sampleStart = time
+      }
+    },
+    hints(pad:boolean, audioActive:boolean) {
+      padHint.hidden = !pad
+      audioHint.hidden = audioActive
+    },
+    update(car:Car, setup:Setup, laps:ReturnType<typeof lapSession>) {
+      pressure.style.transform = 'scaleX('+car.pressure+')'
+      absLight.classList.toggle('active',car.absActive)
+      const kmh = speed(car)*3.6
+      if(analog) updateGauges(car.rpm,kmh)
+      readout.textContent = String(Math.round(kmh))
+      gear.textContent = gearLabel(car)
+      analogGear.textContent = gear.textContent
+      rpm.textContent = rpmLabel(car.rpm)
+      bar.style.transform = 'scaleX('+Math.min(1,car.rpm/setup.redline)+')'
+      bar.style.backgroundColor = barColour(car.rpm,setup.shiftRpm)
+      showLaps(laps)
+    }
+  }
+}
