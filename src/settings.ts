@@ -6,7 +6,7 @@ import { asphalt, gravel } from './vehicle.ts'
 
 // What the settings change outside the form.
 export type SettingsHooks = {
-  volume(motor:number, tyres:number):void
+  volume(motor:number, tyres:number, music:number):void
   abs(enabled:boolean):void
   analog(enabled:boolean):void
   surface(paved:boolean, changed:boolean):void
@@ -24,6 +24,7 @@ export function createSettings(hooks:SettingsHooks) {
   const assist = document.querySelector<HTMLInputElement>('#assist')!
   const motorVolume = document.querySelector<HTMLInputElement>('#motorVolume')!
   const tyreVolume = document.querySelector<HTMLInputElement>('#tyreVolume')!
+  const musicVolume = document.querySelector<HTMLInputElement>('#musicVolume')!
   const vibration = document.querySelector<HTMLInputElement>('#vibration')!
   const ghost = document.querySelector<HTMLInputElement>('#ghost')!
   const shiftTime = document.querySelector<HTMLInputElement>('#shiftTime')!
@@ -67,10 +68,10 @@ export function createSettings(hooks:SettingsHooks) {
     }
     setup.shiftTime = shiftTime.valueAsNumber/1000
     settings.querySelector('output[for="shiftTime"]')!.textContent = shiftTime.value+' ms'
-    for(const slider of [motorVolume,tyreVolume,vibration]) {
+    for(const slider of [motorVolume,tyreVolume,musicVolume,vibration]) {
       settings.querySelector('output[for="'+slider.id+'"]')!.textContent = slider.value+' %'
     }
-    hooks.volume(motorVolume.valueAsNumber,tyreVolume.valueAsNumber)
+    hooks.volume(motorVolume.valueAsNumber,tyreVolume.valueAsNumber,musicVolume.valueAsNumber)
     const front = bias.valueAsNumber
     split.textContent = front+'/'+(100-front)
     setup.brakeBias = front/100

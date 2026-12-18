@@ -63,7 +63,7 @@ const hud = createHud()
 const audio = drivingAudio()
 const rumble = padRumble()
 const settings = createSettings({
-  volume: (motor,tyres) => audio.volume(motor,tyres),
+  volume: (motor,tyres,music) => audio.volume(motor,tyres,music),
   abs: enabled => hud.abs(enabled),
   analog: enabled => hud.analog(enabled),
   surface(paved,changed) {

@@ -605,9 +605,20 @@ export function createMix(ctx:BaseAudioContext) {
   return {update,volume,pipes,knock,ignite,ready}
 }
 
+// The theme that comes in with the engine. Streamed, because three minutes of
+// decoded audio would hold some 70 MB.
+const THEME = '/songs/Nitro%20Boost.mp3'
+
 export function drivingAudio() {
   let context:AudioContext|undefined, mix:ReturnType<typeof createMix>|undefined
-  let motor = 0, wheels = 0, outlets:Pipes|undefined
+  let motor = 0, wheels = 0, music = 0, outlets:Pipes|undefined
+  let theme:HTMLAudioElement|undefined, themeLevel:GainNode|undefined
+  // Whether the engine has caught, which is the theme's cue.
+  let cued = false
+  function playTheme() {
+    // Browsers may refuse until the next key press or click, which tries again.
+    if(cued && theme?.paused && !document.hidden) theme.play().catch(error => console.warn('Music unavailable',error))
+  }
   // When the start sequence began on the audio clock.
   let ignited:number|undefined
   function unlock() {
@@ -617,27 +628,46 @@ export function drivingAudio() {
       mix = createMix(context)
       mix.volume(motor,wheels)
       if(outlets) mix.pipes(outlets)
+      theme = new Audio(THEME)
+      theme.loop = true
+      theme.preload = 'auto'
+      // Past the mix, so its peaks do not push the engine into the ceiling.
+      themeLevel = context.createGain()
+      themeLevel.gain.value = music/100
+      context.createMediaElementSource(theme).connect(themeLevel).connect(context.destination)
     }
     if(context.state!=='running') void context.resume()
+    playTheme()
   }
   window.addEventListener('keydown',unlock)
   window.addEventListener('pointerdown',unlock)
   window.addEventListener('pointerup',unlock)
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden) void context?.suspend()
-    else if(context) void context.resume()
+    if(document.hidden) {
+      theme?.pause()
+      void context?.suspend()
+    } else if(context) {
+      void context.resume()
+      playTheme()
+    }
   })
   return {
     get active() { return context?.state==='running' },
-    volume(m:number,w:number) {
+    volume(m:number,w:number,level:number) {
       motor = m
       wheels = w
+      music = level
       mix?.volume(m,w)
+      if(context) themeLevel?.gain.setTargetAtTime(level/100,context.currentTime,.035)
     },
     update(car:Car,paved:boolean,contact?:Contact,spec:Engine=engines.i4,view?:View) {
       if(context?.state!=='running') return
       // The picture follows the speakers, so the voice has to run ahead of it.
       const t = ignited===undefined ? controlAt : context.currentTime-ignited
+      if(!cued && t>=catchAt) {
+        cued = true
+        playTheme()
+      }
       mix?.update(t<controlAt ? {...car,rpm:ignitionRpm(t),gas:ignitionGas(t)} : car,paved,contact,spec,view)
     },
     pipes(config:Pipes) {
