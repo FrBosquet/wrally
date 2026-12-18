@@ -151,6 +151,12 @@ Keys are `<surface>/<model>`, with `gravel` or `asphalt` and a model id from [mo
 
 Vite bundles the current [McMillan Impero export](cars/mcmillan/1986%20Impero/models/impero.glb) directly. Follow the [model workflow](cars/mcmillan/1986%20Impero/models/README.md) to regenerate it. Reload the development page after exporting and rebuild for production.
 
+To export manual edits, save the Blender scene and run this from the repository root. It overwrites the GLB beside the scene. Set `BLENDER` if the executable is neither in `/Applications` nor on the path.
+
+```sh
+npm run export-car "mcmillan/1986 Impero"
+```
+
 The model uses metres, Y up and the nose towards negative Z. Keep the four hub-centred nodes named Wheel_FL, Wheel_FR, Wheel_RL and Wheel_RR at the scene root. The game animates each wheel separately and applies pitch and roll to the remaining parts as a group.
 
 ## Coastal terrain
