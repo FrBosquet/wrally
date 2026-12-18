@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {dt,road,sample,speed,start,step} from '../src/drive.ts'
 import {formatTime,lapSession} from '../src/laps.ts'
+import {defined} from './helpers.ts'
 
 test('timing starts on motion and uses the physical finish line',()=>{
   const laps = lapSession(), car = start()
@@ -15,7 +16,8 @@ test('timing starts on motion and uses the physical finish line',()=>{
     laps.tick(car)
   }
   assert.equal(laps.number,2)
-  assert.ok(laps.best.ms>60000 && laps.best.ms<120000)
+  const best = defined(laps.best)
+  assert.ok(best.ms>60000 && best.ms<120000)
   assert.ok(laps.elapsed<1000*dt)
   assert.equal(formatTime(62007),'1:02.007')
 })
@@ -34,14 +36,14 @@ test('recovery and reversing across the same line cannot add another lap',()=>{
 
 test('five completed rows keep the session record until beaten',()=>{
   const laps = lapSession()
-  function finish(n,steps) {
+  function finish(n:number,steps:number) {
     for(let i=0;i<steps;i++) laps.tick({...start(n*road.length-1),vz:-1})
     laps.tick({...start(n*road.length+1),vz:-1})
   }
   for(let n=1;n<=7;n++) finish(n,100+n*10)
   assert.deepEqual(laps.times.map(l=>l.number),[7,6,5,4,1])
-  assert.equal(laps.best.number,1)
+  assert.equal(laps.best?.number,1)
   finish(8,50)
-  assert.equal(laps.best.number,8)
+  assert.equal(laps.best?.number,8)
   assert.deepEqual(laps.times.map(l=>l.number),[8,7,6,5,4])
 })

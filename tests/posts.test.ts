@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createPosts, layout, RESPAWN_DISTANCE} from '../src/posts.ts'
-import {dt, heading, speed, start} from '../src/drive.ts'
+import {createPosts, layout, RESPAWN_DISTANCE, type Posts} from '../src/posts.ts'
+import {dt, heading, speed, start, type Car} from '../src/drive.ts'
 
 // A car rolling straight along the road towards marker post k, from `back`
 // metres away. The car moves at constant velocity so only the posts act on it.
-function approach(k, velocity, back=6, lateral=0) {
+function approach(k:number, velocity:number, back=6, lateral=0) {
   const p = layout[k], yaw = heading(p.index)
   const car = start(p.index)
   car.x = p.x-Math.sin(yaw)*back+Math.cos(yaw)*lateral
@@ -15,7 +15,7 @@ function approach(k, velocity, back=6, lateral=0) {
   car.vz = -Math.cos(yaw)*velocity
   return car
 }
-function drive(posts, car, seconds) {
+function drive(posts:Posts, car:Car, seconds:number) {
   let knock = 0
   for(let i=0;i<seconds/dt;i++) {
     knock = Math.max(knock,posts.tick(car))

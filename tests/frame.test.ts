@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {forwardOf, forwardSpeed, lateralOf, lateralSpeed} from '../src/frame.ts'
 
-const close = (actual, expected) => assert.ok(Math.abs(actual-expected)<1e-12, `${actual} != ${expected}`)
+const close = (actual:number, expected:number) => assert.ok(Math.abs(actual-expected)<1e-12, `${actual} != ${expected}`)
 
 test('straight ahead is all forward speed', () => {
   // Facing -z at yaw 0, and +x after a quarter turn to the right.

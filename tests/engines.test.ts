@@ -4,9 +4,10 @@ import {engines,curve,torqueAt} from '../src/engines.ts'
 import {stationary,integrate,gravel,asphalt,dt} from '../src/vehicle.ts'
 import {exhaustRig} from '../src/impero.ts'
 import {Group,Vector3} from 'three'
+import {defined} from './helpers.ts'
 
 test('full-load charts use the drivetrain curve and metric horsepower',()=>{
-  for(const [engine,nm,cv] of [[engines.i4,235,190],[engines.i6,310,239],[engines.turbo,370,290]]) {
+  for(const [engine,nm,cv] of [[engines.i4,235,190],[engines.i6,310,239],[engines.turbo,370,290]] as const) {
     const data = curve(engine)
     assert.equal(data.torque,nm)
     assert.equal(data.power,cv)
@@ -14,14 +15,14 @@ test('full-load charts use the drivetrain curve and metric horsepower',()=>{
       assert.equal(point.nm,torqueAt(point.rpm,{...gravel,engine}))
       assert.ok(Math.abs(point.cv-point.nm*point.rpm*Math.PI/30/735.49875)<1e-8)
     }
-    assert.equal(data.points.at(-1).nm,0)
+    assert.equal(defined(data.points.at(-1)).nm,0)
   }
 })
 
 test('turbo spools progressively and loses boost on lift',()=>{
   const car = stationary()
   const setup = {...asphalt,engine:engines.turbo}
-  const tick = throttle=>integrate(car,{throttle,steer:0,slide:false},undefined,setup)
+  const tick = (throttle:number)=>integrate(car,{throttle,steer:0,slide:false},undefined,setup)
   tick(1)
   assert.equal(car.boost,0)
   for(let i=0;i<240;i++) tick(1)
@@ -50,7 +51,7 @@ test('exhaust diameter changes preserve symmetric outlet centres',()=>{
   left.name = 'Exhaust'
   body.add(left)
   const configure = exhaustRig(body)
-  const right = body.getObjectByName('ExhaustRight')
+  const right = defined(body.getObjectByName('ExhaustRight'))
   configure(engines.i6.pipes)
   for(const pipe of [left,right]) {
     assert.ok(pipe.visible)

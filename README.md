@@ -28,8 +28,9 @@ Cross the line to continue into the next lap. The 42 cm shoulder blends gravel a
 
 ## Checks
 
-- `npm test` runs the fixed-step simulation in Node. It checks braking and reverse, handbrake slip and grip recovery, resetting across the lap line, climbs and descents, crests and jumps, and a complete automated lap at moderate speed.
-- GitHub Actions runs `npm test` and `npm run build` on pushes to main and on pull requests.
+- `npm test` runs the fixed-step simulation in Node. It checks braking and reverse, handbrake slip and grip recovery, resetting across the lap line, climbs and descents, crests and jumps, and a complete automated lap at moderate speed. It also covers the keyboard and gamepad mapping in [controls.ts](src/controls.ts) and saving preferences to IndexedDB, with [fake-indexeddb](https://github.com/dumbmatter/fakeIndexedDB) standing in for the browser.
+- The tests are TypeScript in `tests/*.test.ts`. Node 24 runs them directly by stripping the types, so they and the source they import must use only erasable syntax (no enums, namespaces or parameter properties). `npm run typecheck` checks both through [tsconfig.test.json](tsconfig.test.json), which also enforces that rule. Shared fakes live in [tests/helpers.ts](tests/helpers.ts).
+- GitHub Actions runs `npm test`, `npm run typecheck` and `npm run build` on pushes to main and on pull requests.
 - `npm run build` type-checks the source and writes a production bundle to `dist/`. Use `npm run preview` to serve it locally.
 - For a browser check, drive through the linked bends, slide and recover, resize the window, and restart. Check that the road stays visible as the car rotates and the HUD remains readable.
 

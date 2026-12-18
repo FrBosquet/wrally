@@ -5,7 +5,7 @@ import { dt, start, step, heading } from '../src/drive.ts'
 import { gravel } from '../src/vehicle.ts'
 
 const idle = {throttle:0,steer:0,slide:false}
-const same = (a,b) => Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b))) < 1e-12
+const same = (a:number,b:number) => Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b))) < 1e-12
 
 test('angles blend the short way across ±π',()=>{
   const a = Math.PI-.1, b = -Math.PI+.1

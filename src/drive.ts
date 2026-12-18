@@ -12,7 +12,7 @@ export function start(index = 0) {
   return {...stationary(),x,z,y:drivingHeight(x,z,0),index,yaw:heading(index),offset:0}
 }
 export type Car = ReturnType<typeof start>
-export function speed(c:Car) {
+export function speed(c:{vx:number,vz:number}) {
   return Math.hypot(c.vx,c.vz)
 }
 // Reverse is engaged while rolling backwards or while reverse throttle is held.

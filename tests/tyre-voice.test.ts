@@ -3,18 +3,20 @@ import assert from 'node:assert/strict'
 import {source} from '../src/tyre-voice.ts'
 import {start} from '../src/drive.ts'
 import {tyreSound} from '../src/sound.ts'
+import {defined} from './helpers.ts'
 
 // Runs the worklet offline with a seeded random source and returns the level
 // of its low rumble and of its sharp, high-frequency detail.
-function render(params,seconds=2) {
+type Voice = {process(inputs:Float32Array[][],outputs:Float32Array[][],params:Record<string,number[]>):boolean}
+function render(params:Record<string,number>,seconds=2) {
   let seed = 7
   const random = Math.random
   Math.random = () => (seed = (seed*16807)%2147483647)/2147483647
   try {
-    let Processor
+    let Processor:(new () => Voice)|undefined
     new Function('sampleRate','AudioWorkletProcessor','registerProcessor',source)(
-      48000,class{},(_name,processor)=>{ Processor = processor })
-    const voice = new Processor(), out = new Float32Array(128)
+      48000,class{},(_name:string,processor:new () => Voice)=>{ Processor = processor })
+    const voice = new (defined(Processor))(), out = new Float32Array(128)
     const values = {squeal:[0],loose:[1],...Object.fromEntries(Object.entries(params).map(([k,v])=>[k,[v]]))}
     let low = 0, lowSum = 0, highSum = 0, prev = 0, count = 0
     for(let block=0;block<seconds*48000/128;block++) {
