@@ -8,7 +8,8 @@ import { orbitCamera } from './orbit.ts'
 import { gamepad, readControls } from './controls.ts'
 import { padRumble } from './rumble.ts'
 import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
-import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt, drawPosts } from './scene.ts'
+import { displayCar, shadow, setExhaust, captureCoast, scene, poseCar, showAsphalt, drawPosts, ghost as ghostCar, poseGhost } from './scene.ts'
+import { ghostPose, ghostRecorder } from './ghost.ts'
 import { createPosts } from './posts.ts'
 import { dt, start, step, type Car } from './drive.ts'
 import { forwardOf, forwardSpeed, lateralOf, lateralSpeed } from './frame.ts'
@@ -74,11 +75,14 @@ await settings.load()
 // first frames stall the browser while the GPU links shaders.
 stage('Preparando los gráficos',.7)
 await renderer.compileAsync(scene,camera)
+// The ghost stays visible until its programs are compiled, then waits for a best lap.
+ghostCar.visible = false
 captureCoast(renderer)
 // The reflection probe gives the car an environment map, which needs new programs.
 await renderer.compileAsync(scene,camera)
 
 let car = start(), chase = car.yaw, laps = lapSession()
+const ghost = ghostRecorder(), ghostShown = ghostPose()
 const posts = createPosts(), eye = {x:0,z:0,fx:0,fz:0}
 // Draw a blend of the last two physics steps. ?interpolate=0 draws the latest step.
 const interpolate = new URLSearchParams(location.search).get('interpolate')!=='0'
@@ -110,6 +114,7 @@ const keys = listenKeys(() => garageDialog.open, action => {
   else {
     if(action==='restart') {
       laps = lapSession()
+      ghost.reset()
       posts.reset()
     }
     car = start(action==='restart' ? 0 : car.index)
@@ -148,6 +153,7 @@ renderer.setAnimationLoop(time => {
     knock = Math.max(knock,posts.tick(car))
     trails.tick(car,isPaved)
     laps.tick(car)
+    ghost.tick(laps,car)
     landing = Math.max(landing,car.landing)
     // Bias the view toward travel during a slide without flipping in reverse.
     const forward = forwardSpeed(car), sideways = lateralSpeed(car)
@@ -176,6 +182,9 @@ renderer.setAnimationLoop(time => {
   }
   // Follow the ground, not the car, so a jump lifts the car in the frame.
   const ground = poseCar(drawn,elapsed)
+  // The ghost replays at the lap time of the drawn car, which trails the latest step.
+  const replay = laps.clock-(interpolate ? dt-pending : 0)
+  poseGhost(settings.ghost && ghost.pose(replay,ghostShown) ? ghostShown : undefined,drawn,elapsed)
   orbit.update({x:drawn.x,z:drawn.z,chase:drawnChase,height:ground},elapsed,{pad,floor:groundHeight,grade})
   camera.updateMatrixWorld()
   const look = camera.matrixWorld.elements
