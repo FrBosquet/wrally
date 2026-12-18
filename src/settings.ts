@@ -1,9 +1,8 @@
-import { engines, type EngineId, type Pipes } from './engines.ts'
+import type { Pipes } from './engines.ts'
+import { defaultModel, modelById, type CarModel } from './models.ts'
 import { defaultPreferences, type DriverPreferences } from './preference-schema.ts'
 import { loadPreferences, savePreferences } from './preferences.ts'
-import { asphalt, gravel, type Setup } from './vehicle.ts'
-
-type Engine = Setup['engine']
+import { asphalt, gravel } from './vehicle.ts'
 
 // What the settings change outside the form.
 export type SettingsHooks = {
@@ -11,7 +10,7 @@ export type SettingsHooks = {
   abs(enabled:boolean):void
   analog(enabled:boolean):void
   surface(paved:boolean, changed:boolean):void
-  engine(engine:Engine, pipes:Pipes, changed:boolean):void
+  model(model:CarModel, pipes:Pipes, changed:boolean):void
 }
 
 // The settings panel (#settings), the surface buttons and the saved driver preferences.
@@ -32,8 +31,10 @@ export function createSettings(hooks:SettingsHooks) {
   const analogButton = document.querySelector<HTMLButtonElement>('#analogMode')!
   const assists = ['steeringAssist','stabilityAssist','tractionAssist'] as const
   const fields = Array.from(settings.querySelectorAll('input'))
-  let pipes:Partial<Record<EngineId,Pipes>> = {}
-  let setup = {...gravel}
+  // Exhaust settings edited in the garage, by model id.
+  let pipes:Partial<Record<string,Pipes>> = {}
+  let model = defaultModel
+  let setup = {...gravel,engine:model.engine}
   let isPaved = false
   let analog = false
   let saved:DriverPreferences = defaultPreferences
@@ -48,7 +49,7 @@ export function createSettings(hooks:SettingsHooks) {
     const controls = Object.fromEntries(fields.map(field => [
       field.id, field.type==='checkbox' ? field.checked : field.valueAsNumber
     ]))
-    savePreferences({engine:setup.engine.id,pipes,paved:isPaved,analog,controls})
+    savePreferences({model:model.id,pipes,paved:isPaved,analog,controls})
   }
   for(const button of [digitalButton,analogButton]) {
     button.addEventListener('click',event => {
@@ -84,7 +85,7 @@ export function createSettings(hooks:SettingsHooks) {
   settings.querySelector('#restore')!.addEventListener('click',e => {
     settings.reset()
     pipes = {}
-    applyEngine(engines.i4)
+    applyModel(defaultModel)
     selectMode(false)
     updateSettings()
     save()
@@ -109,16 +110,20 @@ export function createSettings(hooks:SettingsHooks) {
       if(event.detail) button.blur()
     })
   }
-  function applyEngine(engine:Engine) {
-    const changed = engine!==setup.engine
-    setup.engine = engine
-    hooks.engine(engine,pipes[engine.id] ?? engine.pipes,changed)
+  // The model's engine drives the simulation and the sound. Its exhaust is the
+  // driver's edit for this model or the engine's factory layout.
+  function applyModel(next:CarModel) {
+    const changed = next!==model
+    model = next
+    setup.engine = next.engine
+    hooks.model(next,pipes[next.id] ?? next.engine.pipes,changed)
   }
 
   return {
     get setup() { return setup },
     get paved() { return isPaved },
     get analog() { return analog },
+    get model() { return model },
     // Gamepad vibration strength, 0 to 1.
     get vibration() { return vibration.valueAsNumber/100 },
     // Restore the saved controls, cluster mode and surface.
@@ -132,15 +137,15 @@ export function createSettings(hooks:SettingsHooks) {
       selectMode(saved.analog)
       selectSurface(saved.paved)
     },
-    // Restore the saved engine and exhaust. The engine hook needs the garage loader, which main creates later.
-    loadEngine() {
+    // Restore the saved model and exhaust. The model hook needs the garage loader, which main creates later.
+    loadModel() {
       pipes = {...saved.pipes}
-      applyEngine(engines[saved.engine])
+      applyModel(modelById(saved.model) ?? defaultModel)
     },
-    // The garage picked an engine, with new exhaust settings if they were edited.
-    chooseEngine(engine:Engine, config?:Pipes) {
-      if(config) pipes[engine.id] = config
-      applyEngine(engine)
+    // The garage picked a model, with new exhaust settings if they were edited.
+    chooseModel(next:CarModel, config?:Pipes) {
+      if(config) pipes[next.id] = config
+      applyModel(next)
       save()
     },
     toggleSurface() {

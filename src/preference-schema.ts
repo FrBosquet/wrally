@@ -1,10 +1,13 @@
-import { engines, type EngineId, type Layout, type Pipes } from './engines.ts'
+import type { Layout, Pipes } from './engines.ts'
+import { defaultModel, modelById, modelForEngine } from './models.ts'
 
 // The saved driver preferences after migration and validation: every field is
 // present and of the right type, so the settings can apply it as is.
 export type DriverPreferences = {
-  engine:EngineId
-  pipes:Partial<Record<EngineId,Pipes>>
+  // A model id from models.ts.
+  model:string
+  // Exhaust settings edited in the garage, by model id.
+  pipes:Partial<Record<string,Pipes>>
   paved:boolean
   analog:boolean
   // Settings form values by input id: numbers for sliders, booleans for checkboxes.
@@ -19,14 +22,17 @@ export type Migration = (record:StoredRecord) => StoredRecord
 // migrations[i] upgrades version i+1 to i+2. Append a step whenever the saved
 // shape changes; never edit or remove a step that has shipped.
 // Records saved before versioning carry no `version` field and have exactly the
-// version 1 shape, so they are read as version 1 and need no step.
-export const migrations:readonly Migration[] = []
+// version 1 shape, so they are read as version 1.
+export const migrations:readonly Migration[] = [
+  // 1 → 2: the garage picks a model instead of an engine.
+  engineToModel
+]
 
 export const preferencesVersion = migrations.length+1
 
 // Frozen because it is shared: copy pipes or controls before changing them.
 export const defaultPreferences:DriverPreferences = Object.freeze({
-  engine:'i4', pipes:Object.freeze({}), paved:false, analog:false, controls:Object.freeze({})
+  model:defaultModel.id, pipes:Object.freeze({}), paved:false, analog:false, controls:Object.freeze({})
 })
 
 // The garage's exhaust diameter slider range, in millimetres.
@@ -35,8 +41,22 @@ const layouts:readonly Layout[] = ['left','right','dual']
 
 const isRecord = (value:unknown):value is StoredRecord =>
   typeof value==='object' && value!==null && !Array.isArray(value)
-const isEngineId = (value:unknown):value is EngineId =>
-  typeof value==='string' && Object.hasOwn(engines,value)
+const isModelId = (value:unknown):value is string => modelById(value)!==undefined
+
+// Version 1 stored the engine the garage picked and exhaust settings by engine
+// id. Each engine becomes the model that uses it, and its exhaust settings move
+// to that model, so nothing the driver chose is lost. An unknown engine leaves
+// no model, and validation applies the default.
+function engineToModel(record:StoredRecord):StoredRecord {
+  const {engine, pipes, ...rest} = record
+  const next:StoredRecord = {...rest}
+  const model = modelForEngine(engine)
+  if(model) next.model = model.id
+  if(isRecord(pipes)) {
+    next.pipes = Object.fromEntries(Object.entries(pipes).map(([id,config]) => [modelForEngine(id)?.id ?? id,config]))
+  }
+  return next
+}
 
 // Runs the steps that take a record from its version to the latest one.
 export function migrate(record:StoredRecord, version:number, steps:readonly Migration[] = migrations):StoredRecord {
@@ -58,7 +78,7 @@ export function validate(record:StoredRecord):DriverPreferences {
   if(isRecord(record.pipes)) {
     for(const [id,config] of Object.entries(record.pipes)) {
       const valid = validPipes(config)
-      if(isEngineId(id) && valid) pipes[id] = valid
+      if(isModelId(id) && valid) pipes[id] = valid
     }
   }
   const controls:DriverPreferences['controls'] = {}
@@ -68,7 +88,7 @@ export function validate(record:StoredRecord):DriverPreferences {
     }
   }
   return {
-    engine:isEngineId(record.engine) ? record.engine : defaultPreferences.engine,
+    model:isModelId(record.model) ? record.model : defaultPreferences.model,
     pipes,
     paved:typeof record.paved==='boolean' ? record.paved : defaultPreferences.paved,
     analog:typeof record.analog==='boolean' ? record.analog : defaultPreferences.analog,

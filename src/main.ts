@@ -45,10 +45,10 @@ resize()
 window.addEventListener('resize',resize)
 
 // The garage module loads on demand (garageLoader below). Startup only needs its
-// dialog element, to know whether it is open, and the engine label in the HUD.
+// dialog element, to know whether it is open, and the model label in the HUD.
 const garageDialog = document.querySelector<HTMLDialogElement>('#garage')!
-const motorButton = document.querySelector<HTMLButtonElement>('#motorButton')!
-const motorLabel = document.querySelector('#currentMotor')!
+const modelButton = document.querySelector<HTMLButtonElement>('#modelButton')!
+const modelLabel = document.querySelector('#currentModel')!
 const garageNotice = document.querySelector<HTMLElement>('#garageNotice')!
 const hud = createHud()
 const audio = drivingAudio()
@@ -61,12 +61,12 @@ const settings = createSettings({
     if(changed) trails.reset(true)
     showAsphalt(paved)
   },
-  engine(engine,config,changed) {
+  model(model,config,changed) {
     if(changed) car.boost = 0
     setExhaust(config)
     audio.pipes(config)
-    motorLabel.textContent = engine.name
-    garage.select(engine,config)
+    modelLabel.textContent = model.name
+    garage.select(model,config)
   }
 })
 await settings.load()
@@ -86,13 +86,13 @@ const before = capture(car,chase,pose()), after = pose(), shown = pose()
 const view:Car = {...car}
 const garage = garageLoader(async () => {
   const {createGarage} = await import('./garage.ts')
-  const built = createGarage(displayCar,shadow,scene.environment,(engine,config)=>settings.chooseEngine(engine,config))
+  const built = createGarage(displayCar,shadow,scene.environment,(model,config)=>settings.chooseModel(model,config))
   // A failed compile only costs a stall on the first open.
   await built.compile(renderer).catch(error => console.warn(error))
   return built
 },{
   busy(loading) {
-    motorButton.setAttribute('aria-busy',String(loading))
+    modelButton.setAttribute('aria-busy',String(loading))
     if(loading) garageNotice.hidden = true
   },
   failed(error,opening) {
@@ -100,8 +100,8 @@ const garage = garageLoader(async () => {
     if(opening) garageNotice.hidden = false
   }
 })
-motorButton.addEventListener('click',() => garage.toggle())
-settings.loadEngine()
+modelButton.addEventListener('click',() => garage.toggle())
+settings.loadModel()
 const idle = start()
 const keys = listenKeys(() => garageDialog.open, action => {
   if(action==='garage') garage.toggle()
