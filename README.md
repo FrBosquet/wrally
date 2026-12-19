@@ -34,6 +34,7 @@ Cross the line to continue into the next lap. The 42 cm shoulder blends gravel a
 - The tests are TypeScript in `tests/*.test.ts`. Node 24 runs them directly by stripping the types, so they and the source they import must use only erasable syntax (no enums, namespaces or parameter properties). `npm run typecheck` checks both through [tsconfig.test.json](tsconfig.test.json), which also enforces that rule. Shared fakes live in [tests/helpers.ts](tests/helpers.ts).
 - GitHub Actions runs `npm test`, `npm run typecheck` and `npm run build` on pushes to main and on pull requests.
 - `npm run build` type-checks the source and writes a production bundle to `dist/`. Use `npm run preview` to serve it locally.
+- `npm run build` then runs [check-lfs.js](scripts/check-lfs.js), which fails if any file in `dist/` is a Git LFS pointer instead of the real asset. A host that clones without LFS would otherwise ship a game that stops at the loading screen. On Vercel, turn on Git LFS under Settings → Git for the project.
 - For a browser check, drive through the linked bends, slide and recover, resize the window, and restart. Check that the road stays visible as the car rotates and the HUD remains readable.
 
 ## Frame pacing
