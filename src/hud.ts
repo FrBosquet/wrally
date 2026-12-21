@@ -1,5 +1,6 @@
 import { lapDisplay, type lapSession } from './laps.ts'
-import { updateGauges } from './instruments.ts'
+import type { Dashboard } from './models.ts'
+import { updateGauges, updateTransmission } from './instruments.ts'
 import { speed, type Car } from './drive.ts'
 import type { Setup } from './vehicle.ts'
 import { barColour, gearLabel, rpmLabel } from './readout.ts'
@@ -24,9 +25,10 @@ export function createHud() {
   let frames = 0, sampleStart = 0
   document.addEventListener('visibilitychange',()=>{ sampleStart = 0 })
   return {
-    analog(enabled:boolean) {
-      analog = enabled
+    dashboard(style:Dashboard) {
+      analog = style!=='digital'
       cluster.classList.toggle('analog',analog)
+      cluster.classList.toggle('analog-white',style==='analog-white')
     },
     abs(enabled:boolean) {
       absLight.textContent = enabled ? 'ABS' : 'ABS OFF'
@@ -51,6 +53,7 @@ export function createHud() {
       pressure.style.transform = 'scaleX('+car.pressure+')'
       absLight.classList.toggle('active',car.absActive)
       const kmh = speed(car)*3.6
+      updateTransmission(car,setup.drive)
       if(analog) updateGauges(car.rpm,kmh)
       readout.textContent = String(Math.round(kmh))
       gear.textContent = gearLabel(car)

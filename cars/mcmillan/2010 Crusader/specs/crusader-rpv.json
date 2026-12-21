@@ -1,0 +1,13 @@
+{
+  "id": "crusader-rpv",
+  "name": "Crusader RPV",
+  "description": "Si patinan las ruedas delanteras, el RSTD envía hasta el 50 % del par atrás. En curva puede dirigir todo el par delantero a la rueda exterior.",
+  "engine": "v6",
+  "exhaust": {"layout": "dual", "diameter": 124},
+  "dashboard": "analog-white",
+  "tyres": "sport",
+  "drive": "rstd",
+  "handling": {"wheelbase": 2.678, "track": 1.513, "wheelRadius": 0.363, "wheelInertia": 2.45, "steerRate": 7, "steerReturn": 15, "yawInertia": 1950},
+  "chassis": {"mass": 1500, "frontWeight": 0.58, "cgHeight": 0.46, "stiffness": 2.1, "damping": 1.85},
+  "look": {"paint": "#142c92", "rims": "#afb3be", "kit": []}
+}

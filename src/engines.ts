@@ -1,4 +1,4 @@
-export type EngineId = 'i4'|'i6'|'turbo'
+export type EngineId = 'i4'|'i6'|'turbo'|'v6'
 // Which side the tailpipe exits, and its diameter in millimetres. Each model sets its own.
 export const layouts = ['left','right','dual'] as const
 export type Layout = typeof layouts[number]
@@ -10,7 +10,8 @@ export type Engine = {
 export const engines:Record<EngineId,Engine> = {
   i4:{id:'i4',name:'I4 2.0',cylinders:4,torque:235,peak:4500,width:5600,boost:0},
   i6:{id:'i6',name:'I6 2.8',cylinders:6,torque:310,peak:4000,width:6100,boost:0},
-  turbo:{id:'turbo',name:'I4 2.0 Turbo',cylinders:4,torque:215,peak:4300,width:5600,boost:.72}
+  turbo:{id:'turbo',name:'I4 2.0 Turbo',cylinders:4,torque:215,peak:4300,width:5600,boost:.72},
+  v6:{id:'v6',name:'V6 3.2',cylinders:6,torque:349,peak:4700,width:6200,boost:0}
 }
 
 export function boostTarget(rpm:number) {

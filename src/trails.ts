@@ -117,9 +117,9 @@ export function createTrails(scene:T.Scene) {
     }
   }
 
-  function tick(car:Car,paved:boolean) {
+  function tick(car:Car,paved:boolean,setup=gravel) {
     const velocity = speed(car)
-    const grass = wheelGrass(car)
+    const grass = wheelGrass(car,setup)
     const s = Math.sin(car.yaw), k = Math.cos(car.yaw)
 
     for(const wheel of wheels) {
@@ -127,8 +127,8 @@ export function createTrails(scene:T.Scene) {
         wheel.alpha = wheel.travel = 0
         continue
       }
-      const arm = gravel.wheelbase*(gravel.frontWeight-Number(wheel.front))
-      const side = wheel.side*gravel.track/2
+      const arm = setup.wheelbase*(setup.frontWeight-Number(wheel.front))
+      const side = wheel.side*setup.track/2
       const x = car.x-s*arm+k*side, z = car.z+k*arm+s*side
       const outside = grass[wheel.contact]
       const loose = paved ? outside : 1

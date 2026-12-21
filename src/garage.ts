@@ -1,8 +1,9 @@
 import './garage.css'
 import * as T from 'three'
+import { transmissions } from './transmissions.ts'
 import { curve, type Engine } from './engines.ts'
-import { exhaustRig, lookRig } from './impero.ts'
-import { models, type CarModel } from './models.ts'
+import { outfit, type Bodies } from './car-assets.ts'
+import { brands, familyOf, models, type CarModel, type Family } from './models.ts'
 
 const element = (id:string)=>document.getElementById(id)!
 const rpm = (n:number)=>n.toLocaleString('es-ES').replace(/^(\d)(\d{3})$/,'$1.$2')+' rpm'
@@ -52,12 +53,12 @@ function plot(engine:Engine) {
   }
 }
 
-const tyreNames = {road:'Neumáticos de asfalto',dirt:'Neumáticos de tierra'}
+const tyreNames = {road:'Neumáticos de asfalto',dirt:'Neumáticos de tierra',sport:'Neumáticos deportivos'}
 const kilos = (n:number)=>n.toLocaleString('es-ES').replace(/^(\d)(\d{3})$/,'$1.$2')+' kg'
 
 // The model garage dialog and its rotating preview of the car. main.ts loads
 // this module on demand through garage-loader.ts.
-export function createGarage(car:T.Group,ground:T.Mesh<T.BufferGeometry,T.Material>,environment:T.Texture|null,
+export function createGarage(cars:Bodies,ground:T.Mesh<T.BufferGeometry,T.Material>,environment:T.Texture|null,
                              change:(model:CarModel)=>void) {
   const dialog = element('garage') as HTMLDialogElement
   const area = element('showroom')
@@ -77,8 +78,14 @@ export function createGarage(car:T.Group,ground:T.Mesh<T.BufferGeometry,T.Materi
   shadow.material = ground.material.clone()
   shadow.scale.setScalar(1)
   shadow.position.set(0,.01,0)
-  preview.add(car,shadow,floor,light,rim,new T.HemisphereLight(0xfffaff,0xd4cdd0,1.4))
-  const pipes = exhaustRig(car).fit, dress = lookRig(car)
+  preview.add(shadow,floor,light,rim,new T.HemisphereLight(0xfffaff,0xd4cdd0,1.4))
+  const displays = brands.flatMap(brand=>brand.cars.map(family=>{
+    const car = cars[family.body].clone()
+    preview.add(car)
+    const clothes = outfit(family.body,car)
+    clothes.apply(family.versions[0])
+    return {family,car,clothes,image:document.createElement('canvas')}
+  }))
   let active:CarModel, angle = .34
   let pointerX = 0
   area.onpointerdown = e=>{
@@ -90,27 +97,85 @@ export function createGarage(car:T.Group,ground:T.Mesh<T.BufferGeometry,T.Materi
     angle += (e.clientX-pointerX)*6/area.clientWidth
     pointerX = e.clientX
   }
-  const buttons = models.map(model=>{
-    const button = document.createElement('button')
-    const name = document.createElement('b')
-    const data = figures.get(model.engine)!
-    name.textContent = model.name
-    button.append(name,`${data.power} CV · ${data.torque} Nm`)
-    button.setAttribute('aria-describedby','modelInfo modelDescription')
-    button.onclick = ()=>{ if(model!==active) change(model) }
-    element('choices').append(button)
-    return {model,button}
-  })
+  const catalog = element('catalog'), cards = element('cards')
+  const choices = element('choices')
+  const back = element('catalogBack')
+  type Brand = typeof brands[number]
+  let brand:Brand|undefined
+  function browse(make?:Brand) {
+    brand = make
+    dialog.classList.add('browsing')
+    back.hidden = !make
+    element('catalogMake').textContent = make?.name ?? 'Garaje'
+    element('catalogTitle').textContent = make ? 'Modelo' : 'Marca'
+    element('currentCar').textContent = 'Selección · '+active.name
+    cards.replaceChildren()
+    function card(name:string,detail:string,art:HTMLElement,selected:boolean,choose:()=>void) {
+      const button = document.createElement('button')
+      const title = document.createElement('b'), label = document.createElement('span')
+      title.textContent = name
+      label.textContent = detail
+      button.append(art,title,label)
+      button.onclick = choose
+      if(selected) button.setAttribute('aria-current','true')
+      cards.append(button)
+    }
+    const current = familyOf(active)
+    if(!make) {
+      for(const entry of brands) {
+        const logo = document.createElement('i')
+        logo.textContent = entry.logo
+        logo.setAttribute('aria-hidden','true')
+        card(entry.name,entry.country,logo,entry.cars.some(car=>car===current),()=>browse(entry))
+      }
+    } else for(const family of make.cars) {
+      const image = displays.find(d=>d.family===family)!.image
+      card(family.name,String(family.year),image,family===current,()=>{
+        dialog.classList.remove('browsing')
+        if(family!==current) change(family.versions[0])
+        choices.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus()
+      })
+    }
+    catalog.scrollTop = 0
+    if(dialog.open) (cards.querySelector<HTMLButtonElement>('[aria-current]') ?? cards.querySelector('button'))?.focus()
+  }
+  back.onclick = ()=>browse()
+  element('modelsBack').onclick = ()=>browse(brand)
+  dialog.oncancel = event=>{
+    if(!brand) return
+    event.preventDefault()
+    browse(dialog.classList.contains('browsing') ? undefined : brand)
+  }
+  function versions(family:Family) {
+    choices.replaceChildren()
+    for(const model of family.versions) {
+      const button = document.createElement('button')
+      const name = document.createElement('b')
+      const data = figures.get(model.engine)!
+      name.textContent = model.name
+      button.append(name,`${data.power} CV · ${data.torque} Nm`)
+      button.setAttribute('aria-describedby','modelInfo modelDescription')
+      button.onclick = ()=>{ if(model!==active) change(model) }
+      choices.append(button)
+    }
+  }
   function select(model:CarModel) {
     if(active?.engine!==model.engine) plot(model.engine)
+    const family = familyOf(model)
+    if(!active || familyOf(active)!==family) versions(family)
     active = model
-    for(const entry of buttons) entry.button.setAttribute('aria-pressed',String(model===entry.model))
+    family.versions.forEach((version,i)=>choices.children[i].setAttribute('aria-pressed',String(model===version)))
+    const make = brands.find(entry=>entry.cars.some(car=>car===family))!
+    element('modelMake').textContent = make.name+' · '+family.year
     element('modelEngine').textContent = `${model.engine.name} · ${model.engine.cylinders} cilindros`
     element('modelChassis').textContent = `${kilos(model.chassis.mass)} · ${tyreNames[model.tyres]}`
+    element('modelDrive').textContent = transmissions[model.drive ?? 'rwd'].name
     element('modelDescription').textContent = model.description
     element('modelName').textContent = model.name
-    pipes(model.exhaust)
-    dress(model)
+    for(const display of displays) {
+      display.car.visible = display.family===family
+      if(display.car.visible) display.clothes.apply(model)
+    }
   }
   // Closing from here goes straight back to the track. Escape leaves no return
   // value, which goes back to the pause menu.
@@ -119,12 +184,17 @@ export function createGarage(car:T.Group,ground:T.Mesh<T.BufferGeometry,T.Materi
     else {
       angle = .34
       dialog.returnValue = ''
+      browse()
       dialog.showModal()
-      buttons.find(b=>b.model===active)?.button.focus()
+      cards.querySelector<HTMLButtonElement>('[aria-current]')?.focus()
     }
   }
-  element('resume').onclick = toggle
+  element('resume').onclick = element('catalogResume').onclick = toggle
   function render(renderer:T.WebGLRenderer) {
+    if(dialog.classList.contains('browsing')) {
+      if(brand && !pictured) thumbnails(renderer)
+      return
+    }
     const {width,height,left,top} = area.getBoundingClientRect()
     camera.aspect = width/height
     const distance = Math.max(5.1,8.9/camera.aspect)
@@ -134,6 +204,29 @@ export function createGarage(car:T.Group,ground:T.Mesh<T.BufferGeometry,T.Materi
     renderer.setViewport(left,innerHeight-height-top,width,height)
     renderer.render(preview,camera)
     renderer.setViewport(0,0,innerWidth,innerHeight)
+  }
+  // Capture the actual GLBs once with the same lighting as the rotating preview.
+  // The opaque catalogue covers the WebGL canvas while it is used for the shots.
+  let pictured = false
+  function thumbnails(renderer:T.WebGLRenderer) {
+    const canvas = renderer.domElement
+    const width = Math.min(640,canvas.width,canvas.height*2)
+    const height = Math.floor(width/2), ratio = renderer.getPixelRatio()
+    camera.aspect = 2
+    camera.position.set(-4.1,1.8,-3.3)
+    camera.lookAt(0,.68,0)
+    camera.updateProjectionMatrix()
+    renderer.setViewport(0,0,width/ratio,height/ratio)
+    for(const {car,image} of displays) {
+      for(const d of displays) d.car.visible = d.car===car
+      renderer.render(preview,camera)
+      image.width = width
+      image.height = height
+      image.getContext('2d')!.drawImage(canvas,0,canvas.height-height,width,height,0,0,width,height)
+    }
+    renderer.setViewport(0,0,innerWidth,innerHeight)
+    for(const d of displays) d.car.visible = d.family===familyOf(active)
+    pictured = true
   }
   // Link the preview's shader programs off the main thread so the first open does not stall.
   function compile(renderer:T.WebGLRenderer) {

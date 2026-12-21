@@ -23,7 +23,9 @@ export const migrations:readonly Migration[] = [
   // 1 → 2: the garage picks a model instead of an engine.
   engineToModel,
   // 2 → 3: the model sets the dashboard and the exhaust.
-  dropModelTraits
+  dropModelTraits,
+  // 3 → 4: keep the selected Crusader under its production name.
+  record=>record.model==='crusader-3.2' ? {...record,model:'crusader-rpv'} : record
 ]
 
 export const preferencesVersion = migrations.length+1

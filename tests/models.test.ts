@@ -1,54 +1,62 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync, readdirSync} from 'node:fs'
-import {defaultModel, modelById, modelForEngine, models, parseModel, parseModels} from '../src/models.ts'
+import {brands, familyOf, defaultModel, modelById, modelForEngine, models, parseModel, parseModels} from '../src/models.ts'
 import {engines} from '../src/engines.ts'
 
-const specs = new URL('../cars/mcmillan/1986%20Impero/specs/', import.meta.url)
-// Every JSON file in the specs folder is a model spec, except the body-fit measurements.
-const files = readdirSync(specs).filter(name => name.endsWith('.json') && name!=='measurements.json').sort()
-
-test('the garage lists every model spec in the specs folder',()=>{
-  assert.deepEqual(models.map(model => model.id+'.json').sort(),files)
-  for(const file of files) {
-    const raw:unknown = JSON.parse(readFileSync(new URL(file,specs),'utf8'))
-    const model = parseModel(raw,file)
-    assert.equal(model.id+'.json',file,'the id matches the file name')
-    assert.deepEqual(modelById(model.id),model)
+test('the catalogue covers both model folders and every version exactly once',()=>{
+  const files:string[] = []
+  for(const brand of brands) for(const family of brand.cars) {
+    const specs = new URL(`../cars/${brand.name.toLowerCase()}/${family.year} ${family.name}/specs/`, import.meta.url)
+    for(const file of readdirSync(specs).filter(name=>name.startsWith(family.body+'-') && name.endsWith('.json'))) {
+      const raw:unknown = JSON.parse(readFileSync(new URL(file,specs),'utf8'))
+      const model = parseModel(raw,file)
+      assert.equal(model.id+'.json',file)
+      assert.deepEqual(modelById(model.id),model)
+      files.push(file)
+    }
+    assert.ok(family.versions.length)
+    for(const version of family.versions) assert.equal(familyOf(version),family)
   }
+  assert.deepEqual(models.map(model=>model.id+'.json').sort(),files.sort())
+  assert.deepEqual(brands.flatMap(b=>b.cars.flatMap(f=>f.versions)),models)
 })
 
-test('each Impero uses its engine and the 2.0 is the default',()=>{
+test('each version uses its engine and the 2.0 is the default',()=>{
   assert.deepEqual(models.map(model => [model.name,model.engine]),[
     ['Impero 2.0',engines.i4],
     ['Impero 2.8',engines.i6],
-    ['Impero RS',engines.turbo]
+    ['Impero RS',engines.turbo],
+    ['Crusader RPV',engines.v6]
   ])
   assert.equal(defaultModel.id,'impero-2.0')
   for(const model of models) assert.ok(model.description.length>20,model.id+' has a garage description')
 })
 
-test('only the RS has the digital dashboard',()=>{
+test('only the Crusader has white analog dials and only the RS is digital',()=>{
   assert.deepEqual(models.map(model => [model.id,model.dashboard]),[
     ['impero-2.0','analog'],
     ['impero-2.8','analog'],
-    ['impero-rs','digital']
+    ['impero-rs','digital'],
+    ['crusader-rpv','analog-white']
   ])
 })
 
 test('each model has its own fixed exhaust',()=>{
   assert.deepEqual(models.map(model => model.exhaust),[
-    {layout:'left',diameter:114},{layout:'dual',diameter:100},{layout:'left',diameter:130}
+    {layout:'left',diameter:114},{layout:'dual',diameter:100},{layout:'left',diameter:130},{layout:'dual',diameter:124}
   ])
 })
 
 test('only the RS has dirt tyres',()=>{
-  assert.deepEqual(models.map(model => model.tyres),['road','road','dirt'])
+  assert.deepEqual(models.map(model => model.tyres),['road','road','dirt','sport'])
 })
 
 test('a spec with a missing, unknown or misspelt field is rejected',()=>{
   const good = {id:'impero-x',name:'Impero X',description:'Prueba.',engine:'i4',exhaust:{layout:'left',diameter:114},dashboard:'analog',tyres:'road',
     chassis:{mass:1050,frontWeight:.54,cgHeight:.49,stiffness:1,damping:1},look:{paint:'#a8141a',rims:'#b9bcc0',kit:['flares']}}
+  assert.throws(()=>parseModel({...good,drive:'4wd'},'x.json'),/"drive"/)
+  assert.throws(()=>parseModel({...good,handling:{wheelbase:20}},'x.json'),/"handling.wheelbase"/)
   assert.equal(parseModel(good,'x.json').engine,engines.i4)
   assert.throws(() => parseModel({...good,engine:'v8'},'x.json'),/"engine" must be one of i4, i6, turbo/)
   assert.throws(() => parseModel({...good,dashboard:'dials'},'x.json'),/"dashboard" must be one of analog, digital/)

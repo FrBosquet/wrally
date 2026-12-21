@@ -1,3 +1,7 @@
+import type { Car } from './drive.ts'
+import type { Drive } from './transmissions.ts'
+import { torquePercentages } from './readout.ts'
+
 // Fixed SVG faces, with only the two needle transforms updated while driving.
 function gauge(label:string, max:number, step:number, redline=Infinity) {
   const angle = (value:number) => -130+260*Math.min(1,Math.max(0,value/max))
@@ -6,7 +10,7 @@ function gauge(label:string, max:number, step:number, redline=Infinity) {
     const value = i*step/5
     const major = i%5===0
     const rotation = angle(value)
-    const ink = value>=redline ? '#ff633e' : '#fff3d8'
+    const ink = value>=redline ? 'var(--redline)' : 'var(--ink)'
     scale += `<g transform="rotate(${rotation})">
       <path d="M0 -71V${major ? -60 : -66}" stroke="${ink}" stroke-width="${major ? 2.8 : 1.2}"/>
       ${major ? `<text fill="${ink}" transform="translate(0 -49) rotate(${-rotation})">${value}</text>` : ''}
@@ -15,11 +19,11 @@ function gauge(label:string, max:number, step:number, redline=Infinity) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg','svg')
   svg.setAttribute('viewBox','-80 -80 160 160')
   svg.setAttribute('aria-label',label)
-  svg.innerHTML = `<circle r="77" fill="#141718" stroke="#525351" stroke-width="3"/>
-    <circle r="73" fill="none" stroke="#a99f89"/>
+  svg.innerHTML = `<circle r="77" fill="var(--face)" stroke="#525351" stroke-width="3"/>
+    <circle r="73" fill="none" stroke="var(--ring)"/>
     ${scale}
-    <text y="29" font-size="10" fill="#ffe1ad">${label}</text>
-    <g class="needle"><path fill="#ff4925" d="M0 -67 L3 14 H-3 Z"/></g>
+    <text y="29" font-size="10" fill="var(--units)">${label}</text>
+    <g class="needle"><path fill="var(--needle)" d="M0 -67 L3 14 H-3 Z"/></g>
     <circle r="7" fill="#292c2c" stroke="#b3a995" stroke-width="2"/>`
   document.querySelector('#gauges')!.append(svg)
   const needle = svg.querySelector('.needle')!
@@ -31,4 +35,34 @@ const speedometer = gauge('km/h',200,20)
 export function updateGauges(rpm:number,kmh:number) {
   revs(rpm/1000)
   speedometer(kmh)
+}
+
+const diagram = document.querySelector<SVGSVGElement>('#transmission')!
+const driveLabel = document.querySelector('#driveLabel')!
+function wheelMeter(x:number,y:number,labelY:number) {
+  const wheel = document.createElementNS('http://www.w3.org/2000/svg','g')
+  wheel.setAttribute('transform',`translate(${x} ${y})`)
+  wheel.innerHTML = `<rect x="-11" y="-19" width="22" height="38" rx="5" fill="var(--face)" stroke="var(--ink)" stroke-width="2"/>
+    <g transform="translate(0 16)"><rect class="level" x="-8" y="-32" width="16" height="32" rx="2" transform="scale(1 0)"/></g>
+    <path d="M-8 -8H8M-8 0H8M-8 8H8" stroke="var(--ink)" stroke-opacity=".28" stroke-width="1.5"/>
+    <text y="${labelY-y}" fill="var(--ink)">0%</text>`
+  diagram.append(wheel)
+  const level = wheel.querySelector('.level')!, label = wheel.querySelector('text')!
+  let last = 0
+  return (percent:number)=>{
+    if(last===percent) return
+    last = percent
+    level.setAttribute('transform',`scale(1 ${percent/100})`)
+    label.textContent = percent+'%'
+  }
+}
+const meters = [wheelMeter(22,39,16),wheelMeter(86,39,16),wheelMeter(22,119,153),wheelMeter(86,119,153)]
+
+export function updateTransmission(car:Car,drive:Drive) {
+  if(diagram.dataset.drive!==drive) {
+    diagram.dataset.drive = drive
+    driveLabel.textContent = drive.toUpperCase()
+  }
+  const shares = torquePercentages(car)
+  for(let i=0;i<meters.length;i++) meters[i](shares[i])
 }

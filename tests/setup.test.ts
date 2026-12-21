@@ -92,3 +92,41 @@ test('every model can be caught in a slide on both surfaces',()=>{
     }
   }
 })
+
+const crusader = defined(modelById('crusader-rpv'))
+
+test('Crusader drives the front wheels first, couples the rear on slip and releases on grip',()=>{
+  const setup = setupFor(crusader,true)
+  assert.equal(setup.mass,1500)
+  const c = drive(stationary(),dt,.2,0,setup)
+  assert.ok(c.frontLeftOmega>0 && c.frontRightOmega>0)
+  assert.equal(c.leftOmega,0)
+  assert.equal(c.rightOmega,0)
+  const verge = {frontLeft:1,frontRight:0,rearLeft:0,rearRight:0}
+  let peak = 0
+  for(let i=0;i<120;i++) {
+    integrate(c,{throttle:1,steer:0,slide:false},verge,setup)
+    peak = Math.max(peak,c.rearShare)
+    assert.ok(c.rearShare>=0 && c.rearShare<=.5)
+  }
+  assert.equal(peak,.5)
+  assert.ok(c.leftOmega>0 && c.rightOmega>0)
+  drive(c,1,.05,0,setup)
+  assert.equal(c.rearShare,0)
+  drive(c,dt,-1,0,setup)
+  assert.equal(c.rearShare,0)
+})
+
+test('Crusader turns in quicker than each Impero at the same asphalt entry speed',()=>{
+  function turn(model:typeof base) {
+    const setup = setupFor(model,true)
+    const omega = 18/setup.wheelRadius
+    const c = {...stationary(),vz:-18,leftOmega:omega,rightOmega:omega,frontLeftOmega:omega,frontRightOmega:omega}
+    return drive(c,.2,0,1,setup)
+  }
+  const car = turn(crusader)
+  for(const impero of [base,six,rs]) {
+    const other = turn(impero)
+    assert.ok(car.turn>other.turn && car.vx>other.vx)
+  }
+})

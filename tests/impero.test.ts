@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Color,Group,Vector3,Mesh,MeshBasicMaterial,MeshStandardMaterial,Points,Scene,Texture,BufferGeometry,Float32BufferAttribute} from 'three'
 import type {Object3D,WebGLProgramParametersWithUniforms,WebGLRenderer} from 'three'
-import {imperoUrl,rigImpero,lookRig,axleCentre,lensMask,lampTarget,lampLevel,brakeThreshold} from '../src/impero.ts'
+import {imperoUrl,rigCar,lookRig,axleCentre,lensMask,lampTarget,lampLevel,brakeThreshold} from '../src/impero.ts'
 import {start,step,dt,speed} from '../src/drive.ts'
 import {createTrails} from '../src/trails.ts'
 import {models} from '../src/models.ts'
@@ -21,7 +21,7 @@ test('Impero export keeps all four hubs aligned during steering, spin and body r
     if(node.translation) part.position.fromArray(node.translation)
     model.add(part)
   }
-  const {body,animate} = rigImpero(model)
+  const {body,animate} = rigCar(model)
   const car = Object.assign(start(),{roll:.05,pitch:-.03,steer:.22,
     frontLeftOmega:1,frontRightOmega:2,leftOmega:3,rightOmega:4})
   animate(car,.25)
@@ -87,7 +87,7 @@ test('The driven Impero gets its own tail lamp material and garage clones keep t
     assert.ok(object instanceof Mesh && object.material instanceof MeshStandardMaterial)
     return object.material
   }
-  const {animate,lamps} = rigImpero(model)
+  const {animate,lamps} = rigCar(model)
   const lamp = standardMaterial(model.children[0])
   assert.notEqual(lamp,tail)
   assert.equal(standardMaterial(garage.children[0]),tail)
@@ -132,7 +132,7 @@ test('A depth-only copy of each window hides the dust behind it, but not the gro
   const pane = (name:string) => new Mesh(new BufferGeometry(),new MeshStandardMaterial({name,transparent:name!=='Paint'}))
   const panes = [pane('Glass'),pane('Windscreen')], paint = pane('Paint'), ghost = pane('Ghost')
   model.add(...panes,paint,ghost)
-  rigImpero(model)
+  rigCar(model)
   const scene = new Scene()
   createTrails(scene)
   const dust = defined(scene.children.find(part=>part instanceof Points))
@@ -186,7 +186,7 @@ test('Each model dresses the exported car with its own paint, rims and parts',()
   // The first look lands before the hubs take over the wheel positions, the rest after.
   dress(base)
   const tucked = Math.abs(part('Wheel_FL').position.x)
-  root = rigImpero(model).body
+  root = rigCar(model).body
   for(const car of [rs,base,six,base,rs]) {
     dress(car)
     const wide = car!==base, rally = car===rs

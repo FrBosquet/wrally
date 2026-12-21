@@ -7,7 +7,7 @@ import {Group,Vector3} from 'three'
 import {defined} from './helpers.ts'
 
 test('full-load charts use the drivetrain curve and metric horsepower',()=>{
-  for(const [engine,nm,cv] of [[engines.i4,235,190],[engines.i6,310,239],[engines.turbo,370,290]] as const) {
+  for(const [engine,nm,cv] of [[engines.i4,235,190],[engines.i6,310,239],[engines.turbo,370,290],[engines.v6,349,300]] as const) {
     const data = curve(engine)
     assert.equal(data.torque,nm)
     assert.equal(data.power,cv)

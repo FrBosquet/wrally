@@ -8,7 +8,7 @@
     body { margin:0; color:#fff9ed; font: bold 14px Arial,sans-serif; background:#262321 }
     canvas { display:block; cursor:grab; touch-action:none }
     canvas:active { cursor:grabbing }
-    aside,footer,section { position:fixed; background:#18191ada; padding:12px 16px; border-left:5px solid #ff4624 }
+    aside,section { position:fixed; background:#18191ada; padding:12px 16px; border-left:5px solid #ff4624 }
     aside { top:4%; left:3%; text-transform:uppercase; letter-spacing:2px }
     #fps { position:absolute; top:calc(100% + 5px); left:-5px; background:#18191ada; padding:5px 9px; font:700 12px monospace; letter-spacing:1px; white-space:nowrap; pointer-events:none }
     #timing { position:absolute; left:-5px; top:calc(100% + 35px); background:#18191ada; pointer-events:none; font:700 14px monospace; letter-spacing:0; width:182px }
@@ -30,12 +30,10 @@
       #timing > div { font-size:14px }
       #timing span { font-size:9px }
     }
-    @media(max-height:460px) {
+    @media(max-height:520px) {
       #timing > div,#timing li { padding-block:2px }
-      body:has(#lapHistory li:nth-child(3)) > footer { display:none }
     }
     b { font-style:italic; font-size:21px; letter-spacing:-1px; margin-right:16px }
-    footer { max-width:35%; bottom:4%; left:3%; font-size:clamp(11px,1.1vw,15px); line-height:1.75 }
     section { bottom:4%; right:3%; font-style:italic; font-size:15px; border:none; border-bottom:5px solid #ff4624 }
     section { width:clamp(152px,16vw,246px); font-variant-numeric:tabular-nums }
     .cluster { display:flex; align-items:baseline; gap:6px }
@@ -45,7 +43,7 @@
     small { display:block; font-size:11px; text-align:right; letter-spacing:1px }
     strong { font-size:clamp(32px,4vw,70px); letter-spacing:-2px }
     span { color:#ffb98a }
-    @media(max-width:900px) { footer { max-width:33% } aside,footer,section { padding:6px 9px } }
+    @media(max-width:900px) { aside,section { padding:6px 9px } }
     button { font:italic bold 14px Arial,sans-serif; padding:10px 14px; cursor:pointer; border:0; color:#fff9ed; background:none }
     button:hover { background:#ffffff22 }
     button[aria-pressed=true] { color:#18191a; background:#ffb98a }
@@ -54,22 +52,27 @@
     /* The pause menu. The track stays in view behind it, so a new surface shows live. */
     #pause { position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; box-sizing:border-box; border:0; margin:0; padding:4vh 4vw; background:#0f11118c; color:#fff9ed }
     #pause::backdrop { background:none }
-    body:has(#pause[open]) > footer { visibility:hidden }
     #pause[open] { display:grid; place-items:center }
     #pausePanel { display:grid; grid-template:minmax(0,1fr) / minmax(0,1fr) minmax(0,1.15fr); width:min(720px,100%); height:min(640px,92vh); background:#18191a; border-top:5px solid #ff4624 }
-    #pauseMenu { display:flex; flex-direction:column; gap:6px; padding:clamp(16px,3vw,30px); min-width:0 }
+    #pauseMenu { overflow:auto; display:flex; flex-direction:column; gap:6px; padding:clamp(16px,3vw,30px); min-width:0 }
     #pauseMenu h1 { margin:0 0 12px; font:italic 900 clamp(30px,4vw,44px)/1 Arial,sans-serif; letter-spacing:-2px }
     #pauseMenu button { display:flex; align-items:center; gap:10px; text-align:left; font-size:17px; padding:13px 14px; background:#33353a }
     #pauseMenu button:hover { background:#45474d }
     #pauseMenu kbd { margin:0 0 0 auto; font:bold 11px Arial,sans-serif }
     #pauseMenu p { margin:6px 0 0; font-size:12px; line-height:1.5; color:#ddd8d0 }
+    #controlsHelp { margin-top:auto; padding-top:14px }
+    #controlsHelp h2 { border-top:1px solid #ffffff30; padding-top:14px; margin:0; color:#ffba86; font-size:11px; text-transform:uppercase; letter-spacing:2px }
+    #controlsHelp dl { display:grid; grid-template-columns:auto 1fr; gap:5px 14px; margin:12px 0 0; font-size:12px; line-height:1.35 }
+    #controlsHelp dt { color:#ffb98a }
+    #controlsHelp dd { margin:0 }
     #toGarage[aria-busy=true] { cursor:progress; opacity:.6 }
     #pauseMenu #garageNotice { background:#0f1111; padding:8px 12px; border-left:5px solid #ff4624 }
     #pauseMenu #garageNotice[hidden],#pausePad[hidden] { display:none }
     dialog :is(button,input,select):focus { outline:2px solid white; outline-offset:2px }
     #settings { overflow:auto; border-left:1px solid #ffffff30; font-size:13px; min-height:0 }
     @media(max-width:620px) {
-      #pausePanel { grid-template:auto minmax(0,1fr) / 1fr }
+      #pausePanel { display:block; overflow:auto }
+      #pauseMenu, #settings { overflow:visible }
       #pauseMenu h1 { margin-bottom:4px }
       #pauseMenu button { padding:9px 12px; font-size:15px }
       #settings { border-left:0; border-top:1px solid #ffffff30 }
@@ -94,6 +97,16 @@
     #fps[data-quality]::after { content:' · ' attr(data-quality); color:#ffb98a }
     #storageWarning { display:block; margin:10px 15px }
     #storageWarning[hidden] { display:none }
+    section { --face:#18191ada; --ink:#fff9ed; --units:#ffb98a; --ring:#bdb9b4; --needle:#ffce85 }
+    section.analog { --face:#141718; --ink:#fff3d8; --units:#ffe1ad; --ring:#a99f89; --redline:#ff633e; --needle:#ff4925 }
+    section.analog-white { --face:#fff; --ink:#15191e; --units:#303944; --ring:#a3aab1; --redline:#b50e22; --needle:#e31a24 }
+    #transmission { position:fixed; left:3%; bottom:4%; width:clamp(72px,9vw,114px); max-height:clamp(68px,92vh - 236px,33vh); font:700 14px Arial,sans-serif; font-variant-numeric:tabular-nums; text-anchor:middle; filter:drop-shadow(0 3px 4px #0006); pointer-events:none }
+    #transmission .shaft { fill:none; stroke:var(--ink); stroke-width:4 }
+    #transmission .diff { fill:var(--ring); stroke:var(--ink); stroke-width:2 }
+    #transmission .level { fill:var(--needle) }
+    #transmission .rear-only { display:none }
+    #transmission[data-drive="rwd"] .rear-only { display:block }
+    #transmission[data-drive="rwd"] .integral { display:none }
     #gauges { display:none }
     section.analog { width:clamp(210px,30vw,378px); background:none; padding:0; border:none }
     .analog #digital { display:none }
@@ -136,11 +149,17 @@
       <ol id="lapHistory" aria-label="Tiempos por vuelta"></ol>
     </div>
   </aside>
-  <dialog id="garage" aria-labelledby="garageTitle">
+  <dialog id="garage" aria-label="Garaje">
+    <div id="catalog">
+      <div class="catalogHead"><button id="catalogBack">‹ Marcas</button><span id="catalogMake"></span></div>
+      <h1 id="catalogTitle">Marca</h1>
+      <div id="cards" role="group" aria-labelledby="catalogTitle"></div>
+      <div class="catalogFoot"><span id="currentCar"></span><button id="catalogResume">Volver a pista <kbd>M</kbd></button></div>
+    </div>
     <div id="bench">
-      <header><h1 id="garageTitle">Modelo</h1><h2>McMillan Impero</h2></header>
-      <div id="choices" role="group" aria-label="Modelo"></div>
-      <p id="modelInfo"><b id="modelEngine"></b> <b id="modelChassis"></b></p>
+      <header><h1>Versión</h1><button id="modelsBack">‹ Modelos</button></header>
+      <div id="choices" role="group" aria-label="Versión"></div>
+      <p id="modelInfo"><b id="modelEngine"></b> <b id="modelChassis"></b> <b id="modelDrive"></b></p>
       <div id="peaks">
         <div>Par máximo<output id="nm"></output><span id="nmRpm"></span></div>
         <div>Potencia máxima<output id="cv"></output><span id="cvRpm"></span></div>
@@ -151,7 +170,7 @@
       </figure>
       <footer><button id="resume">Volver a pista <kbd>M</kbd></button></footer>
     </div>
-    <div id="showroom"><div>McMillan<b id="modelName">Impero</b><span id="modelDescription"></span></div><p>Arrastra para girar el coche</p></div>
+    <div id="showroom"><div><span id="modelMake"></span><b id="modelName"></b><span id="modelDescription"></span></div><p>Arrastra para girar el coche</p></div>
   </dialog>
   <dialog id="pause" aria-labelledby="pauseTitle">
     <div id="pausePanel">
@@ -162,6 +181,24 @@
       <button id="toGarage" type="button" aria-haspopup="dialog">Ir al garaje <kbd>M</kbd></button>
       <p>Coche: <span id="currentModel"></span>. Si lo cambias, la carrera vuelve a empezar.</p>
       <p id="garageNotice" role="alert" hidden>No se ha podido cargar el garaje. Vuelve a intentarlo.</p>
+      <div id="controlsHelp">
+        <h2>Controles en pista</h2>
+        <dl>
+          <dt>WASD / Flechas</dt><dd>Conducir</dd>
+          <dt>S / ↓</dt><dd>Frenar. Pulsa de nuevo en parado para retroceder.</dd>
+          <dt>Espacio</dt><dd>Freno de mano</dd>
+          <dt>R</dt><dd>Volver a pista</dd>
+          <dt>Intro</dt><dd>Reiniciar</dd>
+          <dt>Esc</dt><dd>Pausa y opciones</dd>
+          <dt>M</dt><dd>Garaje</dd>
+          <dt>T</dt><dd>Tierra / asfalto</dd>
+          <dt>Arrastrar</dt><dd>Girar la cámara</dd>
+        </dl>
+        <div id="pad" hidden>
+          <p><span>Mando</span> Stick izq. para girar · Stick der. para la cámara · RT acelerar · LT frenar · A / ✕ freno de mano · Start pausa</p>
+          <p id="audioHint">Haz clic para activar el sonido</p>
+        </div>
+      </div>
       <p id="pausePad" hidden><span>Mando</span> Cruceta o stick izq. moverse y ajustar · A / ✕ aceptar · B / ○ volver</p>
     </div>
     <form id="settings" aria-label="Opciones">
@@ -228,10 +265,18 @@
     </form>
     </div>
   </dialog>
-  <footer><span>WASD / Flechas</span> Conducir · <span>S / ↓</span> Frenar · En parado, otra vez para retroceder<br>
-    <span>Espacio</span> Freno de mano · <span>R</span> Volver a pista · <span>Intro</span> Reiniciar<br>
-    <span>Esc</span> Pausa y opciones · <span>M</span> Garaje · <span>T</span> Tierra / asfalto · <span>Arrastrar</span> Orbitar cámara<div id="pad" hidden><span>Mando</span> Stick izq. dirección · Stick der. cámara · RT gas · LT freno · A / ✕ freno de mano · Start pausa<div id="audioHint">Haz clic para activar el sonido</div></div></footer>
   <section aria-label="Instrumentación">
+    <svg id="transmission" viewBox="0 0 108 158" role="img" aria-label="Reparto de par por rueda">
+      <rect x="1" y="1" width="106" height="156" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
+      <path d="M47 19L54 12L61 19" fill="none" stroke="var(--ink)" stroke-width="2.5"/>
+      <path class="shaft" d="M54 39V119M22 119H86"/>
+      <path class="shaft integral" d="M22 39H86"/>
+      <circle class="diff integral" cx="54" cy="39" r="8"/>
+      <rect class="diff rear-only" x="44" y="31" width="20" height="16" rx="3"/>
+      <circle class="diff" cx="54" cy="119" r="8"/>
+      <rect x="26" y="68" width="56" height="22" rx="5" fill="var(--face)" stroke="var(--ring)"/>
+      <text id="driveLabel" x="54" y="84" fill="var(--units)" font-size="13" letter-spacing="1"></text>
+    </svg>
     <div id="gauges"><output id="analogGear" aria-label="Marcha">1</output></div>
     <div id="digital">
     <div class="cluster"><output id="gear" aria-label="Marcha">1</output><strong id="speed">0</strong> km/h</div>

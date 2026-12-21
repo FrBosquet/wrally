@@ -10,7 +10,7 @@ import { gamepad, readControls } from './controls.ts'
 import { navigate, padPresses, type MenuPress } from './menu-pad.ts'
 import { padRumble } from './rumble.ts'
 import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
-import { displayCar, shadow, setExhaust, setLook, captureCoast, exhaustTips, openDoor, scene, poseCar, showAsphalt, drawPosts, ghost as ghostCar, poseGhost } from './scene.ts'
+import { displayCars, shadow, setLook, captureCoast, exhaustTips, openDoor, scene, poseCar, showAsphalt, drawPosts, ghost as ghostCar, poseGhost } from './scene.ts'
 import { ghostPose, ghostRecorder } from './ghost.ts'
 import { createPosts } from './posts.ts'
 import { dt, start, step, type Car } from './drive.ts'
@@ -73,10 +73,9 @@ const settings = createSettings({
   },
   model(model,changed) {
     if(changed) car.boost = 0
-    setExhaust(model.exhaust)
     setLook(model)
     audio.pipes(model.exhaust)
-    hud.analog(model.dashboard==='analog')
+    hud.dashboard(model.dashboard)
     modelLabel.textContent = model.name
     garage.select(model)
   }
@@ -104,7 +103,7 @@ const before = capture(car,chase,pose()), after = pose(), shown = pose()
 const view:Car = {...car}
 const garage = garageLoader(async () => {
   const {createGarage} = await import('./garage.ts')
-  const built = createGarage(displayCar,shadow,scene.environment,model=>settings.chooseModel(model))
+  const built = createGarage(displayCars,shadow,scene.environment,model=>settings.chooseModel(model))
   // A failed compile only costs a stall on the first open.
   await built.compile(renderer).catch(error => console.warn(error))
   return built
@@ -190,7 +189,7 @@ function pressPad(press:MenuPress) {
   } else if(open) {
     const dialog = open==='garage' ? garageDialog : pauseDialog
     if(press==='accept') accepting = true
-    if(press==='back') dialog.close()
+    if(press==='back') dialog.requestClose()
     else navigate(dialog,press)
   }
 }
@@ -251,7 +250,7 @@ renderer.setAnimationLoop(time => {
     capture(car,chase,before)
     step(car,input,setup,contact)
     knock = Math.max(knock,posts.tick(car))
-    trails.tick(car,isPaved)
+    trails.tick(car,isPaved,setup)
     laps.tick(car)
     ghost.tick(laps,car)
     landing = Math.max(landing,car.landing)

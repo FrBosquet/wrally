@@ -10,7 +10,9 @@ const date = '2026-12-18T10:00:00.000Z'
 test('records are keyed by surface and model',()=>{
   assert.equal(recordKey('gravel','impero-2.0'),'gravel/impero-2.0')
   assert.equal(recordKey('asphalt','impero-rs'),'asphalt/impero-rs')
-  assert.equal(recordKeys.length,6)
+  assert.equal(recordKeys.length,8)
+  assert.ok(recordKeys.includes('asphalt/crusader-rpv'))
+  assert.ok(recordKeys.includes('gravel/crusader-rpv'))
   assert.ok(recordKeys.includes('asphalt/impero-2.8'))
 })
 
@@ -108,4 +110,10 @@ test('a restart starts a new session with a clean slate',()=>{
   second.elapsed = 1000
   second.times.unshift({ms:58000})
   assert.deepEqual(watch(second,'asphalt/impero-2.8'),{key:'asphalt/impero-2.8',ms:58000})
+})
+
+test('the Crusader rename preserves the best lap per surface',()=>{
+  const lap = {ms:62000,date}, faster = {ms:61000,date}
+  const best = {'gravel/crusader-3.2':lap,'asphalt/crusader-3.2':lap,'asphalt/crusader-rpv':faster}
+  assert.deepEqual(readRecords({version:1,best}),{'gravel/crusader-rpv':lap,'asphalt/crusader-rpv':faster})
 })

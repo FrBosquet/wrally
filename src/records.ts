@@ -15,7 +15,21 @@ type Migration = (value:Value) => Value
 
 // Step n (index n-1) turns a stored value of version n into version n+1.
 // Append a step whenever the stored shape changes; the version follows.
-export const recordMigrations:Migration[] = []
+export const recordMigrations:Migration[] = [
+  // 1 → 2: preserve each surface's best lap when renaming the Crusader.
+  value=>{
+    if(!isObject(value.best)) return value
+    const best = {...value.best}
+    for(const surface of ['gravel','asphalt'] as const) {
+      const old = recordKey(surface,'crusader-3.2')
+      const key = recordKey(surface,'crusader-rpv')
+      const lap = best[old], current = best[key]
+      if(validLap(lap) && (!validLap(current) || lap.ms<current.ms)) best[key] = lap
+      delete best[old]
+    }
+    return {...value,best}
+  }
+]
 export const recordsVersion = recordMigrations.length+1
 
 export const recordKeys:RecordKey[] = (['gravel','asphalt'] as const).flatMap(surface =>

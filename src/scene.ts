@@ -3,12 +3,14 @@ import { surfaceTexture } from './surfaces.ts'
 import { plantCoast } from './vegetation.ts'
 import { buildCoast, drivingHeight, grade, verge } from './terrain.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { axleCentre, driverDoor, imperoUrl, rigImpero, exhaustRig, lookRig } from './impero.ts'
+import { axleCentre, imperoUrl, rigCar } from './impero.ts'
 import * as T from 'three'
 import { heading, road, halfWidth, shoulder, start, type Car } from './drive.ts'
 import type { GhostPose } from './ghost.ts'
 import { layout, POST, type Posts } from './posts.ts'
 import { forwardSpeed } from './frame.ts'
+import { crusaderUrl, doorControl, outfit, type Bodies } from './car-assets.ts'
+import { brands, familyOf, type CarModel, type Family } from './models.ts'
 import { gravel } from './vehicle.ts'
 
 export const scene = new T.Scene()
@@ -164,47 +166,58 @@ for(let i=0;i<20;i++) for(let j=0;j<2;j++) {
   tile.rotation.z = Math.atan(grade(world.x+.5,world.z)-grade(world.x-.5,world.z))
 }
 
-const [model,focus] = await Promise.all([
-  new GLTFLoader().loadAsync(imperoUrl),plantCoast(scene)
+const loader = new GLTFLoader()
+const [impero,crusader,focus] = await Promise.all([
+  loader.loadAsync(imperoUrl),loader.loadAsync(crusaderUrl),plantCoast(scene)
 ])
-export const displayCar = model.scene.clone()
-const ghostModel = model.scene.clone()
-const driverExhaust = exhaustRig(model.scene), driverLook = lookRig(model.scene)
-export const exhaustTips = driverExhaust.tips
-export const openDoor = driverDoor(model.scene)
-const rig = rigImpero(model.scene)
-export const body = rig.body
-scene.add(body)
-
-// The ghost car: an unlit, translucent blue copy that casts and receives no
-// shadow. Its own materials have no 'Tail' name, so rigImpero gives it no lamps.
+export const displayCars:Bodies = {impero:impero.scene,crusader:crusader.scene}
+export const body = new T.Group(), ghost = new T.Group()
+scene.add(body,ghost)
 const ghostOpacity = .42
-const ghostMaterials = new Map<T.Material,T.MeshBasicMaterial>()
-ghostModel.traverse(part => {
-  if(!(part instanceof T.Mesh)) return
-  const source = part.material as T.MeshStandardMaterial
-  let material = ghostMaterials.get(source)
-  if(!material) {
-    material = new T.MeshBasicMaterial({map:source.map,color:0x8fd3ff,transparent:true,opacity:ghostOpacity,name:'Ghost'})
-    ghostMaterials.set(source,material)
-  }
-  part.material = material
-})
-const ghostExhaust = exhaustRig(ghostModel), ghostLook = lookRig(ghostModel)
-const ghostRig = rigImpero(ghostModel)
-ghostModel.traverse(part => {
-  if(part instanceof T.Mesh) part.receiveShadow = false
-})
-for(const material of ghostMaterials.values()) material.depthWrite = true
-export const ghost = ghostRig.body
-scene.add(ghost)
-export function setExhaust(pipes:import('./engines.ts').Pipes) {
-  driverExhaust.fit(pipes)
-  ghostExhaust.fit(pipes)
+
+function prepare(family:Family) {
+  const source = displayCars[family.body]
+  const driver = source.clone(), replay = source.clone()
+  const door = doorControl(driver)
+  const clothes = outfit(family.body,driver)
+  const version = family.versions[0]
+  const centre = version.handling ? version.handling.wheelbase*(version.chassis.frontWeight-.5) : axleCentre
+  const rig = rigCar(driver,centre)
+  const materials = new Map<T.Material,T.MeshBasicMaterial>()
+  replay.traverse(part=>{
+    if(!(part instanceof T.Mesh)) return
+    const source = part.material as T.MeshStandardMaterial
+    let material = materials.get(source)
+    if(!material) {
+      material = new T.MeshBasicMaterial({map:source.map,color:0x8fd3ff,transparent:true,opacity:ghostOpacity,name:'Ghost'})
+      materials.set(source,material)
+    }
+    part.material = material
+  })
+  const ghostClothes = outfit(family.body,replay)
+  const ghostRig = rigCar(replay,centre)
+  ghostRig.body.traverse(part=>{
+    if(part instanceof T.Mesh) part.receiveShadow = false
+  })
+  for(const material of materials.values()) material.depthWrite = true
+  body.add(rig.body)
+  ghost.add(ghostRig.body)
+  return {family,rig,ghostRig,materials,door,clothes,ghostClothes,centre}
 }
-export function setLook(model:import('./models.ts').CarModel) {
-  driverLook(model)
-  ghostLook(model)
+
+const cars = brands.flatMap(brand=>brand.cars.map(prepare))
+let active = cars[0]
+export const exhaustTips = ()=>active.clothes.tips()
+export const openDoor = (angle:number)=>active.door(angle)
+export function setLook(model:CarModel) {
+  const family = familyOf(model)
+  for(const car of cars) {
+    car.rig.body.visible = car.ghostRig.body.visible = car.family===family
+    if(car.family===family) active = car
+  }
+  active.clothes.apply(model)
+  active.ghostClothes.apply(model)
+  shadow.position.z = active.centre+.07
 }
 
 // Capture a single outdoor reflection probe for the car's PBR materials.
@@ -262,7 +275,7 @@ export function poseCar(car:Car, elapsed:number) {
   const ground = placeBody(body,car,elapsed,driven)
   focus.copy(body.position)
   focus.y += .7
-  rig.animate(car,elapsed)
+  active.rig.animate(car,elapsed)
   // Leave the contact shadow on the ground, fading and spreading with height.
   const clearance = Math.max(0,car.y-ground)
   shadow.position.y = .044-clearance
@@ -292,11 +305,11 @@ export function poseGhost(pose:GhostPose|undefined, near:{x:number,z:number}, el
   view.vx = Math.sin(pose.yaw)*pose.forward
   view.vz = -Math.cos(pose.yaw)*pose.forward
   // Wheels roll with the road. The ghost never brakes or reverses its lamps.
-  const spin = pose.forward/gravel.wheelRadius
+  const spin = pose.forward/(active.family.versions[0].handling?.wheelRadius ?? gravel.wheelRadius)
   view.frontLeftOmega = view.frontRightOmega = view.leftOmega = view.rightOmega = spin
   view.pressure = view.gas = 0
   placeBody(ghost,view,elapsed,ghostTilt)
-  ghostRig.animate(view,elapsed)
+  active.ghostRig.animate(view,elapsed)
   const fade = Math.min(1,Math.max(.25,(Math.hypot(pose.x-near.x,pose.z-near.z)-2)/6))
-  for(const material of ghostMaterials.values()) material.opacity = ghostOpacity*fade
+  for(const material of active.materials.values()) material.opacity = ghostOpacity*fade
 }

@@ -1,8 +1,10 @@
 import { baseline, boostTarget, torqueAt, type Engine } from './engines.ts'
+import { transmissions, rearTorqueShare, frontLeftShare, type Drive } from './transmissions.ts'
 import { forwardSpeed, lateralSpeed } from './frame.ts'
 export { torqueAt } from './engines.ts'
 // SI units, except engine speed (rpm) and ratios. Positive yaw turns right.
 export const gravel = {
+  drive:'rwd' as Drive,
   mass: 1050, yawInertia: 1530, wheelbase: 2.48, frontWeight: .54, cgHeight: .49,
   rollCenter: .12, rollStiffness: 40500, rollDamping: 4700, rollInertia: 510,
   pitchStiffness: 61000, pitchDamping: 9200, pitchInertia: 1550,
@@ -70,6 +72,7 @@ export const asphalt = {
   cornerDamping: .56, lockDamping: 4.2
 }
 export type Setup = typeof gravel
+export type Handling = Pick<Setup,'wheelbase'|'track'|'wheelRadius'|'wheelInertia'|'steerRate'|'steerReturn'|'yawInertia'>
 
 // Tyre compounds on each surface. The baseline car has the right tyre for either
 // one: dirt tyres match it on gravel and road tyres match it on asphalt. The wrong
@@ -84,6 +87,10 @@ export const tyres = {
   dirt: {
     gravel: fit(gravel),
     asphalt: {surfaceGrip:1.08, grassGrip:gravel.grassGrip, frontResponse:9.5, rearResponse:13}
+  },
+  sport: {
+    gravel: {surfaceGrip:.78, grassGrip:.62, frontResponse:8.2, rearResponse:10},
+    asphalt: {surfaceGrip:1.41, grassGrip:.62, frontResponse:15, rearResponse:19}
   }
 } satisfies Record<string,Record<'gravel'|'asphalt',TyreFit>>
 export type TyreId = keyof typeof tyres
@@ -96,7 +103,7 @@ export type Chassis = {
 }
 
 // The baseline car on a surface with a model's engine, chassis and tyres.
-export function setupFor(model:{engine:Engine,chassis:Chassis,tyres:TyreId}, paved:boolean):Setup {
+export function setupFor(model:{engine:Engine,chassis:Chassis,tyres:TyreId,drive?:Setup['drive'],handling?:Handling}, paved:boolean):Setup {
   const base = paved ? asphalt : gravel
   const {mass,frontWeight,cgHeight,stiffness,damping} = model.chassis
   const heft = mass/base.mass
@@ -105,7 +112,8 @@ export function setupFor(model:{engine:Engine,chassis:Chassis,tyres:TyreId}, pav
     mass, frontWeight, cgHeight,
     yawInertia:base.yawInertia*heft, rollInertia:base.rollInertia*heft, pitchInertia:base.pitchInertia*heft,
     rollStiffness:base.rollStiffness*stiffness, pitchStiffness:base.pitchStiffness*stiffness, diveStiffness:base.diveStiffness*stiffness,
-    rollDamping:base.rollDamping*damping, pitchDamping:base.pitchDamping*damping, diveDamping:base.diveDamping*damping
+    rollDamping:base.rollDamping*damping, pitchDamping:base.pitchDamping*damping, diveDamping:base.diveDamping*damping,
+    drive:model.drive ?? base.drive, ...model.handling
   }
 }
 export const dt = 1/120
@@ -117,6 +125,7 @@ export type Ground = { slopeX:number, slopeZ:number, load:number }
 const level:Ground = {slopeX:0,slopeZ:0,load:1}
 export function stationary() {
   return {x:0,z:0,yaw:0,vx:0,vz:0,turn:0,recovery:0,steer:0,gear:0,
+    driveTorque:0,frontLeftShare:.5,rearLeftShare:.5,rearShare:0,
     brakeHeld:false,pressure:0,shift:0,shiftFrom:0,frontLeftOmega:0,frontRightOmega:0,frontLeftSlip:0,frontRightSlip:0,absActive:false,
     leftOmega:0,rightOmega:0,leftSlip:0,rightSlip:0,gas:0,boost:0,rpm:gravel.idleRpm,
     roll:0,rollRate:0,pitch:0,pitchRate:0,frontSlip:0,rearSlip:0,
@@ -130,7 +139,9 @@ type State = ReturnType<typeof stationary>
 const clamp = (x:number,max:number) => Math.max(-max,Math.min(max,x))
 
 function engine(c:State, u:number, p:Setup) {
-  const shaft = Math.abs(c.leftOmega+c.rightOmega)*.5*p.finalDrive*30/Math.PI
+  const rear = c.leftOmega+c.rightOmega
+  const front = c.frontLeftOmega+c.frontRightOmega
+  const shaft = Math.abs(transmissions[p.drive].clutch ? front+(rear-front)*c.rearShare : rear)*.5*p.finalDrive*30/Math.PI
   // Use driven wheel rpm for shifts, with a road speed floor to reject wheelspin.
   const road = Math.abs(u)*p.finalDrive*30/(Math.PI*p.wheelRadius)
   const rpm = Math.min(shaft,road*p.shiftSpinMargin)
@@ -166,17 +177,17 @@ function absTorque(c:State,p:Setup,torque:number,slip:number,speed:number) {
 }
 
 // Independent wheel spin, longitudinal slip and ABS, with shared rack angle.
-function frontWheel(c:State,p:Setup,left:boolean,speed:number,limit:number,brake:number,response:number) {
+function frontWheel(c:State,p:Setup,left:boolean,speed:number,limit:number,brake:number,response:number,drive:number) {
   const radius = p.wheelRadius
   const h = dt/6
   const key = left ? 'frontLeftOmega' : 'frontRightOmega'
-  if(!brake || !c[key] && Math.abs(speed)<.15) c[key] = speed/radius
+  if(!transmissions[p.drive].clutch && (!brake || !c[key] && Math.abs(speed)<.15)) c[key] = speed/radius
   let x = 0, slip = 0
   for(let i=0;i<6;i++) {
     slip = (c[key]*radius-speed)/Math.max(3,Math.abs(speed))
     const force = limit*Math.tanh(p.slipResponse*slip)
     const torque = absTorque(c,p,brake*radius,slip,speed)
-    const free = c[key]-h*force*radius/p.wheelInertia
+    const free = c[key]+h*(drive-force)*radius/p.wheelInertia
     c[key] = free-clamp(free,h*torque/p.wheelInertia)
     x += force/6
   }
@@ -193,11 +204,14 @@ function rearAxle(c:State, p:Setup, u:number, drive:number, brake:number, handbr
   const left = u+split, right = u-split
   const h = dt/6
   const lateral = -Math.tanh(response*c.rearSlip)
-  let x = 0, y = 0, moment = 0
+  let x = 0, y = 0, moment = 0, transfer = 0
   for(let i=0;i<6;i++) {
     c.leftSlip = (c.leftOmega*radius-left)/Math.max(3,Math.abs(left))
     c.rightSlip = (c.rightOmega*radius-right)/Math.max(3,Math.abs(right))
     const lock = clamp((c.leftOmega-c.rightOmega)*p.diffLock,p.diffLockLimit)
+    // Only the engine contribution belongs on the torque display. The diff
+    // can also brake a spinning wheel, even when the clutch is open.
+    if(drive) transfer += clamp(lock,Math.abs(drive)/2)
     for(let sign=1; sign>=-1; sign-=2) {
       const slip = sign>0 ? c.leftSlip : c.rightSlip
 
@@ -215,6 +229,7 @@ function rearAxle(c:State, p:Setup, u:number, drive:number, brake:number, handbr
       else c.rightOmega = next
     }
   }
+  c.rearLeftShare = drive ? .5-transfer/(6*drive) : .5
   return {x,y,moment}
 }
 
@@ -234,7 +249,8 @@ export function integrate(c:State, input:Input, wheelGrass=noGrass, p=gravel, gr
   // Steering boost is independent of the yaw and torque recovery aid.
   const boost = counter*p.steeringAssist
   const steeringRange = p.maxSteer+(p.counterSteer-p.maxSteer)*boost*severity
-  const target = input.steer*steeringRange/(1+p.steerSpeedFalloff*u*u*(1-boost))
+  const lock = steeringRange/(1+p.steerSpeedFalloff*u*u*(1-boost))
+  const target = input.steer*lock
   // Build steering progressively on key-down and release it quickly.
   const winding = Math.abs(target)>Math.abs(c.steer)
   const rate = winding ? p.steerRate : p.steerReturn
@@ -272,7 +288,7 @@ export function integrate(c:State, input:Input, wheelGrass=noGrass, p=gravel, gr
   const ceiling = p.brakeAssist ? 1-p.cornerBrakeCut*corner : 1
   const rolling = u*b+frontV*a
   const split = c.turn*p.track*.5*b
-  if(!c.pressure) {
+  if(!c.pressure && !transmissions[p.drive].clutch) {
     c.frontLeftOmega = (rolling+split)/p.wheelRadius
     c.frontRightOmega = (rolling-split)/p.wheelRadius
   }
@@ -288,24 +304,44 @@ export function integrate(c:State, input:Input, wheelGrass=noGrass, p=gravel, gr
   const rearLimit = leftLimit+rightLimit
   const frontBrake = brake*p.brakeBias*(1-p.slideFrontRelease*severity)
   const rearBrake = brake*(1-p.brakeBias)*(1-p.slideRearRelease*severity)*(1-p.cornerRearRelease*corner)
-  const frontResponse = p.frontResponse+(gravel.frontResponse-p.frontResponse)*frontGrass
-  const fl = frontWheel(c,p,true,rolling+split,halfFront*(p.surfaceGrip-gripLoss*wheelGrass.frontLeft),frontBrake/2,frontResponse)
-  const fr = frontWheel(c,p,false,rolling-split,halfFront*(p.surfaceGrip-gripLoss*wheelGrass.frontRight),frontBrake/2,frontResponse)
-  const front = {x:fl.x+fr.x,y:fl.y+fr.y}
-  const brakeMoment = (fl.x-fr.x)*b*p.track*.5
   // Smooth digital throttle taps. Braking and handbrake disengage drive.
   c.gas += (input.throttle-c.gas)*dt*p.throttleResponse
   if(braking || input.slide) c.gas = 0
+  const profile = transmissions[p.drive]
+  const frontShift = profile.clutch ? loadShift : 0
+  const flLimit = halfFront*(1+frontShift)*(p.surfaceGrip-gripLoss*wheelGrass.frontLeft)
+  const frLimit = halfFront*(1-frontShift)*(p.surfaceGrip-gripLoss*wheelGrass.frontRight)
+  c.rearShare = rearTorqueShare(profile,c.rearShare,c.gas,c.frontLeftSlip,c.frontRightSlip,dt)
+  const driveLimit = profile.clutch ? (flLimit+frLimit) + rearLimit*c.rearShare : rearLimit
   // Reserve lateral grip for corrections. Ease off the torque cap in a slide.
   const blend = Math.min(1,Math.max(0,(Math.abs(c.rearSlip)-p.driveSlipAngle)/p.driveSlipRange))
   const reserveGrip = p.straightDrive-p.turnReserve*Math.min(1,Math.abs(c.turn)*4+Math.abs(c.steer)*6)
-  const reserve = Math.max(0,power-reserveGrip*rearLimit)
-  // Keep the rear tyres pulling, but give them room to resist sideways slip.
-  const limited = Math.min(power-reserve*(1-blend),rearLimit*p.slideDrive)
+  const reserve = Math.max(0,power-reserveGrip*driveLimit)
+  // Keep the driven tyres pulling, but give them room to resist sideways slip.
+  const limited = Math.min(power-reserve*(1-blend),driveLimit*p.slideDrive)
   const available = power-(power-limited)*p.tractionAssist
-  const assisted = available-p.stabilityAssist*c.recovery*Math.max(0,available-p.recoveryDrive*rearLimit)
-  const drive = c.gas*(c.gas>0 ? assisted : Math.min(p.reverseDrive*rearLimit,Math.max(0,p.reverseForce-p.reverseFade*u*u)))
-  const rear = rearAxle(c,p,u,drive*p.wheelRadius,
+  const assisted = available-p.stabilityAssist*c.recovery*Math.max(0,available-p.recoveryDrive*driveLimit)
+  const drive = c.gas*(c.gas>0 ? assisted : Math.min(p.reverseDrive*driveLimit,Math.max(0,p.reverseForce-p.reverseFade*u*u)))
+  const leftShare = frontLeftShare(profile,c.steer,lock,c.turn,c.gas)
+  // At full lock one tyre may carry all the front torque. Keep some of its
+  // friction available for cornering, scaling both axles to preserve the split.
+  let delivered = drive
+  if(leftShare!==.5) {
+    const outerShare = Math.max(leftShare,1-leftShare)*(1-c.rearShare)
+    const outerLimit = leftShare>.5 ? flLimit : frLimit
+    const excess = Math.max(0,drive*outerShare-reserveGrip*outerLimit)
+    delivered -= p.tractionAssist*excess/outerShare
+  }
+  c.driveTorque = delivered*p.wheelRadius
+  c.frontLeftShare = leftShare
+  const frontDrive = delivered*(1-c.rearShare)
+  const leftDrive = frontDrive*leftShare
+  const frontResponse = p.frontResponse+(gravel.frontResponse-p.frontResponse)*frontGrass
+  const fl = frontWheel(c,p,true,rolling+split,flLimit,frontBrake/2,frontResponse,leftDrive)
+  const fr = frontWheel(c,p,false,rolling-split,frLimit,frontBrake/2,frontResponse,frontDrive-leftDrive)
+  const front = {x:fl.x+fr.x,y:fl.y+fr.y}
+  const frontMoment = (fl.x-fr.x)*b*p.track*.5
+  const rear = rearAxle(c,p,u,delivered*c.rearShare*p.wheelRadius,
     (input.slide ? p.handbrakeForce : rearBrake)*p.wheelRadius,input.slide,
     leftLimit,rightLimit,p.rearResponse+(gravel.rearResponse-p.rearResponse)*rearGrass)
 
@@ -319,7 +355,7 @@ export function integrate(c:State, input:Input, wheelGrass=noGrass, p=gravel, gr
   // Dampen the abrupt turn-in when the rear wheels lock on high-grip pavement.
   const surfaceDamping = (input.slide ? p.lockDamping : p.cornerDamping)*(1-grass)
   const damping = p.yawDamping+surfaceDamping+p.stabilityAssist*p.recoveryDamping*(c.turn*slip<0 ? recovery : rebound)
-  c.turn += dt*((frontArm*side-rearArm*rear.y+rear.moment+brakeMoment)/p.yawInertia-damping*c.turn)
+  c.turn += dt*((frontArm*side-rearArm*rear.y+rear.moment+frontMoment)/p.yawInertia-damping*c.turn)
   c.yaw += dt*c.turn
   // Gravity along the surface. A car left alone at rest holds on the gradient.
   const lean = 1+ground.slopeX**2+ground.slopeZ**2

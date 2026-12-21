@@ -1,10 +1,13 @@
 import { engines, layouts, type Engine, type EngineId, type Layout, type Pipes } from './engines.ts'
-import { tyres, type Chassis, type TyreId } from './vehicle.ts'
+import { transmissions, type Drive } from './transmissions.ts'
+import { tyres, type Chassis, type Handling, type TyreId } from './vehicle.ts'
 import impero20 from '../cars/mcmillan/1986 Impero/specs/impero-2.0.json' with { type: 'json' }
 import impero28 from '../cars/mcmillan/1986 Impero/specs/impero-2.8.json' with { type: 'json' }
 import imperoRs from '../cars/mcmillan/1986 Impero/specs/impero-rs.json' with { type: 'json' }
 
-const dashboards = ['analog','digital'] as const
+import crusaderRpv from '../cars/mcmillan/2010 Crusader/specs/crusader-rpv.json' with { type: 'json' }
+
+const dashboards = ['analog','digital','analog-white'] as const
 export type Dashboard = typeof dashboards[number]
 
 // Parts bolted to the shared body. Without flares the car has its narrow
@@ -33,10 +36,12 @@ export type ModelSpec = {
   exhaust:Pipes
   // The instrument cluster in the HUD: dials or the digital readout.
   dashboard:Dashboard
-  // The compound: road tyres for asphalt or dirt tyres for gravel.
+  // Compound for both surfaces.
   tyres:TyreId
   // Weight and suspension.
   chassis:Chassis
+  drive?:Drive
+  handling?:Handling
   // Colours and body parts. impero.ts applies them to the shared 3D model.
   look:Look
 }
@@ -44,7 +49,7 @@ export type ModelSpec = {
 // A model with its engine resolved.
 export type CarModel = Omit<ModelSpec,'engine'> & {engine:Engine}
 
-const fields = ['id','name','description','engine','exhaust','dashboard','tyres','chassis','look'] as const
+const fields = ['id','name','description','engine','exhaust','dashboard','tyres','chassis','look','drive','handling'] as const
 // Accepted ranges, wide enough for any road car but not for a slipped decimal point.
 const chassisRanges:Record<keyof Chassis,readonly [min:number,max:number]> = {
   mass:[600,2000], frontWeight:[.35,.65], cgHeight:[.3,.8], stiffness:[.4,2.5], damping:[.4,2.5]
@@ -64,15 +69,18 @@ function parseExhaust(raw:unknown, fail:(problem:string)=>never):Pipes {
   return {layout:layout as Layout, diameter}
 }
 
-function parseChassis(raw:unknown, fail:(problem:string)=>never):Chassis {
-  if(typeof raw!=='object' || raw===null || Array.isArray(raw)) return fail('"chassis" must be an object')
-  const chassis = raw as Record<string,unknown>
-  for(const key of Object.keys(chassis)) if(!Object.hasOwn(chassisRanges,key)) fail(`unknown field "chassis.${key}"`)
-  for(const [key,[min,max]] of Object.entries(chassisRanges)) {
-    const value = chassis[key]
-    if(typeof value!=='number' || !(value>=min && value<=max)) fail(`"chassis.${key}" must be a number from ${min} to ${max}`)
+const handlingRanges:Record<keyof Handling,readonly [number,number]> = {
+  wheelbase:[1.8,4], track:[1,2.2], wheelRadius:[.2,.5], wheelInertia:[.5,5], steerRate:[1,20], steerReturn:[1,30], yawInertia:[500,5000]
+}
+function parseNumbers<K extends string>(raw:unknown, field:string, ranges:Record<K,readonly [number,number]>, fail:(problem:string)=>never):Record<K,number> {
+  if(typeof raw!=='object' || raw===null || Array.isArray(raw)) return fail(`"${field}" must be an object`)
+  const values = raw as Record<string,unknown>
+  for(const key of Object.keys(values)) if(!Object.hasOwn(ranges,key)) fail(`unknown field "${field}.${key}"`)
+  for(const [key,[min,max]] of Object.entries(ranges) as [string,readonly [number,number]][]) {
+    const value = values[key]
+    if(typeof value!=='number' || !(value>=min && value<=max)) fail(`"${field}.${key}" must be a number from ${min} to ${max}`)
   }
-  return chassis as Chassis
+  return values as Record<K,number>
 }
 const lookFields = ['paint','rims','kit'] as const
 
@@ -105,6 +113,10 @@ export function parseModel(raw:unknown, source:string):CarModel {
   for(const key of ['id','name','description'] as const) {
     if(typeof spec[key]!=='string' || !spec[key].trim()) fail(`"${key}" must be a non-empty string`)
   }
+  const drive = spec.drive===undefined ? 'rwd' : spec.drive
+  if(typeof drive!=='string' || !Object.hasOwn(transmissions,drive)) {
+    fail(`"drive" must be one of ${Object.keys(transmissions).join(', ')}`)
+  }
   const engine = spec.engine
   if(typeof engine!=='string' || !Object.hasOwn(engines,engine)) {
     fail(`"engine" must be one of ${Object.keys(engines).join(', ')}`)
@@ -123,7 +135,9 @@ export function parseModel(raw:unknown, source:string):CarModel {
     exhaust:parseExhaust(spec.exhaust,fail),
     dashboard,
     tyres:compound as TyreId,
-    chassis:parseChassis(spec.chassis,fail),
+    drive:drive as Drive,
+    handling:spec.handling===undefined ? undefined : parseNumbers(spec.handling,'handling',handlingRanges,fail),
+    chassis:parseNumbers(spec.chassis,'chassis',chassisRanges,fail),
     look:parseLook(spec.look,fail)
   }
 }
@@ -140,13 +154,26 @@ export function parseModels(specs:readonly (readonly [source:string, raw:unknown
   return Object.freeze(list)
 }
 
-// The Impero lineup in garage order. The spec files are the source of truth:
+// The lineup in garage order. The spec files are the source of truth:
 // tests/models.test.ts fails if a file in the specs folder is missing here.
 export const models = parseModels([
   ['impero-2.0.json',impero20],
   ['impero-2.8.json',impero28],
-  ['impero-rs.json',imperoRs]
+  ['impero-rs.json',imperoRs],
+  ['crusader-rpv.json',crusaderRpv]
 ])
+
+export const brands = [{
+  name:'McMillan', country:'Reino Unido', logo:'M',
+  cars:[
+    {body:'impero',name:'Impero',year:1986,versions:models.filter(m=>m.id.startsWith('impero-'))},
+    {body:'crusader',name:'Crusader',year:2010,versions:models.filter(m=>m.id.startsWith('crusader-'))}
+  ]
+}] as const
+export type Family = typeof brands[number]['cars'][number]
+export function familyOf(model:CarModel) {
+  return brands.flatMap(brand=>brand.cars).find(car=>car.versions.includes(model))!
+}
 
 // The model a new driver starts with, and the one "Restablecer ajustes" restores.
 export const defaultModel = models[0]!

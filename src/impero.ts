@@ -118,7 +118,7 @@ function tailLamps(model:T.Object3D) {
       const pixels = texels(source.map?.image)
       lamp = source.clone()
       if(!source.map || !pixels) {
-        console.warn('Impero tail texture is unreadable. Its lamps stay dark.')
+        console.warn('Car tail texture is unreadable. Its lamps stay dark.')
       } else {
         const {width,height} = source.map.image as {width:number,height:number}
         const lens = lensMask(pixels)
@@ -187,7 +187,7 @@ export const sealOrder = 1
 function sealGlass(model:T.Object3D) {
   const panes:T.Mesh[] = []
   model.traverse(part=>{
-    if(part instanceof T.Mesh && /^(Glass|Windscreen)$/.test(part.material.name)) panes.push(part)
+    if(part instanceof T.Mesh && /^(Glass|Windscreen|windshield|backlight|front_pane|rear_pane|quarter)$/.test(part.material.name)) panes.push(part)
   })
   const material = new T.MeshBasicMaterial({transparent:true,colorWrite:false,side:T.DoubleSide,name:'GlassSeal'})
   material.forceSinglePass = true
@@ -207,7 +207,7 @@ export function driverDoor(model:T.Object3D) {
   return (angle:number)=>{ door.rotation.y = -angle }
 }
 
-export function rigImpero(model:T.Group) {
+export function rigCar(model:T.Group,centre=axleCentre) {
   model.traverse(part=>{
     if(!(part instanceof T.Mesh)) return
     part.receiveShadow = true
@@ -217,11 +217,11 @@ export function rigImpero(model:T.Group) {
   const lamps = tailLamps(model)
   const body = new T.Group()
   const sprung = new T.Group()
-  sprung.position.set(0,.38,axleCentre)
+  sprung.position.set(0,.38,centre)
   body.add(sprung)
   const wheels = (['FL','FR','RL','RR'] as const).map(id=>{
     const wheel = model.getObjectByName('Wheel_'+id)
-    if(!wheel) throw new Error('Missing Impero wheel '+id)
+    if(!wheel) throw new Error('Missing wheel '+id)
     const hub = new T.Group()
     hub.position.copy(wheel.position)
     wheel.position.set(0,0,0)
@@ -236,7 +236,7 @@ export function rigImpero(model:T.Group) {
   model.position.set(0,.01-sprung.position.y,-midpoint)
   sprung.add(model)
   for(const {hub} of wheels) {
-    hub.position.z += axleCentre-midpoint
+    hub.position.z += centre-midpoint
     hub.position.y += .01
   }
   function animate(car:Car,elapsed:number) {
@@ -312,7 +312,7 @@ function lugs() {
 
 // Returns a function that dresses this copy of the car as a model. The copy gets
 // its own paint and rim materials, so other copies keep theirs. The ghost has
-// neither, so only its parts change. Call it before rigImpero, which moves the
+// neither, so only its parts change. Call it before rigCar, which moves the
 // wheels out of the model.
 export function lookRig(model:T.Object3D) {
   const node = (name:string)=>{
@@ -370,7 +370,7 @@ export function lookRig(model:T.Object3D) {
     for(const {id,parts} of kit) for(const part of parts) part.visible = look.kit.includes(id)
     const wide = look.kit.includes('flares')
     for(const part of trim) part.scale.x = wide ? 1 : narrow.scale
-    // Move by the difference: rigImpero resets the wheel positions when it adds the hubs.
+    // Move by the difference: rigCar resets the wheel positions when it adds the hubs.
     const tuck = wide ? 0 : narrow.tuck
     wheels.forEach((wheel,i)=>{ wheel.position.x += (i%2 ? -1 : 1)*(tuck-tucked) })
     tucked = tuck

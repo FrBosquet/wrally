@@ -112,3 +112,7 @@ test('a migration that throws on bad data falls back to the defaults',()=>{
   // `controls` is missing, so destructuring undefined throws inside the step.
   assert.equal(readPreferences({version:1, paved:true},[renameBias]),undefined)
 })
+
+test('the previous Crusader selection loads as RPV without changing controls',()=>{
+  assert.deepEqual(readPreferences({...driver,version:3,model:'crusader-3.2'}),{...driver,model:'crusader-rpv'})
+})
