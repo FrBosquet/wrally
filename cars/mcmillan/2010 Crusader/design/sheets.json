@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "sources": {
+    "design.png": "837e86febf2f5178fa6eadbfe8b772b8afb0898697061a5fba0eb2f44550d5d3",
+    "design.json": "8d7605d1400f5ced7d86f3307ba78db39be02b3ca659dc2060ef53a638f8086b",
+    "sheet-points.json": "81821c29b374c6bc0e70825339d8fc719711a907fe0de115c42e34bd9099cc8f"
+  },
+  "sheets": {
+    "reference": {
+      "file": "reference.png",
+      "views": {
+        "front_3q": [
+          16,
+          16,
+          914,
+          479
+        ],
+        "rear_3q": [
+          946,
+          18,
+          897,
+          474
+        ]
+      },
+      "sha256": "df8cde553f06d3a21d38e1274c5da58e7c26fef4787a99a29a0af78855915466"
+    },
+    "flat": {
+      "file": "flat.png",
+      "views": {
+        "top": [
+          16,
+          16,
+          545,
+          258
+        ],
+        "front": [
+          577,
+          30,
+          310,
+          229
+        ],
+        "side": [
+          903,
+          30,
+          607,
+          229
+        ],
+        "rear": [
+          1526,
+          31,
+          295,
+          228
+        ]
+      },
+      "sha256": "33e1dc83b70c0060b15f95d5116bcdb91bde666059f7cac0a66ae0b12abe9385"
+    },
+    "studio": {
+      "file": "studio.png",
+      "views": {
+        "top": [
+          16,
+          16,
+          545,
+          258
+        ],
+        "front": [
+          577,
+          30,
+          310,
+          229
+        ],
+        "side": [
+          903,
+          30,
+          607,
+          229
+        ],
+        "rear": [
+          1526,
+          31,
+          295,
+          228
+        ]
+      },
+      "sha256": "8c45eba64018caa128e7513cfa8c4ff13369772ca26da1cede34d26f1bac1b25"
+    },
+    "textures": {
+      "file": "textures.png",
+      "views": {
+        "top": [
+          16,
+          16,
+          545,
+          258
+        ],
+        "front": [
+          577,
+          30,
+          310,
+          229
+        ],
+        "side": [
+          903,
+          30,
+          607,
+          229
+        ],
+        "rear": [
+          1526,
+          31,
+          295,
+          228
+        ]
+      },
+      "sha256": "cf19507597d3d55180aff3c0457ab9f1104197aad1e5c05d37f41774ff3c12ca"
+    }
+  },
+  "registration": {
+    "top": {
+      "count": 116,
+      "maxPx": 1.0,
+      "role": "textures",
+      "feature": "upper_94"
+    },
+    "front": {
+      "count": 82,
+      "maxPx": 1.0,
+      "role": "textures",
+      "feature": "upper_55"
+    },
+    "side": {
+      "count": 125,
+      "maxPx": 1.2199999999999704,
+      "role": "textures",
+      "feature": "door_444"
+    },
+    "rear": {
+      "count": 78,
+      "maxPx": 1.0,
+      "role": "textures",
+      "feature": "upper_68"
+    }
+  }
+}

@@ -1,0 +1,2276 @@
+{
+  "sections": [
+    {
+      "label": "Cap\u00f3 \u00b7 faro \u00b7 paragolpes / 432 mm \u00b7 D",
+      "axis": 0,
+      "station": 0.4322469982847342,
+      "lines": [
+        "section_lamp56_0",
+        "section_lamp56_1",
+        "section_lamp56_2"
+      ],
+      "crossings": [
+        [
+          1,
+          "headlight_rim"
+        ],
+        [
+          2,
+          "headlight_base"
+        ]
+      ],
+      "creases": [],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "span": 1,
+      "range": [
+        18,
+        48
+      ],
+      "metrics": {
+        "gap": 0.00018443076793233585,
+        "turn": 4.0296327954809135,
+        "plane": 1.715265818269529e-06,
+        "angle": 28.366643094394423
+      }
+    },
+    {
+      "label": "Cap\u00f3 \u00b7 faro \u00b7 paragolpes / 432 mm \u00b7 I",
+      "axis": 0,
+      "station": -0.4322469982847342,
+      "lines": [
+        "section_lamp56_0_L",
+        "section_lamp56_1_L",
+        "section_lamp56_2_L"
+      ],
+      "crossings": [
+        [
+          1,
+          "headlight_rim_L"
+        ],
+        [
+          2,
+          "headlight_base_L"
+        ]
+      ],
+      "creases": [],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "span": 1,
+      "range": [
+        18,
+        48
+      ],
+      "metrics": {
+        "gap": 0.00018443076793233585,
+        "turn": 4.0296327954809135,
+        "plane": 1.715265818269529e-06,
+        "angle": 28.366643094394423
+      }
+    },
+    {
+      "label": "Cap\u00f3 \u00b7 faro \u00b7 paragolpes / 502 mm \u00b7 D",
+      "axis": 0,
+      "station": 0.5017152658662093,
+      "lines": [
+        "section_lamp65_0",
+        "section_lamp65_1",
+        "section_lamp65_2"
+      ],
+      "crossings": [
+        [
+          1,
+          "headlight_rim"
+        ],
+        [
+          2,
+          "headlight_base"
+        ]
+      ],
+      "creases": [],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "span": 1,
+      "range": [
+        18,
+        48
+      ],
+      "metrics": {
+        "gap": 0.0003625989195624262,
+        "turn": 3.6896615788273794,
+        "plane": 0.00026586620927027127,
+        "angle": 29.29106227244964
+      }
+    },
+    {
+      "label": "Cap\u00f3 \u00b7 faro \u00b7 paragolpes / 502 mm \u00b7 I",
+      "axis": 0,
+      "station": -0.5017152658662093,
+      "lines": [
+        "section_lamp65_0_L",
+        "section_lamp65_1_L",
+        "section_lamp65_2_L"
+      ],
+      "crossings": [
+        [
+          1,
+          "headlight_rim_L"
+        ],
+        [
+          2,
+          "headlight_base_L"
+        ]
+      ],
+      "creases": [],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "span": 1,
+      "range": [
+        18,
+        48
+      ],
+      "metrics": {
+        "gap": 0.0003625989195624262,
+        "turn": 3.6896615788273794,
+        "plane": 0.00026586620927027127,
+        "angle": 29.29106227244964
+      }
+    },
+    {
+      "label": "Cap\u00f3 \u00b7 faro \u00b7 paragolpes / 579 mm \u00b7 D",
+      "axis": 0,
+      "station": 0.5789022298456261,
+      "lines": [
+        "section_lamp75_0",
+        "section_lamp75_1",
+        "section_lamp75_2"
+      ],
+      "crossings": [
+        [
+          1,
+          "headlight_rim"
+        ],
+        [
+          2,
+          "headlight_base"
+        ]
+      ],
+      "creases": [],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "span": 1,
+      "range": [
+        18,
+        48
+      ],
+      "metrics": {
+        "gap": 0.00030684257288343474,
+        "turn": 3.1601238181949225,
+        "plane": 0.00022984562608741044,
+        "angle": 31.443411893767834
+      }
+    },
+    {
+      "label": "Cap\u00f3 \u00b7 faro \u00b7 paragolpes / 579 mm \u00b7 I",
+      "axis": 0,
+      "station": -0.5789022298456261,
+      "lines": [
+        "section_lamp75_0_L",
+        "section_lamp75_1_L",
+        "section_lamp75_2_L"
+      ],
+      "crossings": [
+        [
+          1,
+          "headlight_rim_L"
+        ],
+        [
+          2,
+          "headlight_base_L"
+        ]
+      ],
+      "creases": [],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "span": 1,
+      "range": [
+        18,
+        48
+      ],
+      "metrics": {
+        "gap": 0.00030684257288343474,
+        "turn": 3.1601238181949225,
+        "plane": 0.00022984562608741044,
+        "angle": 31.443411893767834
+      }
+    },
+    {
+      "label": "Cap\u00f3 \u00b7 faro \u00b7 paragolpes / 656 mm \u00b7 D",
+      "axis": 0,
+      "station": 0.6560891938250429,
+      "lines": [
+        "section_lamp85_0",
+        "section_lamp85_1",
+        "section_lamp85_2"
+      ],
+      "crossings": [
+        [
+          1,
+          "headlight_rim"
+        ],
+        [
+          2,
+          "headlight_base"
+        ]
+      ],
+      "creases": [],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "span": 1,
+      "range": [
+        18,
+        48
+      ],
+      "metrics": {
+        "gap": 0.00038994942042560205,
+        "turn": 2.429543933617476,
+        "plane": 0.0001938250429045496,
+        "angle": 34.924777869794795
+      }
+    },
+    {
+      "label": "Cap\u00f3 \u00b7 faro \u00b7 paragolpes / 656 mm \u00b7 I",
+      "axis": 0,
+      "station": -0.6560891938250429,
+      "lines": [
+        "section_lamp85_0_L",
+        "section_lamp85_1_L",
+        "section_lamp85_2_L"
+      ],
+      "crossings": [
+        [
+          1,
+          "headlight_rim_L"
+        ],
+        [
+          2,
+          "headlight_base_L"
+        ]
+      ],
+      "creases": [],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "span": 1,
+      "range": [
+        18,
+        48
+      ],
+      "metrics": {
+        "gap": 0.00038994942042560205,
+        "turn": 2.429543933617476,
+        "plane": 0.0001938250429045496,
+        "angle": 34.924777869794795
+      }
+    },
+    {
+      "label": "Cap\u00f3 \u00b7 faro \u00b7 paragolpes / 733 mm \u00b7 D",
+      "axis": 0,
+      "station": 0.7332761578044598,
+      "lines": [
+        "section_lamp95_0",
+        "section_lamp95_1",
+        "section_lamp95_2"
+      ],
+      "crossings": [
+        [
+          1,
+          "headlight_rim"
+        ],
+        [
+          2,
+          "headlight_base"
+        ]
+      ],
+      "creases": [],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "span": 1,
+      "range": [
+        18,
+        48
+      ],
+      "metrics": {
+        "gap": 0.0002160271103642655,
+        "turn": 1.587808356577266,
+        "plane": 0.00015780445972168877,
+        "angle": 39.790966721804516
+      }
+    },
+    {
+      "label": "Cap\u00f3 \u00b7 faro \u00b7 paragolpes / 733 mm \u00b7 I",
+      "axis": 0,
+      "station": -0.7332761578044598,
+      "lines": [
+        "section_lamp95_0_L",
+        "section_lamp95_1_L",
+        "section_lamp95_2_L"
+      ],
+      "crossings": [
+        [
+          1,
+          "headlight_rim_L"
+        ],
+        [
+          2,
+          "headlight_base_L"
+        ]
+      ],
+      "creases": [],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "span": 1,
+      "range": [
+        18,
+        48
+      ],
+      "metrics": {
+        "gap": 0.0002160271103642655,
+        "turn": 1.587808356577266,
+        "plane": 0.00015780445972168877,
+        "angle": 39.790966721804516
+      }
+    },
+    {
+      "label": "Cap\u00f3 \u00b7 faro \u00b7 paragolpes / 764 mm \u00b7 D",
+      "axis": 0,
+      "station": 0.7641509433962265,
+      "lines": [
+        "section_lamp99_0",
+        "section_lamp99_1",
+        "section_lamp99_2"
+      ],
+      "crossings": [
+        [
+          1,
+          "headlight_rim"
+        ],
+        [
+          2,
+          "headlight_base"
+        ]
+      ],
+      "creases": [],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "span": 1,
+      "range": [
+        18,
+        48
+      ],
+      "metrics": {
+        "gap": 0.00030122670521059747,
+        "turn": 2.0805513973970835,
+        "plane": 5.6603773557206694e-05,
+        "angle": 36.91869795839091
+      }
+    },
+    {
+      "label": "Cap\u00f3 \u00b7 faro \u00b7 paragolpes / 764 mm \u00b7 I",
+      "axis": 0,
+      "station": -0.7641509433962265,
+      "lines": [
+        "section_lamp99_0_L",
+        "section_lamp99_1_L",
+        "section_lamp99_2_L"
+      ],
+      "crossings": [
+        [
+          1,
+          "headlight_rim_L"
+        ],
+        [
+          2,
+          "headlight_base_L"
+        ]
+      ],
+      "creases": [],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "span": 1,
+      "range": [
+        18,
+        48
+      ],
+      "metrics": {
+        "gap": 0.00030122670521059747,
+        "turn": 2.0805513973970835,
+        "plane": 5.6603773557206694e-05,
+        "angle": 36.91869795839091
+      }
+    },
+    {
+      "label": "Maletero \u00b7 piloto / 370 mm \u00b7 D",
+      "axis": 0,
+      "station": 0.3704974271012007,
+      "lines": [
+        "section_rear48_0",
+        "section_rear48_1",
+        "section_rear48_2"
+      ],
+      "crossings": [
+        [
+          1,
+          "taillight_rim"
+        ],
+        [
+          2,
+          "taillight_base"
+        ]
+      ],
+      "creases": [],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "span": 1,
+      "range": [
+        -18,
+        18
+      ],
+      "metrics": {
+        "gap": 0.000599823741514628,
+        "turn": 5.1915191816740975,
+        "plane": 0.00042710120068401025,
+        "angle": -6.7462041457177975
+      }
+    },
+    {
+      "label": "Maletero \u00b7 piloto / 370 mm \u00b7 I",
+      "axis": 0,
+      "station": -0.3704974271012007,
+      "lines": [
+        "section_rear48_0_L",
+        "section_rear48_1_L",
+        "section_rear48_2_L"
+      ],
+      "crossings": [
+        [
+          1,
+          "taillight_rim_L"
+        ],
+        [
+          2,
+          "taillight_base_L"
+        ]
+      ],
+      "creases": [],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "span": 1,
+      "range": [
+        -18,
+        18
+      ],
+      "metrics": {
+        "gap": 0.000599823741514628,
+        "turn": 5.1915191816740975,
+        "plane": 0.00042710120068401025,
+        "angle": -6.7462041457177975
+      }
+    },
+    {
+      "label": "Maletero \u00b7 piloto / 509 mm \u00b7 D",
+      "axis": 0,
+      "station": 0.5094339622641509,
+      "lines": [
+        "section_rear66_0",
+        "section_rear66_1",
+        "section_rear66_2"
+      ],
+      "crossings": [
+        [
+          1,
+          "taillight_rim"
+        ],
+        [
+          2,
+          "taillight_base"
+        ]
+      ],
+      "creases": [],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "span": 1,
+      "range": [
+        -18,
+        18
+      ],
+      "metrics": {
+        "gap": 0.00043591227795727465,
+        "turn": 5.099912625667983,
+        "plane": 3.7735849112152664e-05,
+        "angle": -5.861480321923315
+      }
+    },
+    {
+      "label": "Maletero \u00b7 piloto / 509 mm \u00b7 I",
+      "axis": 0,
+      "station": -0.5094339622641509,
+      "lines": [
+        "section_rear66_0_L",
+        "section_rear66_1_L",
+        "section_rear66_2_L"
+      ],
+      "crossings": [
+        [
+          1,
+          "taillight_rim_L"
+        ],
+        [
+          2,
+          "taillight_base_L"
+        ]
+      ],
+      "creases": [],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "span": 1,
+      "range": [
+        -18,
+        18
+      ],
+      "metrics": {
+        "gap": 0.00043591227795727465,
+        "turn": 5.099912625667983,
+        "plane": 3.7735849112152664e-05,
+        "angle": -5.861480321923315
+      }
+    },
+    {
+      "label": "Maletero \u00b7 piloto / 610 mm \u00b7 D",
+      "axis": 0,
+      "station": 0.6097770154373928,
+      "lines": [
+        "section_rear79_0",
+        "section_rear79_1",
+        "section_rear79_2"
+      ],
+      "crossings": [
+        [
+          1,
+          "taillight_rim"
+        ],
+        [
+          2,
+          "taillight_base"
+        ]
+      ],
+      "creases": [],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "span": 1,
+      "range": [
+        -18,
+        18
+      ],
+      "metrics": {
+        "gap": 0.0002904681268139818,
+        "turn": 4.5940463478668,
+        "plane": 1.543739280851497e-05,
+        "angle": -5.503164561389486
+      }
+    },
+    {
+      "label": "Maletero \u00b7 piloto / 610 mm \u00b7 I",
+      "axis": 0,
+      "station": -0.6097770154373928,
+      "lines": [
+        "section_rear79_0_L",
+        "section_rear79_1_L",
+        "section_rear79_2_L"
+      ],
+      "crossings": [
+        [
+          1,
+          "taillight_rim_L"
+        ],
+        [
+          2,
+          "taillight_base_L"
+        ]
+      ],
+      "creases": [],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "span": 1,
+      "range": [
+        -18,
+        18
+      ],
+      "metrics": {
+        "gap": 0.0002904681268139818,
+        "turn": 4.5940463478668,
+        "plane": 1.543739280851497e-05,
+        "angle": -5.503164561389486
+      }
+    },
+    {
+      "label": "Maletero \u00b7 piloto / 702 mm \u00b7 D",
+      "axis": 0,
+      "station": 0.702401372212693,
+      "lines": [
+        "section_rear91_0",
+        "section_rear91_1",
+        "section_rear91_2"
+      ],
+      "crossings": [
+        [
+          1,
+          "taillight_rim"
+        ],
+        [
+          2,
+          "taillight_base"
+        ]
+      ],
+      "creases": [],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "span": 1,
+      "range": [
+        -18,
+        18
+      ],
+      "metrics": {
+        "gap": 0.0006240810182280077,
+        "turn": 3.6879301253563694,
+        "plane": 0.00037221269300058424,
+        "angle": -4.7602822347877956
+      }
+    },
+    {
+      "label": "Maletero \u00b7 piloto / 702 mm \u00b7 I",
+      "axis": 0,
+      "station": -0.702401372212693,
+      "lines": [
+        "section_rear91_0_L",
+        "section_rear91_1_L",
+        "section_rear91_2_L"
+      ],
+      "crossings": [
+        [
+          1,
+          "taillight_rim_L"
+        ],
+        [
+          2,
+          "taillight_base_L"
+        ]
+      ],
+      "creases": [],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "span": 1,
+      "range": [
+        -18,
+        18
+      ],
+      "metrics": {
+        "gap": 0.0006240810182280077,
+        "turn": 3.6879301253563694,
+        "plane": 0.00037221269300058424,
+        "angle": -4.7602822347877956
+      }
+    },
+    {
+      "label": "Techo \u00b7 ventanilla \u00b7 puerta / 1605 mm \u00b7 D",
+      "axis": 1,
+      "station": 0.6445111492281305,
+      "lines": [
+        "section_body220_0",
+        "section_body220_1",
+        "section_body220_2",
+        "section_body220_3"
+      ],
+      "crossings": [
+        [
+          1,
+          "front_pane_upper"
+        ],
+        [
+          2,
+          "front_pane_lower"
+        ],
+        [
+          3,
+          "shoulder"
+        ]
+      ],
+      "creases": [
+        2
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.0004995271114034335,
+        "turn": 1.6748650306182127,
+        "plane": 0.00014922813051931882
+      }
+    },
+    {
+      "label": "Techo \u00b7 ventanilla \u00b7 puerta / 1605 mm \u00b7 I",
+      "axis": 1,
+      "station": 0.6445111492281305,
+      "lines": [
+        "section_body220_0_L",
+        "section_body220_1_L",
+        "section_body220_2_L",
+        "section_body220_3_L"
+      ],
+      "crossings": [
+        [
+          1,
+          "front_pane_upper_L"
+        ],
+        [
+          2,
+          "front_pane_lower_L"
+        ],
+        [
+          3,
+          "shoulder_L"
+        ]
+      ],
+      "creases": [
+        2
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.0004995271114034335,
+        "turn": 1.6748650306182127,
+        "plane": 0.00014922813051931882
+      }
+    },
+    {
+      "label": "Techo \u00b7 ventanilla \u00b7 puerta / 2099 mm \u00b7 D",
+      "axis": 1,
+      "station": 0.1505145797598628,
+      "lines": [
+        "section_body284_0",
+        "section_body284_1",
+        "section_body284_2",
+        "section_body284_3"
+      ],
+      "crossings": [
+        [
+          1,
+          "front_pane_upper"
+        ],
+        [
+          2,
+          "front_pane_lower"
+        ],
+        [
+          3,
+          "shoulder"
+        ]
+      ],
+      "creases": [
+        2
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.0005708458278025726,
+        "turn": 4.364272744220113,
+        "plane": 0.0004202401372166431
+      }
+    },
+    {
+      "label": "Techo \u00b7 ventanilla \u00b7 puerta / 2099 mm \u00b7 I",
+      "axis": 1,
+      "station": 0.1505145797598628,
+      "lines": [
+        "section_body284_0_L",
+        "section_body284_1_L",
+        "section_body284_2_L",
+        "section_body284_3_L"
+      ],
+      "crossings": [
+        [
+          1,
+          "front_pane_upper_L"
+        ],
+        [
+          2,
+          "front_pane_lower_L"
+        ],
+        [
+          3,
+          "shoulder_L"
+        ]
+      ],
+      "creases": [
+        2
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.0005708458278025726,
+        "turn": 4.364272744220113,
+        "plane": 0.0004202401372166431
+      }
+    },
+    {
+      "label": "Techo \u00b7 ventanilla \u00b7 puerta / 2262 mm \u00b7 D",
+      "axis": 1,
+      "station": -0.011578044596912522,
+      "lines": [
+        "section_body305_0",
+        "section_body305_1",
+        "section_body305_2",
+        "section_body305_3"
+      ],
+      "crossings": [
+        [
+          1,
+          "front_pane_upper"
+        ],
+        [
+          2,
+          "front_pane_lower"
+        ],
+        [
+          3,
+          "shoulder"
+        ]
+      ],
+      "creases": [
+        2
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.0003259163400880756,
+        "turn": 4.388865659717964,
+        "plane": 4.4596912522273935e-05
+      }
+    },
+    {
+      "label": "Techo \u00b7 ventanilla \u00b7 puerta / 2262 mm \u00b7 I",
+      "axis": 1,
+      "station": -0.011578044596912522,
+      "lines": [
+        "section_body305_0_L",
+        "section_body305_1_L",
+        "section_body305_2_L",
+        "section_body305_3_L"
+      ],
+      "crossings": [
+        [
+          1,
+          "front_pane_upper_L"
+        ],
+        [
+          2,
+          "front_pane_lower_L"
+        ],
+        [
+          3,
+          "shoulder_L"
+        ]
+      ],
+      "creases": [
+        2
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.0003259163400880756,
+        "turn": 4.388865659717964,
+        "plane": 4.4596912522273935e-05
+      }
+    },
+    {
+      "label": "Techo \u00b7 ventanilla \u00b7 puerta / 2455 mm \u00b7 D",
+      "axis": 1,
+      "station": -0.20454545454545456,
+      "lines": [
+        "section_body330_0",
+        "section_body330_1",
+        "section_body330_2",
+        "section_body330_3"
+      ],
+      "crossings": [
+        [
+          1,
+          "front_pane_upper"
+        ],
+        [
+          2,
+          "front_pane_lower"
+        ],
+        [
+          3,
+          "shoulder"
+        ]
+      ],
+      "creases": [
+        2
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.00034079290388100056,
+        "turn": 4.287773078027048,
+        "plane": 0.00045454545455347883
+      }
+    },
+    {
+      "label": "Techo \u00b7 ventanilla \u00b7 puerta / 2455 mm \u00b7 I",
+      "axis": 1,
+      "station": -0.20454545454545456,
+      "lines": [
+        "section_body330_0_L",
+        "section_body330_1_L",
+        "section_body330_2_L",
+        "section_body330_3_L"
+      ],
+      "crossings": [
+        [
+          1,
+          "front_pane_upper_L"
+        ],
+        [
+          2,
+          "front_pane_lower_L"
+        ],
+        [
+          3,
+          "shoulder_L"
+        ]
+      ],
+      "creases": [
+        2
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.00034079290388100056,
+        "turn": 4.287773078027048,
+        "plane": 0.00045454545455347883
+      }
+    },
+    {
+      "label": "Techo \u00b7 ventanilla \u00b7 puerta / 2786 mm \u00b7 D",
+      "axis": 1,
+      "station": -0.5364493996569468,
+      "lines": [
+        "section_body373_0",
+        "section_body373_1",
+        "section_body373_2",
+        "section_body373_3"
+      ],
+      "crossings": [
+        [
+          1,
+          "rear_pane_upper"
+        ],
+        [
+          2,
+          "rear_pane_lower"
+        ],
+        [
+          3,
+          "shoulder"
+        ]
+      ],
+      "creases": [
+        2
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.00047393724851833266,
+        "turn": 4.031079146162106,
+        "plane": 0.0003996569468700528
+      }
+    },
+    {
+      "label": "Techo \u00b7 ventanilla \u00b7 puerta / 2786 mm \u00b7 I",
+      "axis": 1,
+      "station": -0.5364493996569468,
+      "lines": [
+        "section_body373_0_L",
+        "section_body373_1_L",
+        "section_body373_2_L",
+        "section_body373_3_L"
+      ],
+      "crossings": [
+        [
+          1,
+          "rear_pane_upper_L"
+        ],
+        [
+          2,
+          "rear_pane_lower_L"
+        ],
+        [
+          3,
+          "shoulder_L"
+        ]
+      ],
+      "creases": [
+        2
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.00047393724851833266,
+        "turn": 4.031079146162106,
+        "plane": 0.0003996569468700528
+      }
+    },
+    {
+      "label": "Techo \u00b7 ventanilla \u00b7 puerta / 3064 mm \u00b7 D",
+      "axis": 1,
+      "station": -0.8143224699828474,
+      "lines": [
+        "section_body409_0",
+        "section_body409_1",
+        "section_body409_2",
+        "section_body409_3"
+      ],
+      "crossings": [
+        [
+          1,
+          "rear_pane_upper"
+        ],
+        [
+          2,
+          "rear_pane_lower"
+        ],
+        [
+          3,
+          "shoulder"
+        ]
+      ],
+      "creases": [
+        2
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.0004812480399603938,
+        "turn": 4.0742964161387025,
+        "plane": 0.00046998284741750496
+      }
+    },
+    {
+      "label": "Techo \u00b7 ventanilla \u00b7 puerta / 3064 mm \u00b7 I",
+      "axis": 1,
+      "station": -0.8143224699828474,
+      "lines": [
+        "section_body409_0_L",
+        "section_body409_1_L",
+        "section_body409_2_L",
+        "section_body409_3_L"
+      ],
+      "crossings": [
+        [
+          1,
+          "rear_pane_upper_L"
+        ],
+        [
+          2,
+          "rear_pane_lower_L"
+        ],
+        [
+          3,
+          "shoulder_L"
+        ]
+      ],
+      "creases": [
+        2
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.0004812480399603938,
+        "turn": 4.0742964161387025,
+        "plane": 0.00046998284741750496
+      }
+    },
+    {
+      "label": "Aleta \u00b7 labio \u00b7 retorno / 772 mm \u00b7 D",
+      "axis": 1,
+      "station": 1.478130360205832,
+      "lines": [
+        "section_frontArch112_0",
+        "section_frontArch112_1",
+        "section_frontArch112_2"
+      ],
+      "crossings": [
+        [
+          0,
+          "front_outer"
+        ],
+        [
+          1,
+          "front_lip"
+        ],
+        [
+          2,
+          "front_inner"
+        ]
+      ],
+      "creases": [
+        0,
+        1
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.0005207754349413578,
+        "turn": 0,
+        "plane": 0.00036020583205065293
+      }
+    },
+    {
+      "label": "Aleta \u00b7 labio \u00b7 retorno / 772 mm \u00b7 I",
+      "axis": 1,
+      "station": 1.478130360205832,
+      "lines": [
+        "section_frontArch112_0_L",
+        "section_frontArch112_1_L",
+        "section_frontArch112_2_L"
+      ],
+      "crossings": [
+        [
+          0,
+          "front_outer_L"
+        ],
+        [
+          1,
+          "front_lip_L"
+        ],
+        [
+          2,
+          "front_inner_L"
+        ]
+      ],
+      "creases": [
+        0,
+        1
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.0005207754349413578,
+        "turn": 0,
+        "plane": 0.00036020583205065293
+      }
+    },
+    {
+      "label": "Aleta \u00b7 labio \u00b7 retorno / 957 mm \u00b7 D",
+      "axis": 1,
+      "station": 1.2928816466552318,
+      "lines": [
+        "section_frontArch136_0",
+        "section_frontArch136_1",
+        "section_frontArch136_2"
+      ],
+      "crossings": [
+        [
+          0,
+          "front_outer"
+        ],
+        [
+          1,
+          "front_lip"
+        ],
+        [
+          2,
+          "front_inner"
+        ]
+      ],
+      "creases": [
+        0,
+        1
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.0004882562508651468,
+        "turn": 0,
+        "plane": 0.0003533447683334856
+      }
+    },
+    {
+      "label": "Aleta \u00b7 labio \u00b7 retorno / 957 mm \u00b7 I",
+      "axis": 1,
+      "station": 1.2928816466552318,
+      "lines": [
+        "section_frontArch136_0_L",
+        "section_frontArch136_1_L",
+        "section_frontArch136_2_L"
+      ],
+      "crossings": [
+        [
+          0,
+          "front_outer_L"
+        ],
+        [
+          1,
+          "front_lip_L"
+        ],
+        [
+          2,
+          "front_inner_L"
+        ]
+      ],
+      "creases": [
+        0,
+        1
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.0004882562508651468,
+        "turn": 0,
+        "plane": 0.0003533447683334856
+      }
+    },
+    {
+      "label": "Aleta \u00b7 labio \u00b7 retorno / 1142 mm \u00b7 D",
+      "axis": 1,
+      "station": 1.1076329331046313,
+      "lines": [
+        "section_frontArch160_0",
+        "section_frontArch160_1",
+        "section_frontArch160_2"
+      ],
+      "crossings": [
+        [
+          0,
+          "front_outerEnd"
+        ],
+        [
+          1,
+          "front_lip"
+        ],
+        [
+          2,
+          "front_inner"
+        ]
+      ],
+      "creases": [
+        0,
+        1
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.0005568019056733625,
+        "turn": 0,
+        "plane": 6.689536879989078e-05
+      }
+    },
+    {
+      "label": "Aleta \u00b7 labio \u00b7 retorno / 1142 mm \u00b7 I",
+      "axis": 1,
+      "station": 1.1076329331046313,
+      "lines": [
+        "section_frontArch160_0_L",
+        "section_frontArch160_1_L",
+        "section_frontArch160_2_L"
+      ],
+      "crossings": [
+        [
+          0,
+          "front_outerEnd_L"
+        ],
+        [
+          1,
+          "front_lip_L"
+        ],
+        [
+          2,
+          "front_inner_L"
+        ]
+      ],
+      "creases": [
+        0,
+        1
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.0005568019056733625,
+        "turn": 0,
+        "plane": 6.689536879989078e-05
+      }
+    },
+    {
+      "label": "Aleta \u00b7 labio \u00b7 retorno / 3450 mm \u00b7 D",
+      "axis": 1,
+      "station": -1.2002572898799315,
+      "lines": [
+        "section_rearArch459_0",
+        "section_rearArch459_1",
+        "section_rearArch459_2"
+      ],
+      "crossings": [
+        [
+          0,
+          "rear_outer"
+        ],
+        [
+          1,
+          "rear_lip"
+        ],
+        [
+          2,
+          "rear_inner"
+        ]
+      ],
+      "creases": [
+        0,
+        1
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.00044086725768056624,
+        "turn": 0,
+        "plane": 0.0002898799316142231
+      }
+    },
+    {
+      "label": "Aleta \u00b7 labio \u00b7 retorno / 3450 mm \u00b7 I",
+      "axis": 1,
+      "station": -1.2002572898799315,
+      "lines": [
+        "section_rearArch459_0_L",
+        "section_rearArch459_1_L",
+        "section_rearArch459_2_L"
+      ],
+      "crossings": [
+        [
+          0,
+          "rear_outer_L"
+        ],
+        [
+          1,
+          "rear_lip_L"
+        ],
+        [
+          2,
+          "rear_inner_L"
+        ]
+      ],
+      "creases": [
+        0,
+        1
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.00044086725768056624,
+        "turn": 0,
+        "plane": 0.0002898799316142231
+      }
+    },
+    {
+      "label": "Aleta \u00b7 labio \u00b7 retorno / 3636 mm \u00b7 D",
+      "axis": 1,
+      "station": -1.3855060034305318,
+      "lines": [
+        "section_rearArch483_0",
+        "section_rearArch483_1",
+        "section_rearArch483_2"
+      ],
+      "crossings": [
+        [
+          0,
+          "rear_outerEnd"
+        ],
+        [
+          1,
+          "rear_lip"
+        ],
+        [
+          2,
+          "rear_inner"
+        ]
+      ],
+      "creases": [
+        0,
+        1
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.00020324277529866797,
+        "turn": 0,
+        "plane": 3.430531858583663e-06
+      }
+    },
+    {
+      "label": "Aleta \u00b7 labio \u00b7 retorno / 3636 mm \u00b7 I",
+      "axis": 1,
+      "station": -1.3855060034305318,
+      "lines": [
+        "section_rearArch483_0_L",
+        "section_rearArch483_1_L",
+        "section_rearArch483_2_L"
+      ],
+      "crossings": [
+        [
+          0,
+          "rear_outerEnd_L"
+        ],
+        [
+          1,
+          "rear_lip_L"
+        ],
+        [
+          2,
+          "rear_inner_L"
+        ]
+      ],
+      "creases": [
+        0,
+        1
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.00020324277529866797,
+        "turn": 0,
+        "plane": 3.430531858583663e-06
+      }
+    },
+    {
+      "label": "Aleta \u00b7 labio \u00b7 retorno / 3821 mm \u00b7 D",
+      "axis": 1,
+      "station": -1.5707547169811322,
+      "lines": [
+        "section_rearArch507_0",
+        "section_rearArch507_1",
+        "section_rearArch507_2"
+      ],
+      "crossings": [
+        [
+          0,
+          "rear_outerEnd"
+        ],
+        [
+          1,
+          "rear_lip"
+        ],
+        [
+          2,
+          "rear_inner"
+        ]
+      ],
+      "creases": [
+        0,
+        1
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.0005746531801115718,
+        "turn": 0,
+        "plane": 0.00028301886767501117
+      }
+    },
+    {
+      "label": "Aleta \u00b7 labio \u00b7 retorno / 3821 mm \u00b7 I",
+      "axis": 1,
+      "station": -1.5707547169811322,
+      "lines": [
+        "section_rearArch507_0_L",
+        "section_rearArch507_1_L",
+        "section_rearArch507_2_L"
+      ],
+      "crossings": [
+        [
+          0,
+          "rear_outerEnd_L"
+        ],
+        [
+          1,
+          "rear_lip_L"
+        ],
+        [
+          2,
+          "rear_inner_L"
+        ]
+      ],
+      "creases": [
+        0,
+        1
+      ],
+      "source": "Interpolated between measured rails. Continuity and station checks only.",
+      "metrics": {
+        "gap": 0.0005746531801115718,
+        "turn": 0,
+        "plane": 0.00028301886767501117
+      }
+    }
+  ],
+  "tangents": {
+    "windshield_upper": {
+      "top": 0.5275489194610672,
+      "front": 0.06315191703235186
+    },
+    "windshield_upper_L": {
+      "top": 0.5275489194610672,
+      "front": 0.06315191703235186
+    },
+    "windshield_lower": {
+      "top": 0.2251667706538215,
+      "front": 0.061061697714473354
+    },
+    "windshield_lower_L": {
+      "top": 0.2251667706538215,
+      "front": 0.061061697714473354
+    },
+    "windshield_ends": {
+      "top": 10.969403204031273,
+      "front": 6.03680611347968
+    },
+    "windshield_ends_L": {
+      "top": 10.969403204031273,
+      "front": 6.03680611347968
+    },
+    "backlight_upper": {
+      "top": 0.14190918670318342,
+      "rear": 0.014527432851632495
+    },
+    "backlight_upper_L": {
+      "top": 0.14190918670318342,
+      "rear": 0.014527432851632495
+    },
+    "backlight_lower": {
+      "top": 1.0798892645343825,
+      "rear": 2.5659084142132036
+    },
+    "backlight_lower_L": {
+      "top": 1.0798892645343825,
+      "rear": 2.5659084142132036
+    },
+    "backlight_ends": {
+      "top": 0.00032511292393162615,
+      "rear": 9.55837232079753
+    },
+    "backlight_ends_L": {
+      "top": 0.00032511292393162615,
+      "rear": 9.55837232079753
+    },
+    "roof_edge": {
+      "top": 7.560893267315101
+    },
+    "roof_edge_L": {
+      "top": 7.560893267315101
+    },
+    "roof_center": {},
+    "roof_roll": {},
+    "roof_roll_L": {},
+    "center_roof": {},
+    "center_roof_L": {},
+    "floor": {},
+    "floor_L": {},
+    "envelope": {
+      "top": 0.00047335108185069365
+    },
+    "envelope_L": {
+      "top": 0.00047335108185069365
+    },
+    "envelope1": {
+      "top": 0.001114163813484385
+    },
+    "envelope1_L": {
+      "top": 0.001114163813484385
+    },
+    "envelope2": {
+      "top": 0.0010669322009251392
+    },
+    "envelope2_L": {
+      "top": 0.0010669322009251392
+    },
+    "envelope3": {
+      "top": 0.0011585982062329381
+    },
+    "envelope3_L": {
+      "top": 0.0011585982062329381
+    },
+    "envelope4": {
+      "top": 0.0
+    },
+    "envelope4_L": {
+      "top": 0.0
+    },
+    "envelope5": {
+      "top": 0.0006526908275296507
+    },
+    "envelope5_L": {
+      "top": 0.0006526908275296507
+    },
+    "envelope6": {
+      "top": 0.001040571810641299
+    },
+    "envelope6_L": {
+      "top": 0.001040571810641299
+    },
+    "envelope7": {
+      "top": 0.00035562413970837407
+    },
+    "envelope7_L": {
+      "top": 0.00035562413970837407
+    },
+    "front_tire": {
+      "side": 0.0009720860676716096
+    },
+    "front_tire_L": {
+      "side": 0.0009720860676716096
+    },
+    "front_rim": {
+      "side": 0.00034702406788822816
+    },
+    "front_rim_L": {
+      "side": 0.00034702406788822816
+    },
+    "front_hub": {
+      "side": 1.8750509969378915
+    },
+    "front_hub_L": {
+      "side": 1.8750509969378915
+    },
+    "front_inner": {
+      "side": 0.9377651960430068
+    },
+    "front_inner_L": {
+      "side": 0.9377651960430068
+    },
+    "front_lip": {},
+    "front_lip_L": {},
+    "front_outer": {
+      "side": 0.0005034058223618234
+    },
+    "front_outer_L": {
+      "side": 0.0005034058223618234
+    },
+    "front_outerEnd": {
+      "side": 0.0008507793339726389
+    },
+    "front_outerEnd_L": {
+      "side": 0.0008507793339726389
+    },
+    "rear_tire": {
+      "side": 0.00024307971790670397
+    },
+    "rear_tire_L": {
+      "side": 0.00024307971790670397
+    },
+    "rear_rim": {
+      "side": 0.0003470251181443969
+    },
+    "rear_rim_L": {
+      "side": 0.0003470251181443969
+    },
+    "rear_hub": {
+      "side": 1.8750509969402245
+    },
+    "rear_hub_L": {
+      "side": 1.8750509969402245
+    },
+    "rear_inner": {
+      "side": 0.9377651960453389
+    },
+    "rear_inner_L": {
+      "side": 0.9377651960453389
+    },
+    "rear_lip": {},
+    "rear_lip_L": {},
+    "rear_outer": {
+      "side": 0.0014168653403706863
+    },
+    "rear_outer_L": {
+      "side": 0.0014168653403706863
+    },
+    "rear_outerEnd": {
+      "side": 0.0013912345700333151
+    },
+    "rear_outerEnd_L": {
+      "side": 0.0013912345700333151
+    },
+    "front_shut": {
+      "side": 0.000861539259474941
+    },
+    "front_shut_L": {
+      "side": 0.000861539259474941
+    },
+    "front_return": {
+      "side": 0.0003922186324011121
+    },
+    "front_return_L": {
+      "side": 0.0003922186324011121
+    },
+    "b_shut": {
+      "side": 0.006889291067567466
+    },
+    "b_shut_L": {
+      "side": 0.006889291067567466
+    },
+    "front_lower": {},
+    "front_lower_L": {},
+    "rear_lower": {},
+    "rear_lower_L": {},
+    "rear_shut": {
+      "side": 0.0009879149850806597
+    },
+    "rear_shut_L": {
+      "side": 0.0009879149850806597
+    },
+    "rear_sweep": {
+      "side": 0.0009493709574966913
+    },
+    "rear_sweep_L": {
+      "side": 0.0009493709574966913
+    },
+    "rear_tip": {
+      "side": 0.001113447518626685
+    },
+    "rear_tip_L": {
+      "side": 0.001113447518626685
+    },
+    "scallop": {
+      "side": 0.001394974696586729
+    },
+    "scallop_L": {
+      "side": 0.001394974696586729
+    },
+    "lower_fold": {
+      "side": 0.001015070442659498
+    },
+    "lower_fold_L": {
+      "side": 0.001015070442659498
+    },
+    "door_mid": {},
+    "door_mid_L": {},
+    "shoulder": {
+      "side": 0.0002336830094921076
+    },
+    "shoulder_L": {
+      "side": 0.0002336830094921076
+    },
+    "shoulder_roll": {},
+    "shoulder_roll_L": {},
+    "sill_top": {
+      "side": 0.0006153753828400178
+    },
+    "sill_top_L": {
+      "side": 0.0006153753828400178
+    },
+    "sill_base": {
+      "side": 0.0
+    },
+    "sill_base_L": {
+      "side": 0.0
+    },
+    "handle_front": {
+      "side": 2.470171169818926
+    },
+    "handle_front_L": {
+      "side": 2.470171169818926
+    },
+    "handle_rear": {
+      "side": 2.470171169818926
+    },
+    "handle_rear_L": {
+      "side": 2.470171169818926
+    },
+    "front_pane_upper": {},
+    "front_pane_upper_L": {},
+    "front_pane_lower": {},
+    "front_pane_lower_L": {},
+    "front_pane_ends": {
+      "side": 0.05968276650457553
+    },
+    "front_pane_ends_L": {
+      "side": 0.05968276650457553
+    },
+    "rear_pane_upper": {},
+    "rear_pane_upper_L": {},
+    "rear_pane_lower": {},
+    "rear_pane_lower_L": {},
+    "rear_pane_ends": {
+      "side": 0.013569175356227339
+    },
+    "rear_pane_ends_L": {
+      "side": 0.013569175356227339
+    },
+    "quarter_upper": {},
+    "quarter_upper_L": {},
+    "quarter_lower": {},
+    "quarter_lower_L": {},
+    "quarter_ends": {
+      "side": 0.0002482925840744648
+    },
+    "quarter_ends_L": {
+      "side": 0.0002482925840744648
+    },
+    "pillar_B_inner": {
+      "side": 0.05968276650457553
+    },
+    "pillar_B_inner_L": {
+      "side": 0.05968276650457553
+    },
+    "pillar_C_inner": {
+      "side": 0.0002482925840744648
+    },
+    "pillar_C_inner_L": {
+      "side": 0.0002482925840744648
+    },
+    "pillar_B_outer": {
+      "side": 0.048630185171580645
+    },
+    "pillar_B_outer_L": {
+      "side": 0.048630185171580645
+    },
+    "pillar_C_outer": {
+      "top": 0.00032511292393162615,
+      "rear": 9.55837232079753
+    },
+    "pillar_C_outer_L": {
+      "top": 0.00032511292393162615,
+      "rear": 9.55837232079753
+    },
+    "pillar_A_inner": {
+      "top": 10.969403204031273,
+      "front": 6.03680611347968
+    },
+    "pillar_A_inner_L": {
+      "top": 10.969403204031273,
+      "front": 6.03680611347968
+    },
+    "pillar_A_outer": {},
+    "pillar_A_outer_L": {},
+    "mirror_cap": {
+      "top": 0.001381815700154611
+    },
+    "mirror_cap_L": {
+      "top": 0.001381815700154611
+    },
+    "mirror_base": {},
+    "mirror_base_L": {},
+    "hood_center": {},
+    "hood_ridge": {
+      "top": 0.11568344497732892
+    },
+    "hood_ridge_L": {
+      "top": 0.11568344497732892
+    },
+    "hood_front": {
+      "top": 0.1427952398740502
+    },
+    "hood_front_L": {
+      "top": 0.1427952398740502
+    },
+    "hood_seam": {
+      "top": 0.398905889744827
+    },
+    "hood_seam_L": {
+      "top": 0.398905889744827
+    },
+    "scoop_edge": {
+      "side": 8.491613390551002
+    },
+    "scoop_edge_L": {
+      "side": 8.491613390551002
+    },
+    "scoop_mouth": {
+      "front": 0.0
+    },
+    "scoop_mouth_L": {
+      "front": 0.0
+    },
+    "grille_center": {
+      "front": 0.0
+    },
+    "grille_center_L": {
+      "front": 0.0
+    },
+    "grille_side": {
+      "front": 0.0011342758037136758
+    },
+    "grille_side_L": {
+      "front": 0.0011342758037136758
+    },
+    "valance": {
+      "rear": 0.0
+    },
+    "valance_L": {
+      "rear": 0.0
+    },
+    "nose_upper": {
+      "top": 0.00047335108185069365
+    },
+    "nose_upper_L": {
+      "top": 0.00047335108185069365
+    },
+    "nose_upperCorner": {
+      "top": 0.23847125110217515
+    },
+    "nose_upperCorner_L": {
+      "top": 0.23847125110217515
+    },
+    "nose_mid": {
+      "top": 0.00047335108185069365
+    },
+    "nose_mid_L": {
+      "top": 0.00047335108185069365
+    },
+    "nose_midCorner": {
+      "top": 0.23847125110217515
+    },
+    "nose_midCorner_L": {
+      "top": 0.23847125110217515
+    },
+    "chin": {
+      "top": 0.00047335108185069365
+    },
+    "chin_L": {
+      "top": 0.00047335108185069365
+    },
+    "chinCorner": {
+      "top": 0.23847125110217515
+    },
+    "chinCorner_L": {
+      "top": 0.23847125110217515
+    },
+    "rear_band": {
+      "top": 0.4621387137176467
+    },
+    "rear_band_L": {
+      "top": 0.4621387137176467
+    },
+    "rear_bandCorner": {
+      "top": 0.5157322065774967
+    },
+    "rear_bandCorner_L": {
+      "top": 0.5157322065774967
+    },
+    "rear_base": {
+      "top": 0.4621387137176467
+    },
+    "rear_base_L": {
+      "top": 0.4621387137176467
+    },
+    "rear_baseCorner": {
+      "top": 0.5157322065774967
+    },
+    "rear_baseCorner_L": {
+      "top": 0.5157322065774967
+    },
+    "deck_center": {},
+    "deck_seam": {
+      "rear": 0.0
+    },
+    "deck_seam_L": {
+      "rear": 0.0
+    },
+    "deck_roll": {
+      "top": 0.0844460702623844
+    },
+    "deck_roll_L": {
+      "top": 0.0844460702623844
+    },
+    "pipe_rim": {
+      "rear": 1.8746388419065771
+    },
+    "pipe_rim_L": {
+      "rear": 1.8746388419065771
+    },
+    "fuel_outline": {
+      "side": 1.8752444940628437
+    },
+    "inlet_lip": {
+      "front": 15.327414706895352
+    },
+    "inlet_lip_L": {
+      "front": 15.327414706895352
+    },
+    "inlet_throat": {},
+    "inlet_throat_L": {},
+    "duct0": {},
+    "duct0_L": {},
+    "duct1": {},
+    "duct1_L": {},
+    "duct2": {},
+    "duct2_L": {},
+    "duct3": {},
+    "duct3_L": {},
+    "headlight_rim": {
+      "front": 7.85508443131699
+    },
+    "headlight_rim_L": {
+      "front": 7.85508443131699
+    },
+    "headlight_base": {
+      "front": 4.86451443776053
+    },
+    "headlight_base_L": {
+      "front": 4.86451443776053
+    },
+    "headlight_bend": {
+      "front": 2.489404461568479,
+      "side": 0.2726922174954268
+    },
+    "headlight_bend_L": {
+      "front": 2.489404461568479,
+      "side": 0.2726922174954268
+    },
+    "headlight_return": {},
+    "headlight_return_L": {},
+    "lens_inner": {
+      "front": 1.0848217307962729
+    },
+    "lens_inner_L": {
+      "front": 1.0848217307962729
+    },
+    "optic73_7": {
+      "front": 0.0004384616051390775
+    },
+    "optic73_7_L": {
+      "front": 0.0004384616051390775
+    },
+    "optic73_9": {
+      "front": 0.0012514088015746557
+    },
+    "optic73_9_L": {
+      "front": 0.0012514088015746557
+    },
+    "optic89_7": {
+      "front": 0.0004384616051390775
+    },
+    "optic89_7_L": {
+      "front": 0.0004384616051390775
+    },
+    "optic89_9": {
+      "front": 0.0011395546849377882
+    },
+    "optic89_9_L": {
+      "front": 0.0011395546849377882
+    },
+    "bucket": {},
+    "bucket_L": {},
+    "taillight_rim": {
+      "rear": 3.4458105752183816
+    },
+    "taillight_rim_L": {
+      "rear": 3.4458105752183816
+    },
+    "taillight_base": {
+      "rear": 3.1540820432583407
+    },
+    "taillight_base_L": {
+      "rear": 3.1540820432583407
+    },
+    "tail_end": {
+      "side": 2.7493735890817237
+    },
+    "tail_end_L": {
+      "side": 2.7493735890817237
+    },
+    "taillight_bend": {
+      "rear": 0.7710541946628318
+    },
+    "taillight_bend_L": {
+      "rear": 0.7710541946628318
+    },
+    "taillight_return": {
+      "top": 0.6326527119799248
+    },
+    "taillight_return_L": {
+      "top": 0.6326527119799248
+    },
+    "tail_inner": {
+      "rear": 2.7739121760369327
+    },
+    "tail_inner_L": {
+      "rear": 2.7739121760369327
+    },
+    "reverse": {
+      "rear": 2.449303836449816e-05
+    },
+    "reverse_L": {
+      "rear": 2.449303836449816e-05
+    },
+    "nose_corner": {},
+    "nose_corner_L": {},
+    "rear_corner": {},
+    "rear_corner_L": {},
+    "front_apron": {},
+    "front_apron_L": {},
+    "hood_outer": {},
+    "hood_outer_L": {},
+    "rear_shoulder": {},
+    "rear_shoulder_L": {},
+    "rear_apron": {},
+    "rear_apron_L": {},
+    "front_leg-1": {
+      "side": 0.0
+    },
+    "front_leg-1_L": {
+      "side": 0.0
+    },
+    "front_leg1": {
+      "side": 0.0
+    },
+    "front_leg1_L": {
+      "side": 0.0
+    },
+    "rear_leg-1": {
+      "side": 0.0
+    },
+    "rear_leg-1_L": {
+      "side": 0.0
+    },
+    "rear_leg1": {
+      "side": 0.0
+    },
+    "rear_leg1_L": {
+      "side": 0.0
+    },
+    "section_lamp56_0": {},
+    "section_lamp56_0_L": {},
+    "section_lamp56_1": {},
+    "section_lamp56_1_L": {},
+    "section_lamp56_2": {},
+    "section_lamp56_2_L": {},
+    "section_lamp65_0": {},
+    "section_lamp65_0_L": {},
+    "section_lamp65_1": {},
+    "section_lamp65_1_L": {},
+    "section_lamp65_2": {},
+    "section_lamp65_2_L": {},
+    "section_lamp75_0": {},
+    "section_lamp75_0_L": {},
+    "section_lamp75_1": {},
+    "section_lamp75_1_L": {},
+    "section_lamp75_2": {},
+    "section_lamp75_2_L": {},
+    "section_lamp85_0": {},
+    "section_lamp85_0_L": {},
+    "section_lamp85_1": {},
+    "section_lamp85_1_L": {},
+    "section_lamp85_2": {},
+    "section_lamp85_2_L": {},
+    "section_lamp95_0": {},
+    "section_lamp95_0_L": {},
+    "section_lamp95_1": {},
+    "section_lamp95_1_L": {},
+    "section_lamp95_2": {},
+    "section_lamp95_2_L": {},
+    "section_lamp99_0": {},
+    "section_lamp99_0_L": {},
+    "section_lamp99_1": {},
+    "section_lamp99_1_L": {},
+    "section_lamp99_2": {},
+    "section_lamp99_2_L": {},
+    "section_rear48_0": {},
+    "section_rear48_0_L": {},
+    "section_rear48_1": {},
+    "section_rear48_1_L": {},
+    "section_rear48_2": {},
+    "section_rear48_2_L": {},
+    "section_rear66_0": {},
+    "section_rear66_0_L": {},
+    "section_rear66_1": {},
+    "section_rear66_1_L": {},
+    "section_rear66_2": {},
+    "section_rear66_2_L": {},
+    "section_rear79_0": {},
+    "section_rear79_0_L": {},
+    "section_rear79_1": {},
+    "section_rear79_1_L": {},
+    "section_rear79_2": {},
+    "section_rear79_2_L": {},
+    "section_rear91_0": {},
+    "section_rear91_0_L": {},
+    "section_rear91_1": {},
+    "section_rear91_1_L": {},
+    "section_rear91_2": {},
+    "section_rear91_2_L": {},
+    "section_body220_0": {},
+    "section_body220_0_L": {},
+    "section_body220_1": {},
+    "section_body220_1_L": {},
+    "section_body220_2": {},
+    "section_body220_2_L": {},
+    "section_body220_3": {},
+    "section_body220_3_L": {},
+    "section_body284_0": {},
+    "section_body284_0_L": {},
+    "section_body284_1": {},
+    "section_body284_1_L": {},
+    "section_body284_2": {},
+    "section_body284_2_L": {},
+    "section_body284_3": {},
+    "section_body284_3_L": {},
+    "section_body305_0": {},
+    "section_body305_0_L": {},
+    "section_body305_1": {},
+    "section_body305_1_L": {},
+    "section_body305_2": {},
+    "section_body305_2_L": {},
+    "section_body305_3": {},
+    "section_body305_3_L": {},
+    "section_body330_0": {},
+    "section_body330_0_L": {},
+    "section_body330_1": {},
+    "section_body330_1_L": {},
+    "section_body330_2": {},
+    "section_body330_2_L": {},
+    "section_body330_3": {},
+    "section_body330_3_L": {},
+    "section_body373_0": {},
+    "section_body373_0_L": {},
+    "section_body373_1": {},
+    "section_body373_1_L": {},
+    "section_body373_2": {},
+    "section_body373_2_L": {},
+    "section_body373_3": {},
+    "section_body373_3_L": {},
+    "section_body409_0": {},
+    "section_body409_0_L": {},
+    "section_body409_1": {},
+    "section_body409_1_L": {},
+    "section_body409_2": {},
+    "section_body409_2_L": {},
+    "section_body409_3": {},
+    "section_body409_3_L": {},
+    "section_frontArch112_0": {},
+    "section_frontArch112_0_L": {},
+    "section_frontArch112_1": {},
+    "section_frontArch112_1_L": {},
+    "section_frontArch112_2": {},
+    "section_frontArch112_2_L": {},
+    "section_frontArch136_0": {},
+    "section_frontArch136_0_L": {},
+    "section_frontArch136_1": {},
+    "section_frontArch136_1_L": {},
+    "section_frontArch136_2": {},
+    "section_frontArch136_2_L": {},
+    "section_frontArch160_0": {},
+    "section_frontArch160_0_L": {},
+    "section_frontArch160_1": {},
+    "section_frontArch160_1_L": {},
+    "section_frontArch160_2": {},
+    "section_frontArch160_2_L": {},
+    "section_rearArch459_0": {},
+    "section_rearArch459_0_L": {},
+    "section_rearArch459_1": {},
+    "section_rearArch459_1_L": {},
+    "section_rearArch459_2": {},
+    "section_rearArch459_2_L": {},
+    "section_rearArch483_0": {},
+    "section_rearArch483_0_L": {},
+    "section_rearArch483_1": {},
+    "section_rearArch483_1_L": {},
+    "section_rearArch483_2": {},
+    "section_rearArch483_2_L": {},
+    "section_rearArch507_0": {},
+    "section_rearArch507_0_L": {},
+    "section_rearArch507_1": {},
+    "section_rearArch507_1_L": {},
+    "section_rearArch507_2": {},
+    "section_rearArch507_2_L": {}
+  },
+  "failed": [
+    "front_pane_lower",
+    "front_pane_lower_L",
+    "front_pane_upper",
+    "front_pane_upper_L",
+    "headlight_base",
+    "headlight_base_L",
+    "headlight_bend",
+    "headlight_bend_L",
+    "headlight_return",
+    "headlight_return_L",
+    "headlight_rim",
+    "headlight_rim_L",
+    "inlet_lip",
+    "inlet_lip_L",
+    "lens_inner",
+    "lens_inner_L",
+    "pillar_A_outer",
+    "pillar_A_outer_L",
+    "quarter_upper",
+    "quarter_upper_L",
+    "rear_pane_upper",
+    "rear_pane_upper_L",
+    "taillight_base",
+    "taillight_base_L"
+  ]
+}

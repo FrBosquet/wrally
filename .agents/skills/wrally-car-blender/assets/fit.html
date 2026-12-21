@@ -47,10 +47,11 @@ section{overflow:auto}#summary{font-variant-numeric:tabular-nums}
 <p>Las líneas miden distancias en la lámina original. Los contornos se miden en horizontal o vertical. En centros y detalles de textura se mide la distancia entre dos puntos. Las coordenadas UV comprueban la colocación de la textura, sin evaluar el color ni la visibilidad. Estas muestras se usan para ajustar el modelo.</p>
 <script type="module">
 async function verifiedInputs(){
-  const manifest=await (await fetch('./measurement-sources.json',{cache:'no-store'})).json()
+  const manifest=await (await fetch('../specs/measurement-sources.json',{cache:'no-store'})).json()
   const files={}
-  await Promise.all(Object.entries(manifest).map(async ([name,expected])=>{
-    const response=await fetch('./'+name,{cache:'no-store'})
+  await Promise.all(Object.entries(manifest).map(async ([path,expected])=>{
+    const name=path.split('/').pop()
+    const response=await fetch(path,{cache:'no-store'})
     if(!response.ok)throw Error(name)
     const bytes=await response.arrayBuffer()
     const hash=await crypto.subtle.digest('SHA-256',bytes)

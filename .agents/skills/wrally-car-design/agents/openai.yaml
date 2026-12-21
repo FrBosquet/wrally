@@ -1,4 +1,4 @@
 interface:
   display_name: "Diseño de coches WRally"
-  short_description: "Crea y revisa láminas de seis vistas para modelado 3D"
-  default_prompt: "Usa $wrally-car-design para convertir mi boceto en una lámina de seis vistas con medidas y encuadres."
+  short_description: "Genera cuatro láminas de diseño con geometría verificada"
+  default_prompt: "Usa $wrally-car-design para crear las cuatro láminas del coche con referencias en tres cuartos, vistas planas, sombreado de estudio y texturas. Bloquea el perfil, consulta la prioridad entre frontal y trasera y verifica las cotas."

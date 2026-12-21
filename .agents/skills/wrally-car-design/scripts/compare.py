@@ -20,7 +20,13 @@ with open(sys.argv[2], newline="", encoding="utf-8-sig") as source:
         if not all(map(math.isfinite, rows[name].values())):
             sys.exit("Medida no finita")
 scales = {}
+marks = Path(sys.argv[1]).with_name("landmarks.json")
+locked = marks.exists() and json.loads(marks.read_text()).get("elevation_scale") == "side"
 for v in views:
+    if locked and v in ("front", "rear"):
+        scales[v] = scales["side"]
+        print(f"{v}: {scales[v]:.4f} mm/px (perfil)")
+        continue
     anchor = "length" if v in ("side", "top") else "height"
     span = rows.get(anchor, {}).get(v, 0)
     if span <= 0 or design[anchor + "_mm"] <= 0:

@@ -1,0 +1,1422 @@
+{
+  "windshield_upper": {
+    "top": 1.0000014597698235,
+    "front": 0.33003377777844467,
+    "envelope": 0
+  },
+  "windshield_upper_L": {
+    "top": 1.0000014597698235,
+    "front": 0.33003377777844467,
+    "envelope": 0
+  },
+  "windshield_lower": {
+    "top": 1.0000017555200393,
+    "front": 0.04201802493696776,
+    "envelope": 0
+  },
+  "windshield_lower_L": {
+    "top": 1.0000017555200393,
+    "front": 0.04201802493696776,
+    "envelope": 0
+  },
+  "windshield_ends": {
+    "top": 1.225427022633374,
+    "front": 0.5984331444519732,
+    "envelope": 0
+  },
+  "windshield_ends_L": {
+    "top": 1.225427022633374,
+    "front": 0.5984331444519732,
+    "envelope": 0
+  },
+  "backlight_upper": {
+    "top": 1.0000008260405477,
+    "rear": 1.0146659373706364,
+    "envelope": 0
+  },
+  "backlight_upper_L": {
+    "top": 1.0000008260405477,
+    "rear": 1.0146659373706364,
+    "envelope": 0
+  },
+  "backlight_lower": {
+    "top": 1.0000009934229386,
+    "rear": 1.0092930992882625,
+    "envelope": 0
+  },
+  "backlight_lower_L": {
+    "top": 1.0000009934229386,
+    "rear": 1.0092930992882625,
+    "envelope": 0
+  },
+  "backlight_ends": {
+    "top": 6.455799673818896e-05,
+    "rear": 1.0146659373706364,
+    "envelope": 0
+  },
+  "backlight_ends_L": {
+    "top": 6.455799673818896e-05,
+    "rear": 1.0146659373706364,
+    "envelope": 0
+  },
+  "roof_edge": {
+    "top": 0.6146702245747513,
+    "envelope": 0
+  },
+  "roof_edge_L": {
+    "top": 0.6146702245747513,
+    "envelope": 0
+  },
+  "roof_center": {
+    "side": 0.030441747946349972,
+    "envelope": 0
+  },
+  "roof_roll": {
+    "envelope": 0
+  },
+  "roof_roll_L": {
+    "envelope": 0
+  },
+  "center_roof": {
+    "envelope": 0
+  },
+  "center_roof_L": {
+    "envelope": 0
+  },
+  "floor": {
+    "envelope": 0
+  },
+  "floor_L": {
+    "envelope": 0
+  },
+  "envelope": {
+    "top": 6.11660723899696e-05,
+    "envelope": 0.6024166336028384
+  },
+  "envelope_L": {
+    "top": 6.11660723899696e-05,
+    "envelope": 0.6024166336028384
+  },
+  "envelope1": {
+    "top": 6.555373841174604e-05,
+    "envelope": 6.555373843603054e-05
+  },
+  "envelope1_L": {
+    "top": 6.555373841174604e-05,
+    "envelope": 6.555373843603054e-05
+  },
+  "envelope2": {
+    "top": 6.112121123250863e-05,
+    "envelope": 4.734138854374502e-05
+  },
+  "envelope2_L": {
+    "top": 6.112121123250863e-05,
+    "envelope": 4.734138854374502e-05
+  },
+  "envelope3": {
+    "top": 6.112121123250863e-05,
+    "envelope": 5.3714623043819195e-05
+  },
+  "envelope3_L": {
+    "top": 6.112121123250863e-05,
+    "envelope": 5.3714623043819195e-05
+  },
+  "envelope4": {
+    "top": 4.1556149733845494e-05,
+    "envelope": 0
+  },
+  "envelope4_L": {
+    "top": 4.1556149733845494e-05,
+    "envelope": 0
+  },
+  "envelope5": {
+    "top": 6.899096376201017e-05,
+    "envelope": 5.7770429058609047e-05
+  },
+  "envelope5_L": {
+    "top": 6.899096376201017e-05,
+    "envelope": 5.7770429058609047e-05
+  },
+  "envelope6": {
+    "top": 7.399961153551073e-05,
+    "envelope": 7.399961151186154e-05
+  },
+  "envelope6_L": {
+    "top": 7.399961153551073e-05,
+    "envelope": 7.399961151186154e-05
+  },
+  "envelope7": {
+    "top": 6.812437367756513e-05,
+    "envelope": 0.9164706318226663
+  },
+  "envelope7_L": {
+    "top": 6.812437367756513e-05,
+    "envelope": 0.9164706318226663
+  },
+  "front_tire": {
+    "side": 0.09983405582029029,
+    "envelope": 0
+  },
+  "front_tire_L": {
+    "side": 0.09983405582029029,
+    "envelope": 0
+  },
+  "front_rim": {
+    "side": 0.07627787635337313,
+    "envelope": 0
+  },
+  "front_rim_L": {
+    "side": 0.07627787635337313,
+    "envelope": 0
+  },
+  "front_hub": {
+    "side": 0.02143842360012963,
+    "envelope": 0
+  },
+  "front_hub_L": {
+    "side": 0.02143842360012963,
+    "envelope": 0
+  },
+  "front_inner": {
+    "side": 0.02788982434130995,
+    "envelope": 0
+  },
+  "front_inner_L": {
+    "side": 0.02788982434130995,
+    "envelope": 0
+  },
+  "front_lip": {
+    "envelope": 0.021749841427435322
+  },
+  "front_lip_L": {
+    "envelope": 0.021749841427435322
+  },
+  "front_outer": {
+    "side": 7.716037967993642e-05,
+    "envelope": 0
+  },
+  "front_outer_L": {
+    "side": 7.716037967993642e-05,
+    "envelope": 0
+  },
+  "front_outerEnd": {
+    "side": 8.458612733725706e-05,
+    "envelope": 0
+  },
+  "front_outerEnd_L": {
+    "side": 8.458612733725706e-05,
+    "envelope": 0
+  },
+  "rear_tire": {
+    "side": 0.09982815411787051,
+    "envelope": 0.19823932100268465
+  },
+  "rear_tire_L": {
+    "side": 0.09982815411787051,
+    "envelope": 0.19823932100268465
+  },
+  "rear_rim": {
+    "side": 0.07627391517681993,
+    "envelope": 0
+  },
+  "rear_rim_L": {
+    "side": 0.07627391517681993,
+    "envelope": 0
+  },
+  "rear_hub": {
+    "side": 0.021468899696793685,
+    "envelope": 0
+  },
+  "rear_hub_L": {
+    "side": 0.021468899696793685,
+    "envelope": 0
+  },
+  "rear_inner": {
+    "side": 0.027878742341196625,
+    "envelope": 0
+  },
+  "rear_inner_L": {
+    "side": 0.027878742341196625,
+    "envelope": 0
+  },
+  "rear_lip": {
+    "envelope": 0.007728724995548942
+  },
+  "rear_lip_L": {
+    "envelope": 0.007728724995548942
+  },
+  "rear_outer": {
+    "side": 7.08716450925009e-05,
+    "envelope": 0
+  },
+  "rear_outer_L": {
+    "side": 7.08716450925009e-05,
+    "envelope": 0
+  },
+  "rear_outerEnd": {
+    "side": 6.62343806700184e-05,
+    "envelope": 0
+  },
+  "rear_outerEnd_L": {
+    "side": 6.62343806700184e-05,
+    "envelope": 0
+  },
+  "front_shut": {
+    "side": 6.613909097230589e-05,
+    "envelope": 0
+  },
+  "front_shut_L": {
+    "side": 6.613909097230589e-05,
+    "envelope": 0
+  },
+  "front_return": {
+    "side": 6.335927451596318e-05,
+    "envelope": 0
+  },
+  "front_return_L": {
+    "side": 6.335927451596318e-05,
+    "envelope": 0
+  },
+  "b_shut": {
+    "side": 0.11299311116027631,
+    "envelope": 0
+  },
+  "b_shut_L": {
+    "side": 0.11299311116027631,
+    "envelope": 0
+  },
+  "front_lower": {
+    "side": 0.0003242745671307186,
+    "envelope": 0
+  },
+  "front_lower_L": {
+    "side": 0.0003242745671307186,
+    "envelope": 0
+  },
+  "rear_lower": {
+    "side": 0.0003169763864512719,
+    "envelope": 0
+  },
+  "rear_lower_L": {
+    "side": 0.0003169763864512719,
+    "envelope": 0
+  },
+  "rear_shut": {
+    "side": 7.427009196566949e-05,
+    "envelope": 0
+  },
+  "rear_shut_L": {
+    "side": 7.427009196566949e-05,
+    "envelope": 0
+  },
+  "rear_sweep": {
+    "side": 7.091501835854577e-05,
+    "envelope": 0.08851577257256832
+  },
+  "rear_sweep_L": {
+    "side": 7.091501835854577e-05,
+    "envelope": 0.08851577257256832
+  },
+  "rear_tip": {
+    "side": 7.378647894639193e-05,
+    "envelope": 0
+  },
+  "rear_tip_L": {
+    "side": 7.378647894639193e-05,
+    "envelope": 0
+  },
+  "scallop": {
+    "side": 6.921820926804373e-05,
+    "envelope": 0
+  },
+  "scallop_L": {
+    "side": 6.921820926804373e-05,
+    "envelope": 0
+  },
+  "lower_fold": {
+    "side": 7.090247170259833e-05,
+    "envelope": 0
+  },
+  "lower_fold_L": {
+    "side": 7.090247170259833e-05,
+    "envelope": 0
+  },
+  "door_mid": {
+    "envelope": 0
+  },
+  "door_mid_L": {
+    "envelope": 0
+  },
+  "shoulder": {
+    "side": 8.378691373939152e-05,
+    "envelope": 0
+  },
+  "shoulder_L": {
+    "side": 8.378691373939152e-05,
+    "envelope": 0
+  },
+  "shoulder_roll": {
+    "envelope": 0
+  },
+  "shoulder_roll_L": {
+    "envelope": 0
+  },
+  "sill_top": {
+    "side": 6.376468816605614e-05,
+    "envelope": 0
+  },
+  "sill_top_L": {
+    "side": 6.376468816605614e-05,
+    "envelope": 0
+  },
+  "sill_base": {
+    "side": 6.736596193869426e-05,
+    "envelope": 0.42105355555554524
+  },
+  "sill_base_L": {
+    "side": 6.736596193869426e-05,
+    "envelope": 0.42105355555554524
+  },
+  "handle_front": {
+    "side": 0.30002711354582584,
+    "envelope": 0
+  },
+  "handle_front_L": {
+    "side": 0.30002711354582584,
+    "envelope": 0
+  },
+  "handle_rear": {
+    "side": 0.3000002222489186,
+    "envelope": 0
+  },
+  "handle_rear_L": {
+    "side": 0.3000002222489186,
+    "envelope": 0
+  },
+  "front_pane_upper": {
+    "side": 0.010793565804172348,
+    "top": 16.772650982747425,
+    "envelope": 0
+  },
+  "front_pane_upper_L": {
+    "side": 0.010793565804172348,
+    "top": 16.772650982747425,
+    "envelope": 0
+  },
+  "front_pane_lower": {
+    "side": 0.0006693751810916535,
+    "top": 16.205888000017133,
+    "envelope": 0
+  },
+  "front_pane_lower_L": {
+    "side": 0.0006693751810916535,
+    "top": 16.205888000017133,
+    "envelope": 0
+  },
+  "front_pane_ends": {
+    "side": 0.9998595558543386,
+    "envelope": 0
+  },
+  "front_pane_ends_L": {
+    "side": 0.9998595558543386,
+    "envelope": 0
+  },
+  "rear_pane_upper": {
+    "side": 0.008059104254126492,
+    "top": 7.382059883870035,
+    "envelope": 0
+  },
+  "rear_pane_upper_L": {
+    "side": 0.008059104254126492,
+    "top": 7.382059883870035,
+    "envelope": 0
+  },
+  "rear_pane_lower": {
+    "side": 0.0006588137024203852,
+    "top": 0.0013358690950156763,
+    "envelope": 0
+  },
+  "rear_pane_lower_L": {
+    "side": 0.0006588137024203852,
+    "top": 0.0013358690950156763,
+    "envelope": 0
+  },
+  "rear_pane_ends": {
+    "side": 0.4138184462509552,
+    "envelope": 0
+  },
+  "rear_pane_ends_L": {
+    "side": 0.4138184462509552,
+    "envelope": 0
+  },
+  "quarter_upper": {
+    "side": 0.004048050855012283,
+    "top": 7.226387976469774,
+    "envelope": 0
+  },
+  "quarter_upper_L": {
+    "side": 0.004048050855012283,
+    "top": 7.226387976469774,
+    "envelope": 0
+  },
+  "quarter_lower": {
+    "side": 0.000624280948343853,
+    "top": 0.002569528507716532,
+    "envelope": 0
+  },
+  "quarter_lower_L": {
+    "side": 0.000624280948343853,
+    "top": 0.002569528507716532,
+    "envelope": 0
+  },
+  "quarter_ends": {
+    "side": 6.909803734110195e-05,
+    "envelope": 0
+  },
+  "quarter_ends_L": {
+    "side": 6.909803734110195e-05,
+    "envelope": 0
+  },
+  "pillar_B_inner": {
+    "side": 0.9998595558543386,
+    "envelope": 0
+  },
+  "pillar_B_inner_L": {
+    "side": 0.9998595558543386,
+    "envelope": 0
+  },
+  "pillar_C_inner": {
+    "side": 6.909803734110195e-05,
+    "envelope": 0
+  },
+  "pillar_C_inner_L": {
+    "side": 6.909803734110195e-05,
+    "envelope": 0
+  },
+  "pillar_B_outer": {
+    "side": 0.834287556221438,
+    "envelope": 0
+  },
+  "pillar_B_outer_L": {
+    "side": 0.834287556221438,
+    "envelope": 0
+  },
+  "pillar_C_outer": {
+    "top": 6.455799673818882e-05,
+    "rear": 1.0146659373706364,
+    "envelope": 0
+  },
+  "pillar_C_outer_L": {
+    "top": 6.455799673818882e-05,
+    "rear": 1.0146659373706364,
+    "envelope": 0
+  },
+  "pillar_A_inner": {
+    "top": 1.225427022633374,
+    "front": 0.5984331444519732,
+    "envelope": 0
+  },
+  "pillar_A_inner_L": {
+    "top": 1.225427022633374,
+    "front": 0.5984331444519732,
+    "envelope": 0
+  },
+  "pillar_A_outer": {
+    "side": 0.004006066076786297,
+    "top": 16.772650982747425,
+    "envelope": 0
+  },
+  "pillar_A_outer_L": {
+    "side": 0.004006066076786297,
+    "top": 16.772650982747425,
+    "envelope": 0
+  },
+  "mirror_cap": {
+    "top": 0.003693565667460266
+  },
+  "mirror_cap_L": {
+    "top": 0.003693565667460266
+  },
+  "mirror_base": {
+    "side": 1.0000064445620207
+  },
+  "mirror_base_L": {
+    "side": 1.0000064445620207
+  },
+  "hood_center": {
+    "side": 1.8189397350430627,
+    "envelope": 0
+  },
+  "hood_ridge": {
+    "top": 0.008326171729199652,
+    "envelope": 0
+  },
+  "hood_ridge_L": {
+    "top": 0.008326171729199652,
+    "envelope": 0
+  },
+  "hood_front": {
+    "top": 0.0010408570607390111,
+    "envelope": 0
+  },
+  "hood_front_L": {
+    "top": 0.0010408570607390111,
+    "envelope": 0
+  },
+  "hood_seam": {
+    "top": 0.007705078683021095,
+    "envelope": 0
+  },
+  "hood_seam_L": {
+    "top": 0.007705078683021095,
+    "envelope": 0
+  },
+  "scoop_edge": {
+    "side": 1.5185862337237515,
+    "envelope": 0
+  },
+  "scoop_edge_L": {
+    "side": 1.5185862337237515,
+    "envelope": 0
+  },
+  "scoop_mouth": {
+    "front": 5.867407911963455e-05,
+    "envelope": 0
+  },
+  "scoop_mouth_L": {
+    "front": 5.867407911963455e-05,
+    "envelope": 0
+  },
+  "grille_center": {
+    "front": 1.6123958718454503,
+    "envelope": 0
+  },
+  "grille_center_L": {
+    "front": 1.6123958718454503,
+    "envelope": 0
+  },
+  "grille_side": {
+    "front": 0.8278159249858605,
+    "envelope": 0
+  },
+  "grille_side_L": {
+    "front": 0.8278159249858605,
+    "envelope": 0
+  },
+  "valance": {
+    "rear": 1.0000464444444788,
+    "envelope": 0
+  },
+  "valance_L": {
+    "rear": 1.0000464444444788,
+    "envelope": 0
+  },
+  "nose_upper": {
+    "top": 0.006318008826538823,
+    "envelope": 0.4841682024394065
+  },
+  "nose_upper_L": {
+    "top": 0.006318008826538823,
+    "envelope": 0.4841682024394065
+  },
+  "nose_upperCorner": {
+    "top": 0.00264371063258845,
+    "envelope": 0.0013445809001666573
+  },
+  "nose_upperCorner_L": {
+    "top": 0.00264371063258845,
+    "envelope": 0.0013445809001666573
+  },
+  "nose_mid": {
+    "top": 0.006318008826538823,
+    "envelope": 0.4841682024394065
+  },
+  "nose_mid_L": {
+    "top": 0.006318008826538823,
+    "envelope": 0.4841682024394065
+  },
+  "nose_midCorner": {
+    "top": 0.00264371063258845,
+    "envelope": 0.0013445809001666573
+  },
+  "nose_midCorner_L": {
+    "top": 0.00264371063258845,
+    "envelope": 0.0013445809001666573
+  },
+  "chin": {
+    "top": 0.006318008826538823,
+    "envelope": 0.4841682024394065
+  },
+  "chin_L": {
+    "top": 0.006318008826538823,
+    "envelope": 0.4841682024394065
+  },
+  "chinCorner": {
+    "top": 0.00264371063258845,
+    "envelope": 0.0013445809001666573
+  },
+  "chinCorner_L": {
+    "top": 0.00264371063258845,
+    "envelope": 0.0013445809001666573
+  },
+  "rear_band": {
+    "top": 0.011536003891170623,
+    "envelope": 0.8750506482623406
+  },
+  "rear_band_L": {
+    "top": 0.011536003891170623,
+    "envelope": 0.8750506482623406
+  },
+  "rear_bandCorner": {
+    "top": 0.0059533552044825,
+    "envelope": 0.0029463819902119186
+  },
+  "rear_bandCorner_L": {
+    "top": 0.0059533552044825,
+    "envelope": 0.0029463819902119186
+  },
+  "rear_base": {
+    "top": 0.011536003891170623,
+    "envelope": 0.8750506482623406
+  },
+  "rear_base_L": {
+    "top": 0.011536003891170623,
+    "envelope": 0.8750506482623406
+  },
+  "rear_baseCorner": {
+    "top": 0.0059533552044825,
+    "envelope": 0.0029463819902119186
+  },
+  "rear_baseCorner_L": {
+    "top": 0.0059533552044825,
+    "envelope": 0.0029463819902119186
+  },
+  "deck_center": {
+    "side": 1.6192211146332793,
+    "envelope": 0
+  },
+  "deck_seam": {
+    "rear": 6.839247667820535e-05,
+    "envelope": 0
+  },
+  "deck_seam_L": {
+    "rear": 6.839247667820535e-05,
+    "envelope": 0
+  },
+  "deck_roll": {
+    "top": 0.0015059161430381058,
+    "envelope": 0
+  },
+  "deck_roll_L": {
+    "top": 0.0015059161430381058,
+    "envelope": 0
+  },
+  "pipe_rim": {
+    "rear": 0.016318260304800682,
+    "envelope": 0
+  },
+  "pipe_rim_L": {
+    "rear": 0.016318260304800682,
+    "envelope": 0
+  },
+  "fuel_outline": {
+    "side": 0.021882435891903168,
+    "envelope": 0
+  },
+  "inlet_lip": {
+    "front": 5.918579333333359,
+    "envelope": 0
+  },
+  "inlet_lip_L": {
+    "front": 5.918579333333359,
+    "envelope": 0
+  },
+  "inlet_throat": {
+    "envelope": 0
+  },
+  "inlet_throat_L": {
+    "envelope": 0
+  },
+  "duct0": {
+    "envelope": 0
+  },
+  "duct0_L": {
+    "envelope": 0
+  },
+  "duct1": {
+    "envelope": 0
+  },
+  "duct1_L": {
+    "envelope": 0
+  },
+  "duct2": {
+    "envelope": 0
+  },
+  "duct2_L": {
+    "envelope": 0
+  },
+  "duct3": {
+    "envelope": 0
+  },
+  "duct3_L": {
+    "envelope": 0
+  },
+  "headlight_rim": {
+    "front": 5.918579333333359,
+    "top": 1.9293631751388745,
+    "side": 0.0005362675038145984,
+    "envelope": 0
+  },
+  "headlight_rim_L": {
+    "front": 5.918579333333359,
+    "top": 1.9293631751388745,
+    "side": 0.0005362675038145984,
+    "envelope": 0
+  },
+  "headlight_base": {
+    "front": 3.000037333588296,
+    "top": 1.1152959185488636,
+    "side": 3.7333333352762565e-05,
+    "envelope": 0
+  },
+  "headlight_base_L": {
+    "front": 3.000037333588296,
+    "top": 1.1152959185488636,
+    "side": 3.7333333352762565e-05,
+    "envelope": 0
+  },
+  "headlight_bend": {
+    "front": 2.236009541625035,
+    "side": 0.14815356025932383,
+    "envelope": 0
+  },
+  "headlight_bend_L": {
+    "front": 2.236009541625035,
+    "side": 0.14815356025932383,
+    "envelope": 0
+  },
+  "headlight_return": {
+    "top": 7.040192857562874,
+    "side": 0.2666243898465902,
+    "envelope": 0
+  },
+  "headlight_return_L": {
+    "top": 7.040192857562874,
+    "side": 0.2666243898465902,
+    "envelope": 0
+  },
+  "lens_inner": {
+    "front": 5.918579333333359,
+    "envelope": 0
+  },
+  "lens_inner_L": {
+    "front": 5.918579333333359,
+    "envelope": 0
+  },
+  "optic73_7": {
+    "front": 0.01429516980009352,
+    "envelope": 0
+  },
+  "optic73_7_L": {
+    "front": 0.01429516980009352,
+    "envelope": 0
+  },
+  "optic73_9": {
+    "front": 0.01012525258868252,
+    "envelope": 0
+  },
+  "optic73_9_L": {
+    "front": 0.01012525258868252,
+    "envelope": 0
+  },
+  "optic89_7": {
+    "front": 0.014292689738300566,
+    "envelope": 0
+  },
+  "optic89_7_L": {
+    "front": 0.014292689738300566,
+    "envelope": 0
+  },
+  "optic89_9": {
+    "front": 0.010100148611549122,
+    "envelope": 0
+  },
+  "optic89_9_L": {
+    "front": 0.010100148611549122,
+    "envelope": 0
+  },
+  "bucket": {
+    "envelope": 0
+  },
+  "bucket_L": {
+    "envelope": 0
+  },
+  "taillight_rim": {
+    "rear": 1.6770804820424983,
+    "top": 0.24806129932490215,
+    "side": 1.227392666666674,
+    "envelope": 0
+  },
+  "taillight_rim_L": {
+    "rear": 1.6770804820424983,
+    "top": 0.24806129932490215,
+    "side": 1.227392666666674,
+    "envelope": 0
+  },
+  "taillight_base": {
+    "rear": 2.605846933530747,
+    "top": 1.6895162958507757,
+    "side": 2.305529265103852,
+    "envelope": 0
+  },
+  "taillight_base_L": {
+    "rear": 2.605846933530747,
+    "top": 1.6895162958507757,
+    "side": 2.305529265103852,
+    "envelope": 0
+  },
+  "tail_end": {
+    "side": 1.8369840000516977,
+    "envelope": 0
+  },
+  "tail_end_L": {
+    "side": 1.8369840000516977,
+    "envelope": 0
+  },
+  "taillight_bend": {
+    "rear": 1.800001333358648,
+    "envelope": 0
+  },
+  "taillight_bend_L": {
+    "rear": 1.800001333358648,
+    "envelope": 0
+  },
+  "taillight_return": {
+    "top": 0.0022516720734465714,
+    "envelope": 0
+  },
+  "taillight_return_L": {
+    "top": 0.0022516720734465714,
+    "envelope": 0
+  },
+  "tail_inner": {
+    "rear": 1.4000324457301758,
+    "envelope": 0
+  },
+  "tail_inner_L": {
+    "rear": 1.4000324457301758,
+    "envelope": 0
+  },
+  "reverse": {
+    "rear": 6.246974576238762e-05,
+    "envelope": 0
+  },
+  "reverse_L": {
+    "rear": 6.246974576238762e-05,
+    "envelope": 0
+  },
+  "nose_corner": {
+    "envelope": 0.0012568988702552617
+  },
+  "nose_corner_L": {
+    "envelope": 0.0012568988702552617
+  },
+  "rear_corner": {
+    "envelope": 0.0020004959560673665
+  },
+  "rear_corner_L": {
+    "envelope": 0.0020004959560673665
+  },
+  "front_apron": {
+    "side": 0.12649262702977135,
+    "envelope": 2.774422400454572e-05
+  },
+  "front_apron_L": {
+    "side": 0.12649262702977135,
+    "envelope": 2.774422400454572e-05
+  },
+  "hood_outer": {
+    "envelope": 0
+  },
+  "hood_outer_L": {
+    "envelope": 0
+  },
+  "rear_shoulder": {
+    "envelope": 0
+  },
+  "rear_shoulder_L": {
+    "envelope": 0
+  },
+  "rear_apron": {
+    "side": 0.9625909545863243,
+    "envelope": 0
+  },
+  "rear_apron_L": {
+    "side": 0.9625909545863243,
+    "envelope": 0
+  },
+  "front_leg-1": {
+    "side": 1.0000371112770738,
+    "envelope": 0
+  },
+  "front_leg-1_L": {
+    "side": 1.0000371112770738,
+    "envelope": 0
+  },
+  "front_leg1": {
+    "side": 1.0000371126914658,
+    "envelope": 0
+  },
+  "front_leg1_L": {
+    "side": 1.0000371126914658,
+    "envelope": 0
+  },
+  "rear_leg-1": {
+    "side": 1.0000371114785478,
+    "envelope": 0
+  },
+  "rear_leg-1_L": {
+    "side": 1.0000371114785478,
+    "envelope": 0
+  },
+  "rear_leg1": {
+    "side": 7.046827490017412e-05,
+    "envelope": 0
+  },
+  "rear_leg1_L": {
+    "side": 7.046827490017412e-05,
+    "envelope": 0
+  },
+  "section_lamp56_0": {
+    "envelope": 0
+  },
+  "section_lamp56_0_L": {
+    "envelope": 0
+  },
+  "section_lamp56_1": {
+    "envelope": 0
+  },
+  "section_lamp56_1_L": {
+    "envelope": 0
+  },
+  "section_lamp56_2": {
+    "envelope": 0
+  },
+  "section_lamp56_2_L": {
+    "envelope": 0
+  },
+  "section_lamp65_0": {
+    "envelope": 0
+  },
+  "section_lamp65_0_L": {
+    "envelope": 0
+  },
+  "section_lamp65_1": {
+    "envelope": 0
+  },
+  "section_lamp65_1_L": {
+    "envelope": 0
+  },
+  "section_lamp65_2": {
+    "envelope": 0
+  },
+  "section_lamp65_2_L": {
+    "envelope": 0
+  },
+  "section_lamp75_0": {
+    "envelope": 0
+  },
+  "section_lamp75_0_L": {
+    "envelope": 0
+  },
+  "section_lamp75_1": {
+    "envelope": 0
+  },
+  "section_lamp75_1_L": {
+    "envelope": 0
+  },
+  "section_lamp75_2": {
+    "envelope": 0
+  },
+  "section_lamp75_2_L": {
+    "envelope": 0
+  },
+  "section_lamp85_0": {
+    "envelope": 0
+  },
+  "section_lamp85_0_L": {
+    "envelope": 0
+  },
+  "section_lamp85_1": {
+    "envelope": 0
+  },
+  "section_lamp85_1_L": {
+    "envelope": 0
+  },
+  "section_lamp85_2": {
+    "envelope": 0
+  },
+  "section_lamp85_2_L": {
+    "envelope": 0
+  },
+  "section_lamp95_0": {
+    "envelope": 0
+  },
+  "section_lamp95_0_L": {
+    "envelope": 0
+  },
+  "section_lamp95_1": {
+    "envelope": 0
+  },
+  "section_lamp95_1_L": {
+    "envelope": 0
+  },
+  "section_lamp95_2": {
+    "envelope": 0
+  },
+  "section_lamp95_2_L": {
+    "envelope": 0
+  },
+  "section_lamp99_0": {
+    "envelope": 0
+  },
+  "section_lamp99_0_L": {
+    "envelope": 0
+  },
+  "section_lamp99_1": {
+    "envelope": 0
+  },
+  "section_lamp99_1_L": {
+    "envelope": 0
+  },
+  "section_lamp99_2": {
+    "envelope": 0
+  },
+  "section_lamp99_2_L": {
+    "envelope": 0
+  },
+  "section_rear48_0": {
+    "envelope": 0
+  },
+  "section_rear48_0_L": {
+    "envelope": 0
+  },
+  "section_rear48_1": {
+    "envelope": 0
+  },
+  "section_rear48_1_L": {
+    "envelope": 0
+  },
+  "section_rear48_2": {
+    "envelope": 0
+  },
+  "section_rear48_2_L": {
+    "envelope": 0
+  },
+  "section_rear66_0": {
+    "envelope": 0
+  },
+  "section_rear66_0_L": {
+    "envelope": 0
+  },
+  "section_rear66_1": {
+    "envelope": 0
+  },
+  "section_rear66_1_L": {
+    "envelope": 0
+  },
+  "section_rear66_2": {
+    "envelope": 0
+  },
+  "section_rear66_2_L": {
+    "envelope": 0
+  },
+  "section_rear79_0": {
+    "envelope": 0
+  },
+  "section_rear79_0_L": {
+    "envelope": 0
+  },
+  "section_rear79_1": {
+    "envelope": 0
+  },
+  "section_rear79_1_L": {
+    "envelope": 0
+  },
+  "section_rear79_2": {
+    "envelope": 0
+  },
+  "section_rear79_2_L": {
+    "envelope": 0
+  },
+  "section_rear91_0": {
+    "envelope": 0
+  },
+  "section_rear91_0_L": {
+    "envelope": 0
+  },
+  "section_rear91_1": {
+    "envelope": 0
+  },
+  "section_rear91_1_L": {
+    "envelope": 0
+  },
+  "section_rear91_2": {
+    "envelope": 0
+  },
+  "section_rear91_2_L": {
+    "envelope": 0
+  },
+  "section_body220_0": {
+    "envelope": 0
+  },
+  "section_body220_0_L": {
+    "envelope": 0
+  },
+  "section_body220_1": {
+    "envelope": 0
+  },
+  "section_body220_1_L": {
+    "envelope": 0
+  },
+  "section_body220_2": {
+    "envelope": 0
+  },
+  "section_body220_2_L": {
+    "envelope": 0
+  },
+  "section_body220_3": {
+    "envelope": 0
+  },
+  "section_body220_3_L": {
+    "envelope": 0
+  },
+  "section_body284_0": {
+    "envelope": 0
+  },
+  "section_body284_0_L": {
+    "envelope": 0
+  },
+  "section_body284_1": {
+    "envelope": 0
+  },
+  "section_body284_1_L": {
+    "envelope": 0
+  },
+  "section_body284_2": {
+    "envelope": 0
+  },
+  "section_body284_2_L": {
+    "envelope": 0
+  },
+  "section_body284_3": {
+    "envelope": 0
+  },
+  "section_body284_3_L": {
+    "envelope": 0
+  },
+  "section_body305_0": {
+    "envelope": 0
+  },
+  "section_body305_0_L": {
+    "envelope": 0
+  },
+  "section_body305_1": {
+    "envelope": 0
+  },
+  "section_body305_1_L": {
+    "envelope": 0
+  },
+  "section_body305_2": {
+    "envelope": 0
+  },
+  "section_body305_2_L": {
+    "envelope": 0
+  },
+  "section_body305_3": {
+    "envelope": 0
+  },
+  "section_body305_3_L": {
+    "envelope": 0
+  },
+  "section_body330_0": {
+    "envelope": 0
+  },
+  "section_body330_0_L": {
+    "envelope": 0
+  },
+  "section_body330_1": {
+    "envelope": 0
+  },
+  "section_body330_1_L": {
+    "envelope": 0
+  },
+  "section_body330_2": {
+    "envelope": 0
+  },
+  "section_body330_2_L": {
+    "envelope": 0
+  },
+  "section_body330_3": {
+    "envelope": 0
+  },
+  "section_body330_3_L": {
+    "envelope": 0
+  },
+  "section_body373_0": {
+    "envelope": 0
+  },
+  "section_body373_0_L": {
+    "envelope": 0
+  },
+  "section_body373_1": {
+    "envelope": 0
+  },
+  "section_body373_1_L": {
+    "envelope": 0
+  },
+  "section_body373_2": {
+    "envelope": 0
+  },
+  "section_body373_2_L": {
+    "envelope": 0
+  },
+  "section_body373_3": {
+    "envelope": 0
+  },
+  "section_body373_3_L": {
+    "envelope": 0
+  },
+  "section_body409_0": {
+    "envelope": 0
+  },
+  "section_body409_0_L": {
+    "envelope": 0
+  },
+  "section_body409_1": {
+    "envelope": 0
+  },
+  "section_body409_1_L": {
+    "envelope": 0
+  },
+  "section_body409_2": {
+    "envelope": 0
+  },
+  "section_body409_2_L": {
+    "envelope": 0
+  },
+  "section_body409_3": {
+    "envelope": 0
+  },
+  "section_body409_3_L": {
+    "envelope": 0
+  },
+  "section_frontArch112_0": {
+    "envelope": 0.0007055148026956724
+  },
+  "section_frontArch112_0_L": {
+    "envelope": 0.0007055148026956724
+  },
+  "section_frontArch112_1": {
+    "envelope": 0.0007055148026956724
+  },
+  "section_frontArch112_1_L": {
+    "envelope": 0.0007055148026956724
+  },
+  "section_frontArch112_2": {
+    "envelope": 0
+  },
+  "section_frontArch112_2_L": {
+    "envelope": 0
+  },
+  "section_frontArch136_0": {
+    "envelope": 0.0006836439993658309
+  },
+  "section_frontArch136_0_L": {
+    "envelope": 0.0006836439993658309
+  },
+  "section_frontArch136_1": {
+    "envelope": 0.0006836439993658309
+  },
+  "section_frontArch136_1_L": {
+    "envelope": 0.0006836439993658309
+  },
+  "section_frontArch136_2": {
+    "envelope": 0
+  },
+  "section_frontArch136_2_L": {
+    "envelope": 0
+  },
+  "section_frontArch160_0": {
+    "envelope": 0.00018183109475309234
+  },
+  "section_frontArch160_0_L": {
+    "envelope": 0.00018183109475309234
+  },
+  "section_frontArch160_1": {
+    "envelope": 0.00018183109475309234
+  },
+  "section_frontArch160_1_L": {
+    "envelope": 0.00018183109475309234
+  },
+  "section_frontArch160_2": {
+    "envelope": 0
+  },
+  "section_frontArch160_2_L": {
+    "envelope": 0
+  },
+  "section_rearArch459_0": {
+    "envelope": 0.0003607532489721215
+  },
+  "section_rearArch459_0_L": {
+    "envelope": 0.0003607532489721215
+  },
+  "section_rearArch459_1": {
+    "envelope": 0.0003607532489721215
+  },
+  "section_rearArch459_1_L": {
+    "envelope": 0.0003607532489721215
+  },
+  "section_rearArch459_2": {
+    "envelope": 0
+  },
+  "section_rearArch459_2_L": {
+    "envelope": 0
+  },
+  "section_rearArch483_0": {
+    "envelope": 0.0019105312146212156
+  },
+  "section_rearArch483_0_L": {
+    "envelope": 0.0019105312146212156
+  },
+  "section_rearArch483_1": {
+    "envelope": 0.0019105312146212156
+  },
+  "section_rearArch483_1_L": {
+    "envelope": 0.0019105312146212156
+  },
+  "section_rearArch483_2": {
+    "envelope": 0
+  },
+  "section_rearArch483_2_L": {
+    "envelope": 0
+  },
+  "section_rearArch507_0": {
+    "envelope": 0.0010943904590892536
+  },
+  "section_rearArch507_0_L": {
+    "envelope": 0.0010943904590892536
+  },
+  "section_rearArch507_1": {
+    "envelope": 0.0010943904590892536
+  },
+  "section_rearArch507_1_L": {
+    "envelope": 0.0010943904590892536
+  },
+  "section_rearArch507_2": {
+    "envelope": 0
+  },
+  "section_rearArch507_2_L": {
+    "envelope": 0
+  }
+}

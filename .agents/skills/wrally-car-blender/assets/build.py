@@ -1,14 +1,21 @@
 from math import sin, cos, tau
+import json
 from pathlib import Path
 import bpy
 import numpy as np
 from mathutils import Vector
 
 root = Path(__file__).resolve().parent
+from runpy import run_path
+guides = run_path(str(root/'guides.py'))['approved'](root)
+optics = run_path(str(root/'optics.py'))
+lamp_strip = optics['lamp_strip']
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.preferences.filepaths.save_version = 0
 paint, dark, rubber, steel, red = 'F4E4C9','1F2026','303036','939397','CD2524'
 materials = {}
+review = json.loads((root.parent/'specs'/'review.json').read_text())
+masked = set(review.get('cutoutMaterials', []))
 
 def material(key, img=None):
     if key in materials:
@@ -17,7 +24,7 @@ def material(key, img=None):
     m.use_nodes = True
     tree = m.node_tree
     shader = tree.nodes.get('Principled BSDF')
-    if key in (paint,'DoorPaint','Bonnet'):
+    if key in (paint,'DoorPaint','Bonnet') or key in review.get('paintMaterials', {}):
         shader.inputs['Roughness'].default_value=.285
         shader.inputs['Metallic'].default_value=.10
         shader.inputs['Coat Weight'].default_value=.38
@@ -38,26 +45,56 @@ def material(key, img=None):
         color = '354A60' if key=='Glass' else key
         m.diffuse_color = tuple((n/255)**2.2 for n in bytes.fromhex(color)) + (1,)
         shader.inputs['Base Color'].default_value = m.diffuse_color
-    if key in ('Glass','Windscreen'):
+    if key in masked:
+        assert img is not None and img.channels == 4
+        tree.links.new(tex.outputs['Alpha'], shader.inputs['Alpha'])
+    if key in ('Glass','Windscreen','Lens'):
         if img:
             tree.links.new(tex.outputs['Alpha'],shader.inputs['Alpha'])
         else:
-            shader.inputs['Alpha'].default_value=.73
+            shader.inputs['Alpha'].default_value=.19 if key=='Lens' else .73
         shader.inputs['Roughness'].default_value=.15
         shader.inputs['Metallic'].default_value=.29
         shader.inputs['Coat Weight'].default_value=.46
         shader.inputs['Coat Roughness'].default_value=.115
     return m
 
-# The concept sheet supplies albedo detail. Sample in sRGB and reserve
-# surface reflections for the material, so they move as the camera turns.
-sheet=bpy.data.images.load(str(root/'design.png'))
+# Bake in original calibration coordinates, including on legacy designs.
+sheet=bpy.data.images.load(str(root.parent/'design'/'design.png'))
 W,H=sheet.size
 
 pixels=np.empty(W*H*4,np.float32)
 sheet.pixels.foreach_get(pixels)
 pixels=pixels.reshape(H,W,4)[::-1,:,:3]
 bpy.data.images.remove(sheet)
+
+def apply_texture_sheet(directory, target):
+    manifest = directory / 'sheets.json'
+    if not manifest.exists():
+        return
+    sheets = json.loads(manifest.read_text())['sheets']
+    views = json.loads((directory/'design.json').read_text())['views']
+    texture = bpy.data.images.load(str(directory/'textures.png'))
+    try:
+        w, h = texture.size
+        rgba = np.empty(w*h*4, np.float32)
+        texture.pixels.foreach_get(rgba)
+        rgb = rgba.reshape(h,w,4)[::-1,:,:3]
+        for key in ('top', 'side', 'front', 'rear'):
+            x,y,cw,ch = views[key]
+            box = sheets['textures']['views'][key]
+            a,b,tw,th = box
+            if (cw,ch) != (tw,th) or any(sheets[r]['views'][key] != box for r in ('flat','studio')):
+                raise ValueError(f'Unregistered texture crop: {key}')
+            if min(a,b)<0 or a+cw>w or b+ch>h:
+                raise ValueError(f'Texture crop out of bounds: {key}')
+            target[y:y+ch,x:x+cw] = rgb[b:b+ch,a:a+cw]
+    finally:
+        bpy.data.images.remove(texture)
+
+
+apply_texture_sheet(root.parent/'design', pixels)
+
 
 def sample(x,y):
     i,j=np.floor(x).astype(int),np.floor(y).astype(int)
@@ -85,6 +122,23 @@ def bake(name,w,h,corners,grade=None):
     img.update()
     img.pack()
     material(name,img)
+
+def bake_lamp(name, top, bottom, patches, w, h):
+    """Return matched quad UVs and pack the developed lens texture."""
+    for span in patches:
+        for quad in span:
+            if not all(0 <= x < W-1 and 0 <= y < H-1 for x,y in quad):
+                raise ValueError("Lamp sample outside bilinear bounds")
+    uv, rgb = optics['lamp_atlas'](top, bottom, patches, sample, w, h)
+    rgba = np.ones((h,w,4), np.float32)
+    rgba[:,:,:3] = np.clip(rgb[::-1], 0, 1)
+    img = bpy.data.images.new(name, w//2, h//2, alpha=False)
+    img.pixels.foreach_set(pixel_map(rgba).ravel())
+    img.update()
+    img.pack()
+    material(name, img)
+    return uv
+
 
 def crop(name,w,h,x0,y0,x1,y1,grade=None):
     bake(name,w,h,[(x0,y0),(x1,y0),(x1,y1),(x0,y1)],grade)
@@ -201,12 +255,10 @@ def tube(a,b,r,c):
     def ring(p): return circle(5,lambda t:p+u*cos(t)+v*sin(t))
     strip(c,ring(a),ring(b),True)
 
-import json
-design=json.loads((root/'design.json').read_text())
+design=json.loads((root.parent/'design'/'design.json').read_text())
 L,B,Hm=[design[k+'_mm']/1000 for k in ('length','width','height')]
 # Author the model-specific geometry and UVs here.
 assert bpy.context.scene.objects, 'Add measured parts before export'
-from runpy import run_path
 check_parts=run_path(str(root/'parts.py'))['check_parts']
 check_parts((obj.name,len(obj.data.loop_triangles)) for obj in bpy.context.scene.objects if obj.type=='MESH')
 bpy.ops.wm.save_as_mainfile(filepath=str(root/'model.blend'))
@@ -218,4 +270,5 @@ glb=root/'model.glb'
 data=glb.read_bytes()
 end=20+int.from_bytes(data[12:16],'little')
 header=data[:end].replace(b'"minFilter":9984',b'"minFilter":9728')
-glb.write_bytes(header+data[end:])
+apply_masks=run_path(str(root/'masks.py'))['apply_masks']
+glb.write_bytes(apply_masks(header+data[end:],masked))

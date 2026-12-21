@@ -1,0 +1,18 @@
+{
+  "design/design.png": "837e86febf2f5178fa6eadbfe8b772b8afb0898697061a5fba0eb2f44550d5d3",
+  "design/design.json": "8d7605d1400f5ced7d86f3307ba78db39be02b3ca659dc2060ef53a638f8086b",
+  "specs/character.json": "4d1ef4109ca03184e4745116a973adaf95046a6ba75a96c5c095454bf3f384f4",
+  "specs/review.json": "64ebe4bb5e3e7fa8e06e1ed1da4d6eaedba75391f7d71a1acc8b482a80791e09",
+  "specs/curves.json": "73912f8ab911646061a41e5dac1067e0610ea5e648c686dc103fc395238dafb4",
+  "specs/guide-targets.json": "2759ac23fc1610e033d04623c6ee4ebd005e8784417e5f0730986a2236c4570b",
+  "design/front.svg": "1d7dc0556faef1571757296f5798b7ce6be7e016d6971c599fee276c50f506bf",
+  "design/rear.svg": "0065741e9784ecac7989a194e258af4fabd3ed4f8f7859aaf7edb90bc2a986ee",
+  "design/side.svg": "26084f591758d07717a4e4c2b8a381c6fc52d61281c89eeebb784ffd18122136",
+  "design/top.svg": "83c749c3c705d4e81815d7fba49f2c5cb301d626057f36e036e5c713c96e301a",
+  "design/sheets.json": "a3abad4f27fab57cfb6fc2b3f6cb4db2571329ac9cbe65a717e38f2b360b8610",
+  "design/sheet-points.json": "81821c29b374c6bc0e70825339d8fc719711a907fe0de115c42e34bd9099cc8f",
+  "design/reference.png": "df8cde553f06d3a21d38e1274c5da58e7c26fef4787a99a29a0af78855915466",
+  "design/flat.png": "33e1dc83b70c0060b15f95d5116bcdb91bde666059f7cac0a66ae0b12abe9385",
+  "design/studio.png": "8c45eba64018caa128e7513cfa8c4ff13369772ca26da1cede34d26f1bac1b25",
+  "design/textures.png": "cf19507597d3d55180aff3c0457ab9f1104197aad1e5c05d37f41774ff3c12ca"
+}

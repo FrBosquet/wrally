@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" data-view="top" viewBox="0 0 545 258" width="1635" height="774">
+ <title>McMillan Crusader • 2010 • Plan</title>
+ <defs><clipPath id="window"><path data-material="line" d="M202 88.5 C273 89.5 368 89 412 85 Q421 84 421 81 C396 68 351 67 308 67 S251 66 202 88.5Z"/></clipPath></defs>
+ <rect data-material="background" width="545" height="258" fill="#fad6da"/>
+ <g id="car" transform="translate(0 127.5) scale(1 -1)" stroke="#191a1c" stroke-width=".85" stroke-linecap="round" stroke-linejoin="round" fill="none">
+ <g id="body-shell"><g id="body-shell-edge"><path data-material="body" d="M14 -1 C14 28 16 53 30 80 Q34 91 47 94 C54 96 62 96 70 97 C93 105 137 105 169 99.5 L369 99.5 C397 105 453 105 470 97 C487 94 501 92 507 85 C520 69 525 34 525 -1" fill="#a6a6a6" stroke-width="1.2"/></g><use href="#body-shell-edge" transform="scale(1 -1)"/></g>
+ <g id="flanks">
+ <path data-material="body" d="M34 79 Q42 95 92 94 L174 91 Q310 95 425 90 L501 86 Q484 97 453 99 L398 101 L370 99 L168 99 Q73 105 42 91Z" fill="#a6a6a6" stroke="none"/>
+ <path data-material="line" d="M66 96 C99 100 149 96 171 99 M366 99 C400 96 438 100 474 96" stroke="#424142"/>
+ <path data-material="line" d="M78 98 C110 101 140 99 161 99 M390 99 Q433 102 466 97" stroke="#d1cdca" stroke-width="1.25"/>
+ <path data-material="line" d="M47 91 C100 97 152 94 185 92 L412 92 Q493 92 509 81" stroke="#747271" stroke-width=".6"/>
+ <path data-material="line" d="M178 99 Q181 91 189 89 L216 87 M298 99 L301 88.5 M414 85 Q415 94 409 95 L385 97" stroke="#28282a"/>
+ <path data-material="line" d="M461 70 Q486 72 500 81 M512 56 Q517 33 517 0" stroke="#454445"/>
+ <path data-material="red" id="tail-lamp" d="M490 88 Q498 87 506 82 Q514 70 516 53 Q513 52 508 61 Q502 78 490 88Z" fill="#db0609" stroke-width="1"/>
+ <path data-material="line" d="M496 86 Q503 84 506 79 L512 64" stroke="#ff5d53" stroke-width=".68"/>
+ <path data-material="rubber" id="headlamp" d="M27 36 Q34 64 46 84 Q51 88 65 92 Q44 73 35 42 Z" fill="#1c1c20" stroke-width="1"/>
+ <path data-material="lamp" d="M29 40 Q38 72 49 84 L59 87 L48 81 Q38 65 29 40Z" fill="#d4d1cb" stroke-width="0.4"/>
+ <path data-material="line" d="M40 56 L36 55 M49 72 L44 71 M57 83 L48 81" stroke="#a9a7a6" stroke-width="1.2"/>
+ <path data-material="line" d="M16 35 L22 33 L27 36 Q34 41 36 42" stroke="#747171" stroke-width=".6"/>
+ <path data-material="line" id="hood" d="M31 0 Q31 52 50 82 Q55 89 65 90 C109 90 147 90 180 79 C166 65 157 39 157 0" stroke="#535252" stroke-width=".7"/>
+ <path data-material="line" d="M34 45 C92 61 114 75 180 79" stroke="#626161" stroke-width=".85"/>
+ <path data-material="line" d="M35 46 C93 63 114 76 179 80" stroke="#c5c1bf" stroke-width=".55"/>
+ <path data-material="line" d="M64 89 Q120 91 171 81" stroke="#828080" stroke-width=".6"/>
+ <path data-material="glass" id="side-glass" d="M202 88.5 C273 89.5 368 89 412 85 Q421 84 421 81 C396 68 351 67 308 67 S251 66 202 88.5Z" fill="#344454" stroke-width="1.15"/>
+ <g clip-path="url(#window)">
+ <path data-material="trim" id="b-pillar" d="M295 88.7 L308 88.7 L315 61 L303 61Z" fill="#202124" stroke-width="0.6"/>
+ <path data-material="line" d="M301 88.6 L309 61" stroke="#363639" stroke-width=".8"/>
+ <path data-material="trim" id="quarter-divider" d="M381 86.8 L386 86.6 L388 60 L383 60Z" fill="#202124" stroke-width="0.5"/>
+ </g>
+ <path data-material="line" d="M201 89 Q188 91 180 79 M421 81 Q453 79 461 70" stroke="#242426"/>
+ <g transform="translate(280 97)"><rect data-material="dark" x="-8" y="-2.7" width="16" height="5.4" rx="2.7" fill="#575657" stroke-width=".45"/><rect data-material="rim" x="-13" y="-1.25" width="26" height="2.5" rx="1.25" fill="#b8b8b8" stroke-width=".55"/></g><g transform="translate(386 97)"><rect data-material="dark" x="-8" y="-2.7" width="16" height="5.4" rx="2.7" fill="#575657" stroke-width=".45"/><rect data-material="rim" x="-13" y="-1.25" width="26" height="2.5" rx="1.25" fill="#b8b8b8" stroke-width=".55"/></g>
+ <path data-material="trim" d="M196 90 L199 96 L210 96 L208 89Z" fill="#39393b" stroke-width="1"/>
+ <path data-material="body" id="mirror" d="M198 94 Q205 110 216 109.5 Q219 109.5 218 107 L215 96 Q214 93 210 93Z" fill="#a6a6a6" stroke-width="1"/>
+ <path data-material="line" d="M199 95 Q207 108 216 108" stroke="#696867" stroke-width="1.15"/>
+ </g><use href="#flanks" transform="scale(1 -1)"/>
+ <path data-material="line" d="M31 0 Q31 23 35 42 M31 0 Q31 -23 35 -42" stroke="#525151"/>
+ <g id="intake">
+ <path data-material="body" d="M82 35 L111 37 Q124 37 124 32 L124 -32 Q124 -37 111 -37 L82 -35 L95 -35 L95 35" fill="#a6a6a6" stroke-width="0.75"/>
+ <path data-material="black" d="M95 35 Q104 35 104 32 L104 -32 Q104 -35 95 -35 L95 -34 Q101 -34 101 -32 L101 32 Q101 34 95 34Z" fill="#141518" stroke-width="0.6"/>
+ </g>
+ <g id="windscreen"><g id="windscreen-edge"><path data-material="glass" d="M157 -1 C157 39 166 65 180 79 C203 74 222 58.9 241 57 C237 37 235 19 235 -1" fill="#344454" stroke-width="1.45"/></g><use href="#windscreen-edge" transform="scale(1 -1)"/></g>
+ <g id="backlight"><g id="backlight-edge"><path data-material="glass" d="M408 -1 C408 27 405 40 400 58 C418 59.8 437 68 461 70 C472 58 477 34 477 -1" fill="#344454" stroke-width="1.3"/></g><use href="#backlight-edge" transform="scale(1 -1)"/></g>
+ <g id="glass-trim">
+ <path data-material="line" d="M157 -1 C157 39 166 65 180 79 L183 78.2 C170 65 162 39 162 -1" fill="#1c1e22" stroke-width="0.45"/>
+ <path data-material="line" d="M241 57 C276 53.5 365 54.5 400 58" stroke="#18181a" stroke-width="1.4"/>
+ <path data-material="line" d="M241 58.3 C276 54.8 365 55.8 400 59.3" stroke="#c7c3c0" stroke-width=".7"/>
+ <path data-material="line" d="M241 57 C274 53 364 54 400 58" stroke="#69676a" stroke-width=".5"/>
+ </g><use href="#glass-trim" transform="scale(1 -1)"/>
+ </g>
+ </svg>

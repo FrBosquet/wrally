@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+export PYTHONDONTWRITEBYTECODE=1
+python3 guides.py preview
+blender_bin="${BLENDER:-blender}"
+if [ "$blender_bin" = blender ] && ! command -v blender >/dev/null 2>&1; then
+  blender_bin=/Applications/Blender.app/Contents/MacOS/Blender
+fi
+"$blender_bin" -b -t 5 --python-exit-code 1 -P build.py
+python3 budget.py
+python3 auditlid.py > ../specs/lid-audit.txt
+python3 auditfront.py > ../specs/front-audit.txt
+python3 valence.py
+python3 flow.py
+python3 density.py
+python3 diagnose.py
+python3 bundle.py

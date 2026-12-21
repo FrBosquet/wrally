@@ -1,0 +1,1689 @@
+{
+  "boxes": [
+    {
+      "id": "pillar-left",
+      "min": [
+        -0.95,
+        0.55,
+        1.46
+      ],
+      "max": [
+        -0.5,
+        1.2,
+        1.9
+      ]
+    },
+    {
+      "id": "pillar-right",
+      "min": [
+        0.5,
+        0.55,
+        1.46
+      ],
+      "max": [
+        0.95,
+        1.2,
+        1.9
+      ]
+    }
+  ],
+  "histogram": {
+    "10": 2,
+    "8": 105,
+    "6": 872,
+    "7": 84,
+    "9": 12,
+    "5": 159,
+    "4": 447,
+    "3": 51,
+    "19": 2,
+    "18": 2,
+    "11": 2,
+    "2": 22
+  },
+  "warnings": [
+    {
+      "position": [
+        -0.96484,
+        1.03739,
+        -0.57674
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Door_F/182F94"
+      ]
+    },
+    {
+      "position": [
+        -0.93396,
+        1.04974,
+        -0.55575
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Door_F/182F94",
+        "Door_F/212530"
+      ]
+    },
+    {
+      "position": [
+        -0.84134,
+        0.97256,
+        -0.55575
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Door_F/182F94",
+        "Door_F/212530"
+      ]
+    },
+    {
+      "position": [
+        -0.78299,
+        0.95807,
+        -0.17753
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Door_F/101621",
+        "Door_F/Flank",
+        "Door_F/Glass"
+      ]
+    },
+    {
+      "position": [
+        -0.78237,
+        0.97068,
+        0.2277
+      ],
+      "edges": 9,
+      "surfaces": [
+        "Door_F/101621",
+        "Door_F/Flank",
+        "Door_F/Glass",
+        "Door_R/pillar_B"
+      ]
+    },
+    {
+      "position": [
+        -0.78222,
+        0.95263,
+        -0.32225
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Door_F/101621",
+        "Door_F/Flank",
+        "Door_F/Glass"
+      ]
+    },
+    {
+      "position": [
+        -0.78083,
+        0.94623,
+        -0.47663
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Door_F/101621",
+        "Door_F/Flank",
+        "Door_F/Glass"
+      ]
+    },
+    {
+      "position": [
+        -0.78083,
+        0.97471,
+        0.38979
+      ],
+      "edges": 9,
+      "surfaces": [
+        "Door_R/101621",
+        "Door_R/Flank",
+        "Door_R/Glass",
+        "Door_R/pillar_B"
+      ]
+    },
+    {
+      "position": [
+        -0.77935,
+        0.93396,
+        -0.73714
+      ],
+      "edges": 10,
+      "surfaces": [
+        "Body/142C92",
+        "Door_F/101621",
+        "Door_F/Flank",
+        "Door_F/Glass",
+        "Door_F/front_pane"
+      ]
+    },
+    {
+      "position": [
+        -0.77833,
+        0.97827,
+        0.55544
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Door_R/101621",
+        "Door_R/Flank",
+        "Door_R/Glass"
+      ]
+    },
+    {
+      "position": [
+        -0.77642,
+        0.7332,
+        -1.85106
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Headlight/Lens",
+        "Hood/Bonnet"
+      ]
+    },
+    {
+      "position": [
+        -0.77409,
+        0.98168,
+        0.74393
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Door_R/101621",
+        "Door_R/Flank",
+        "Door_R/Glass"
+      ]
+    },
+    {
+      "position": [
+        -0.75714,
+        0.98677,
+        1.14237
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Door_R/101621",
+        "Door_R/Flank",
+        "Door_R/Glass"
+      ]
+    },
+    {
+      "position": [
+        -0.74226,
+        0.98799,
+        1.29288
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/Flank",
+        "Body/pillar_C",
+        "Door_R/101621",
+        "Door_R/Flank",
+        "Door_R/Glass"
+      ]
+    },
+    {
+      "position": [
+        -0.74061,
+        0.6175,
+        -1.97438
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Bumper_F/FrontPaint",
+        "Headlight/Lens"
+      ]
+    },
+    {
+      "position": [
+        -0.72347,
+        0.7328,
+        -1.88852
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Headlight/Lens",
+        "Hood/Bonnet"
+      ]
+    },
+    {
+      "position": [
+        -0.70928,
+        0.6875,
+        -1.87659
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Headlight/233048",
+        "Headlight/ABC4E3"
+      ]
+    },
+    {
+      "position": [
+        -0.69501,
+        0.95712,
+        -0.78816
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Body/Flank",
+        "Door_F/Flank",
+        "Glass/Glass",
+        "Hood/Bonnet"
+      ]
+    },
+    {
+      "position": [
+        -0.69198,
+        0.6175,
+        -1.99534
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Bumper_F/FrontPaint",
+        "Headlight/Lens"
+      ]
+    },
+    {
+      "position": [
+        -0.6877,
+        1.03128,
+        -0.61302
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_F/Glass",
+        "Door_F/front_pane"
+      ]
+    },
+    {
+      "position": [
+        -0.68696,
+        0.64884,
+        -1.88476
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Headlight/233048",
+        "Headlight/ABC4E3"
+      ]
+    },
+    {
+      "position": [
+        -0.66464,
+        0.6875,
+        -1.88596
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Headlight/233048",
+        "Headlight/ABC4E3"
+      ]
+    },
+    {
+      "position": [
+        -0.65161,
+        0.73164,
+        -1.93716
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Headlight/Lens",
+        "Hood/Bonnet"
+      ]
+    },
+    {
+      "position": [
+        -0.65096,
+        1.09606,
+        1.31604
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Body/pillar_C",
+        "Door_R/Glass",
+        "Door_R/quarter"
+      ]
+    },
+    {
+      "position": [
+        -0.62599,
+        0.6175,
+        -2.02845
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Bumper_F/FrontPaint",
+        "Headlight/Lens"
+      ]
+    },
+    {
+      "position": [
+        -0.62543,
+        1.1425,
+        -0.45787
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_F/Glass",
+        "Door_F/front_pane"
+      ]
+    },
+    {
+      "position": [
+        -0.60206,
+        0.36278,
+        -1.29288
+      ],
+      "edges": 19,
+      "surfaces": [
+        "Body/101621"
+      ]
+    },
+    {
+      "position": [
+        -0.60206,
+        0.36278,
+        1.38551
+      ],
+      "edges": 18,
+      "surfaces": [
+        "Body/101621"
+      ]
+    },
+    {
+      "position": [
+        -0.59273,
+        1.2002,
+        1.16166
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_R/Glass",
+        "Door_R/quarter"
+      ]
+    },
+    {
+      "position": [
+        -0.58578,
+        0.68287,
+        -1.953
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Headlight/233048",
+        "Headlight/ABC4E3"
+      ]
+    },
+    {
+      "position": [
+        -0.57597,
+        0.72971,
+        -1.9823
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Headlight/Lens",
+        "Hood/Bonnet"
+      ]
+    },
+    {
+      "position": [
+        -0.57332,
+        1.23542,
+        -0.29238
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_F/Glass",
+        "Door_F/front_pane"
+      ]
+    },
+    {
+      "position": [
+        -0.56346,
+        0.64421,
+        -1.96117
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Headlight/233048",
+        "Headlight/ABC4E3"
+      ]
+    },
+    {
+      "position": [
+        -0.55753,
+        1.26322,
+        1.00729
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_R/Glass",
+        "Door_R/pillar_B",
+        "Door_R/quarter"
+      ]
+    },
+    {
+      "position": [
+        -0.55652,
+        0.6175,
+        -2.05865
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Bumper_F/FrontPaint",
+        "Headlight/Lens"
+      ]
+    },
+    {
+      "position": [
+        -0.55287,
+        1.27156,
+        0.97641
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_R/Glass",
+        "Door_R/pillar_B",
+        "Door_R/quarter",
+        "Door_R/rear_pane"
+      ]
+    },
+    {
+      "position": [
+        -0.54349,
+        1.28849,
+        -0.13724
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_F/Glass",
+        "Door_F/front_pane"
+      ]
+    },
+    {
+      "position": [
+        -0.54115,
+        0.68287,
+        -1.96238
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Headlight/233048",
+        "Headlight/ABC4E3"
+      ]
+    },
+    {
+      "position": [
+        -0.53433,
+        1.30467,
+        0.7623
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_R/Glass",
+        "Door_R/rear_pane"
+      ]
+    },
+    {
+      "position": [
+        -0.53045,
+        1.31158,
+        0.03859
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_F/Glass",
+        "Door_F/front_pane"
+      ]
+    },
+    {
+      "position": [
+        -0.52938,
+        1.31345,
+        0.57635
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_R/Glass",
+        "Door_R/rear_pane"
+      ]
+    },
+    {
+      "position": [
+        -0.5265,
+        1.31862,
+        0.41295
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_R/Glass",
+        "Door_R/pillar_B",
+        "Door_R/rear_pane"
+      ]
+    },
+    {
+      "position": [
+        -0.5258,
+        1.3199,
+        0.29717
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_F/Glass",
+        "Door_F/front_pane",
+        "Door_R/pillar_B",
+        "Door_R/rear_pane"
+      ]
+    },
+    {
+      "position": [
+        -0.50033,
+        0.72733,
+        -2.01858
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Headlight/Lens",
+        "Hood/Bonnet"
+      ]
+    },
+    {
+      "position": [
+        -0.48705,
+        0.6175,
+        -2.08486
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Bumper_F/FrontPaint",
+        "Headlight/Lens"
+      ]
+    },
+    {
+      "position": [
+        -0.47501,
+        1.31466,
+        1.15902
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/backlight"
+      ]
+    },
+    {
+      "position": [
+        -0.46305,
+        1.29932,
+        -0.25781
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/windshield"
+      ]
+    },
+    {
+      "position": [
+        -0.43225,
+        0.72493,
+        -2.04509
+      ],
+      "edges": 11,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Bumper_F/inlet",
+        "Headlight/Lens",
+        "Hood/Bonnet"
+      ]
+    },
+    {
+      "position": [
+        -0.42453,
+        0.56366,
+        -2.14411
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Bumper_F/FrontPaint"
+      ]
+    },
+    {
+      "position": [
+        -0.42453,
+        0.6175,
+        -2.10552
+      ],
+      "edges": 9,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Bumper_F/FrontPaint",
+        "Bumper_F/inlet",
+        "Headlight/Lens"
+      ]
+    },
+    {
+      "position": [
+        -0.41883,
+        1.31798,
+        1.17362
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/backlight"
+      ]
+    },
+    {
+      "position": [
+        -0.4096,
+        1.30272,
+        -0.26773
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/windshield"
+      ]
+    },
+    {
+      "position": [
+        -0.37822,
+        0.71012,
+        -2.1265
+      ],
+      "edges": 9,
+      "surfaces": [
+        "Bumper_F/FrontPaint",
+        "Bumper_F/inlet",
+        "Headlight/151C29",
+        "Hood/Bonnet"
+      ]
+    },
+    {
+      "position": [
+        -0.34734,
+        0.6175,
+        -2.16509
+      ],
+      "edges": 9,
+      "surfaces": [
+        "Bumper_F/FrontPaint",
+        "Bumper_F/inlet",
+        "Headlight/151C29"
+      ]
+    },
+    {
+      "position": [
+        -0.3371,
+        1.32174,
+        1.19175
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/backlight"
+      ]
+    },
+    {
+      "position": [
+        -0.33061,
+        1.30647,
+        -0.2802
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/windshield"
+      ]
+    },
+    {
+      "position": [
+        -0.23495,
+        1.32495,
+        1.20755
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/backlight"
+      ]
+    },
+    {
+      "position": [
+        -0.23079,
+        1.30962,
+        -0.2922
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/windshield"
+      ]
+    },
+    {
+      "position": [
+        -0.11748,
+        1.32699,
+        1.21692
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/backlight"
+      ]
+    },
+    {
+      "position": [
+        -0.11545,
+        1.31159,
+        -0.30077
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/windshield"
+      ]
+    },
+    {
+      "position": [
+        0.0,
+        0.71012,
+        -2.10026
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/FrontPaint",
+        "Hood/Bonnet"
+      ]
+    },
+    {
+      "position": [
+        0.0,
+        0.87993,
+        2.18825
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Tailgate/RearPaint",
+        "Tailgate/deck"
+      ]
+    },
+    {
+      "position": [
+        0.0,
+        0.98027,
+        -0.99069
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Glass/Glass",
+        "Hood/Bonnet"
+      ]
+    },
+    {
+      "position": [
+        0.0,
+        1.31218,
+        -0.3038
+      ],
+      "edges": 9,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/windshield"
+      ]
+    },
+    {
+      "position": [
+        0.0,
+        1.32762,
+        1.21966
+      ],
+      "edges": 9,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/backlight"
+      ]
+    },
+    {
+      "position": [
+        0.11545,
+        1.31159,
+        -0.30077
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/windshield"
+      ]
+    },
+    {
+      "position": [
+        0.11748,
+        1.32699,
+        1.21692
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/backlight"
+      ]
+    },
+    {
+      "position": [
+        0.23079,
+        1.30962,
+        -0.2922
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/windshield"
+      ]
+    },
+    {
+      "position": [
+        0.23495,
+        1.32495,
+        1.20755
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/backlight"
+      ]
+    },
+    {
+      "position": [
+        0.33061,
+        1.30647,
+        -0.2802
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/windshield"
+      ]
+    },
+    {
+      "position": [
+        0.3371,
+        1.32174,
+        1.19175
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/backlight"
+      ]
+    },
+    {
+      "position": [
+        0.34734,
+        0.6175,
+        -2.16509
+      ],
+      "edges": 9,
+      "surfaces": [
+        "Bumper_F/FrontPaint",
+        "Bumper_F/inlet",
+        "Headlight/151C29"
+      ]
+    },
+    {
+      "position": [
+        0.37822,
+        0.71012,
+        -2.1265
+      ],
+      "edges": 9,
+      "surfaces": [
+        "Bumper_F/FrontPaint",
+        "Bumper_F/inlet",
+        "Headlight/151C29",
+        "Hood/Bonnet"
+      ]
+    },
+    {
+      "position": [
+        0.4096,
+        1.30272,
+        -0.26773
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/windshield"
+      ]
+    },
+    {
+      "position": [
+        0.41883,
+        1.31798,
+        1.17362
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/backlight"
+      ]
+    },
+    {
+      "position": [
+        0.42453,
+        0.56366,
+        -2.14411
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Bumper_F/FrontPaint"
+      ]
+    },
+    {
+      "position": [
+        0.42453,
+        0.6175,
+        -2.10552
+      ],
+      "edges": 9,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Bumper_F/FrontPaint",
+        "Bumper_F/inlet",
+        "Headlight/Lens"
+      ]
+    },
+    {
+      "position": [
+        0.43225,
+        0.72493,
+        -2.04509
+      ],
+      "edges": 11,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Bumper_F/inlet",
+        "Headlight/Lens",
+        "Hood/Bonnet"
+      ]
+    },
+    {
+      "position": [
+        0.46305,
+        1.29932,
+        -0.25781
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/windshield"
+      ]
+    },
+    {
+      "position": [
+        0.47501,
+        1.31466,
+        1.15902
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/RoofFinish",
+        "Glass/Glass",
+        "Glass/backlight"
+      ]
+    },
+    {
+      "position": [
+        0.48705,
+        0.6175,
+        -2.08486
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Bumper_F/FrontPaint",
+        "Headlight/Lens"
+      ]
+    },
+    {
+      "position": [
+        0.50033,
+        0.72733,
+        -2.01858
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Headlight/Lens",
+        "Hood/Bonnet"
+      ]
+    },
+    {
+      "position": [
+        0.5258,
+        1.3199,
+        0.29717
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_F/Glass",
+        "Door_F/front_pane",
+        "Door_R/pillar_B",
+        "Door_R/rear_pane"
+      ]
+    },
+    {
+      "position": [
+        0.5265,
+        1.31862,
+        0.41295
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_R/Glass",
+        "Door_R/pillar_B",
+        "Door_R/rear_pane"
+      ]
+    },
+    {
+      "position": [
+        0.52938,
+        1.31345,
+        0.57635
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_R/Glass",
+        "Door_R/rear_pane"
+      ]
+    },
+    {
+      "position": [
+        0.53045,
+        1.31158,
+        0.03859
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_F/Glass",
+        "Door_F/front_pane"
+      ]
+    },
+    {
+      "position": [
+        0.53433,
+        1.30467,
+        0.7623
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_R/Glass",
+        "Door_R/rear_pane"
+      ]
+    },
+    {
+      "position": [
+        0.54115,
+        0.68287,
+        -1.96238
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Headlight/233048",
+        "Headlight/ABC4E3"
+      ]
+    },
+    {
+      "position": [
+        0.54349,
+        1.28849,
+        -0.13724
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_F/Glass",
+        "Door_F/front_pane"
+      ]
+    },
+    {
+      "position": [
+        0.55287,
+        1.27156,
+        0.97641
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_R/Glass",
+        "Door_R/pillar_B",
+        "Door_R/quarter",
+        "Door_R/rear_pane"
+      ]
+    },
+    {
+      "position": [
+        0.55652,
+        0.6175,
+        -2.05865
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Bumper_F/FrontPaint",
+        "Headlight/Lens"
+      ]
+    },
+    {
+      "position": [
+        0.55753,
+        1.26322,
+        1.00729
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_R/Glass",
+        "Door_R/pillar_B",
+        "Door_R/quarter"
+      ]
+    },
+    {
+      "position": [
+        0.56346,
+        0.64421,
+        -1.96117
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Headlight/233048",
+        "Headlight/ABC4E3"
+      ]
+    },
+    {
+      "position": [
+        0.57332,
+        1.23542,
+        -0.29238
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_F/Glass",
+        "Door_F/front_pane"
+      ]
+    },
+    {
+      "position": [
+        0.57597,
+        0.72971,
+        -1.9823
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Headlight/Lens",
+        "Hood/Bonnet"
+      ]
+    },
+    {
+      "position": [
+        0.58578,
+        0.68287,
+        -1.953
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Headlight/233048",
+        "Headlight/ABC4E3"
+      ]
+    },
+    {
+      "position": [
+        0.59273,
+        1.2002,
+        1.16166
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_R/Glass",
+        "Door_R/quarter"
+      ]
+    },
+    {
+      "position": [
+        0.60206,
+        0.36278,
+        -1.29288
+      ],
+      "edges": 19,
+      "surfaces": [
+        "Body/101621"
+      ]
+    },
+    {
+      "position": [
+        0.60206,
+        0.36278,
+        1.38551
+      ],
+      "edges": 18,
+      "surfaces": [
+        "Body/101621"
+      ]
+    },
+    {
+      "position": [
+        0.62543,
+        1.1425,
+        -0.45787
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_F/Glass",
+        "Door_F/front_pane"
+      ]
+    },
+    {
+      "position": [
+        0.62599,
+        0.6175,
+        -2.02845
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Bumper_F/FrontPaint",
+        "Headlight/Lens"
+      ]
+    },
+    {
+      "position": [
+        0.65096,
+        1.09606,
+        1.31604
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Body/pillar_C",
+        "Door_R/Glass",
+        "Door_R/quarter"
+      ]
+    },
+    {
+      "position": [
+        0.65161,
+        0.73164,
+        -1.93716
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Headlight/Lens",
+        "Hood/Bonnet"
+      ]
+    },
+    {
+      "position": [
+        0.66464,
+        0.6875,
+        -1.88596
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Headlight/233048",
+        "Headlight/ABC4E3"
+      ]
+    },
+    {
+      "position": [
+        0.68696,
+        0.64884,
+        -1.88476
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Headlight/233048",
+        "Headlight/ABC4E3"
+      ]
+    },
+    {
+      "position": [
+        0.6877,
+        1.03128,
+        -0.61302
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Door_F/Glass",
+        "Door_F/front_pane"
+      ]
+    },
+    {
+      "position": [
+        0.69198,
+        0.6175,
+        -1.99534
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Bumper_F/FrontPaint",
+        "Headlight/Lens"
+      ]
+    },
+    {
+      "position": [
+        0.69501,
+        0.95712,
+        -0.78816
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/142C92",
+        "Body/Flank",
+        "Door_F/Flank",
+        "Glass/Glass",
+        "Hood/Bonnet"
+      ]
+    },
+    {
+      "position": [
+        0.70928,
+        0.6875,
+        -1.87659
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Headlight/233048",
+        "Headlight/ABC4E3"
+      ]
+    },
+    {
+      "position": [
+        0.72347,
+        0.7328,
+        -1.88852
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Headlight/Lens",
+        "Hood/Bonnet"
+      ]
+    },
+    {
+      "position": [
+        0.74061,
+        0.6175,
+        -1.97438
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Bumper_F/FrontPaint",
+        "Headlight/Lens"
+      ]
+    },
+    {
+      "position": [
+        0.74226,
+        0.98799,
+        1.29288
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Body/Flank",
+        "Body/pillar_C",
+        "Door_R/101621",
+        "Door_R/Flank",
+        "Door_R/Glass"
+      ]
+    },
+    {
+      "position": [
+        0.75714,
+        0.98677,
+        1.14237
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Door_R/101621",
+        "Door_R/Flank",
+        "Door_R/Glass"
+      ]
+    },
+    {
+      "position": [
+        0.77409,
+        0.98168,
+        0.74393
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Door_R/101621",
+        "Door_R/Flank",
+        "Door_R/Glass"
+      ]
+    },
+    {
+      "position": [
+        0.77642,
+        0.7332,
+        -1.85106
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Bumper_F/101621",
+        "Headlight/Lens",
+        "Hood/Bonnet"
+      ]
+    },
+    {
+      "position": [
+        0.77833,
+        0.97827,
+        0.55544
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Door_R/101621",
+        "Door_R/Flank",
+        "Door_R/Glass"
+      ]
+    },
+    {
+      "position": [
+        0.77935,
+        0.93396,
+        -0.73714
+      ],
+      "edges": 10,
+      "surfaces": [
+        "Body/142C92",
+        "Door_F/101621",
+        "Door_F/Flank",
+        "Door_F/Glass",
+        "Door_F/front_pane"
+      ]
+    },
+    {
+      "position": [
+        0.78083,
+        0.94623,
+        -0.47663
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Door_F/101621",
+        "Door_F/Flank",
+        "Door_F/Glass"
+      ]
+    },
+    {
+      "position": [
+        0.78083,
+        0.97471,
+        0.38979
+      ],
+      "edges": 9,
+      "surfaces": [
+        "Door_R/101621",
+        "Door_R/Flank",
+        "Door_R/Glass",
+        "Door_R/pillar_B"
+      ]
+    },
+    {
+      "position": [
+        0.78222,
+        0.95263,
+        -0.32225
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Door_F/101621",
+        "Door_F/Flank",
+        "Door_F/Glass"
+      ]
+    },
+    {
+      "position": [
+        0.78237,
+        0.97068,
+        0.2277
+      ],
+      "edges": 9,
+      "surfaces": [
+        "Door_F/101621",
+        "Door_F/Flank",
+        "Door_F/Glass",
+        "Door_R/pillar_B"
+      ]
+    },
+    {
+      "position": [
+        0.78299,
+        0.95807,
+        -0.17753
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Door_F/101621",
+        "Door_F/Flank",
+        "Door_F/Glass"
+      ]
+    },
+    {
+      "position": [
+        0.84134,
+        0.97256,
+        -0.55575
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Door_F/182F94",
+        "Door_F/212530"
+      ]
+    },
+    {
+      "position": [
+        0.93396,
+        1.04974,
+        -0.55575
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Door_F/182F94",
+        "Door_F/212530"
+      ]
+    },
+    {
+      "position": [
+        0.96484,
+        1.03739,
+        -0.57674
+      ],
+      "edges": 8,
+      "surfaces": [
+        "Door_F/182F94"
+      ]
+    }
+  ],
+  "regions": {
+    "pillar-left": {
+      "vertices": 28,
+      "peak": 7,
+      "limit": 7,
+      "violations": []
+    },
+    "pillar-right": {
+      "vertices": 28,
+      "peak": 7,
+      "limit": 7,
+      "violations": []
+    }
+  },
+  "failures": []
+}

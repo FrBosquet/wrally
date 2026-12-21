@@ -16,7 +16,7 @@ def check_parts(counts):
     for name, count in counts:
         assert name not in seen and count > 0, ('Duplicate or empty part', name)
         seen.add(name)
-        if name in REQUIRED:
+        if name in REQUIRED or name in {'Fender_F', 'Fender_R'}:
             base += count
         elif name in OPTIONAL:
             extras += count

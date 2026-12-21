@@ -13,15 +13,16 @@ const perspective = new T.PerspectiveCamera(15,1,.05,90)
 const ortho = new T.OrthographicCamera(-1,1,1,-1,.05,90)
 let camera = perspective
 const controls = new OrbitControls(camera,canvas)
-const design=await (await fetch('./design.json')).json()
-const cfg=await (await fetch('./review.json')).json()
+const design=await (await fetch('../design/design.json')).json()
+const cfg=await (await fetch('../specs/review.json',{cache:'no-store'})).json()
 const L=design.length_mm/1000,B=design.width_mm/1000,H=design.height_mm/1000
 const img=new Image()
-img.src='./design.png'
+img.src='../design/design.png'
 await img.decode()
 document.querySelector('h1').textContent=cfg.name
 controls.target.set(0,H/2,0)
-controls.enablePan = false
+controls.enablePan = true
+controls.zoomToCursor = true
 controls.minDistance = 2
 controls.maxDistance = 20
 controls.maxPolarAngle = Math.PI
@@ -45,6 +46,8 @@ floor.position.y = -.005
 floor.receiveShadow = true
 scene.add(floor)
 const views = {'¾ frontal':[-3.4,1.12,-5.35],'¾ trasero':[-3.6,1.27,5.25],Perfil:[-1,0,0],Frente:[0,0,-1],Trasera:[0,0,1],Planta:[-.000001,1,0]}
+const details=cfg.detailViews??{}
+for(const [name,detail] of Object.entries(details))views[name]=detail.offset
 let current = '¾ frontal'
 const mix=document.querySelector('#mix')
 const ref=document.querySelector('#ref')
@@ -75,7 +78,9 @@ mix.oninput=()=>view(refs[current]?current:'Perfil')
 function view(name){
   current=name
   if(!refs[name])mix.value=0
-  camera=name.startsWith('¾')?perspective:ortho
+  const detail=details[name]
+  controls.target.set(...(detail?.target??[0,H/2,0]))
+  camera=detail||name.startsWith('¾')?perspective:ortho
   controls.object=camera
   const aspect=perspective.aspect
   const width=1.2*Math.max(['Frente','Trasera'].includes(name)?B:L,(name==='Planta'?B:H)*aspect)
@@ -83,7 +88,10 @@ function view(name){
   ortho.updateProjectionMatrix()
   const distance=Math.max(2.8*L,1.2*L/aspect/.263)
   controls.maxDistance=Math.max(30,distance*2)
-  camera.position.copy(controls.target).add(new T.Vector3(...views[name]).setLength(Math.min(65,distance)))
+  const offset=new T.Vector3(...views[name])
+  if(!detail)offset.setLength(Math.min(65,distance))
+  controls.minDistance=detail?Math.min(2,offset.length()/3):2
+  camera.position.copy(controls.target).add(offset)
   compare()
   controls.update()
   render()
@@ -111,8 +119,19 @@ for(const file of files){
   button.textContent=file===files.at(-1)?'Actual':'Anterior'
   document.querySelector('#versions').append(button)
 }
-const versions=await Promise.all(files.map(async url=>
-  (await new GLTFLoader().loadAsync(url)).scene))
+// Identify the exact model displayed, even when paths are reused after a review.
+const revisions=new Map()
+const versions=await Promise.all(files.map(async url=>{
+  const response=await fetch(url,{cache:'no-store'})
+  if(!response.ok)throw new Error('No se pudo cargar '+url)
+  const data=await response.arrayBuffer()
+  const car=(await new GLTFLoader().parseAsync(data,new URL('.',response.url).href)).scene
+  if(globalThis.crypto?.subtle){
+    const hash=await crypto.subtle.digest('SHA-256',data)
+    revisions.set(car,Array.from(new Uint8Array(hash).slice(0,4),b=>b.toString(16).padStart(2,'0')).join(''))
+  }
+  return car
+}))
 let model=versions.at(-1)
 let reflections=true
 function lighting(){
@@ -129,11 +148,15 @@ scene.add(model)
 const stats=document.querySelector('#stats')
 const partRows=new Map()
 function count(){
+  const revision=revisions.get(model)
+  const label=revision?'Estudio · '+revision:'Estudio'
+  document.querySelector('header small').textContent='WRALLY / '+label
+  document.title=cfg.name+' · '+label
   const active=new Set(model.children.map(o=>o.name))
   for(const [key,row] of partRows)row.style.display=active.has(key)?'':'none'
 
   let triangles=0
-  model.traverseVisible(o=>{if(o.isMesh) triangles+=(o.geometry.index??o.geometry.attributes.position).count/3})
+  model.traverseVisible(o=>{if(o.isMesh&&o.material.visible) triangles+=(o.geometry.index??o.geometry.attributes.position).count/3})
   render()
   stats.textContent=L.toLocaleString('es')+' m  /  '+model.children.filter(o=>o.visible).length+' piezas  /  '+triangles+' triángulos'
 }
@@ -176,6 +199,7 @@ function toggle(group,name,initial,change){
 }
 const parts={
   Body:'Carrocería',Hood:'Capó',Bumper_F:'Parachoques delantero',Bumper_R:'Parachoques trasero',
+  Fender_F:'Aletas delanteras',Fender_R:'Aletas traseras',
   Tailgate:'Portón del maletero',Door_F:'Puertas delanteras',Door_R:'Puertas traseras',
   Wheel_FL:'Rueda delantera izq.',Wheel_FR:'Rueda delantera der.',
   Wheel_RL:'Rueda trasera izq.',Wheel_RR:'Rueda trasera der.',
@@ -186,13 +210,159 @@ const parts={
 }
 for(const key of new Set([...versions].reverse().flatMap(car=>car.children.map(o=>o.name)))){
   const row=toggle('parts',cfg.labels?.[key]??parts[key]??key,true,v=>{
-    for(const car of versions)for(const o of car.children)if(o.name===key)o.visible=v
+    for(const car of versions){
+      for(const o of car.children)if(o.name===key)o.visible=v
+      // An optical island can travel with a lid and still obey the light filter.
+      const linked=cfg.linkedMaterials?.[key]
+      if(linked)car.traverse(o=>{
+        if(o.isMesh&&linked.includes(o.material.name)){
+          o.material.visible=v
+          for(const [mesh,lines] of wireLayer)if(mesh===o)lines.visible=v&&wireOn
+        }
+      })
+    }
   })
   partRows.set(key,row)
 }
 versionButtons.at(-1).click()
 toggle('tools','Reflejos de estudio',true,v=>{reflections=v;lighting()})
-toggle('tools','Ver malla',false,v=>versions.forEach(car=>car.traverse(o=>{if(o.isMesh)o.material.wireframe=v})))
+const finishes=new Map(), masks=new Map()
+const cutouts=new Set(cfg.cutoutMaterials??[])
+for(const car of versions)car.traverse(mesh=>{
+  if(!mesh.isMesh||!mesh.material.map)return
+  const m=mesh.material, map=m.map
+  if(Object.hasOwn(cfg.paintMaterials??{},m.name)){
+    finishes.set(m,{map,color:m.color.clone()})
+  }
+  if(!cutouts.has(m.name)||masks.has(m))return
+  // Keep the original alpha channel while displaying uniform paint.
+  const sheet=document.createElement('canvas')
+  sheet.width=map.image.width
+  sheet.height=map.image.height
+  const ctx=sheet.getContext('2d')
+  ctx.drawImage(map.image,0,0)
+  ctx.globalCompositeOperation='source-in'
+  ctx.fillStyle='white'
+  ctx.fillRect(0,0,sheet.width,sheet.height)
+  const mask=map.clone()
+  mask.source=new T.Source(sheet)
+  mask.needsUpdate=true
+  masks.set(m,{mask,threshold:m.alphaTest})
+})
+let aperture=true
+function edgeLayer(mesh,style){
+  const cut=masks.get(mesh.material)
+  if(!cut)return new T.LineSegments(new T.WireframeGeometry(mesh.geometry),style)
+  // Use the original corner indices so coincident UV islands stay distinct.
+  const g=mesh.geometry, lines=new T.BufferGeometry(), ids=[]
+  const count=g.index?.count??g.attributes.position.count
+  const vertex=i=>g.index?g.index.getX(i):i
+  for(let i=0;i<count;i+=3){
+    const a=vertex(i),b=vertex(i+1),c=vertex(i+2)
+    ids.push(a,b,b,c,c,a)
+  }
+  lines.setAttribute('position',g.attributes.position)
+  lines.setAttribute('uv',g.attributes.uv)
+  lines.setIndex(ids)
+  const ink=style.clone()
+  ink.map=aperture?cut.mask:null
+  ink.alphaTest=aperture?cut.threshold*ink.opacity:0
+  return new T.LineSegments(lines,ink)
+}
+// Keep the shaded surface in the depth buffer and draw only exposed edges.
+let wireOn=false
+const wireLayer=[]
+const surfaceState=new Map()
+function showWireLayer(enabled){
+  wireOn=enabled
+  if(enabled && !wireLayer.length){
+    const material=new T.LineBasicMaterial({
+      color:0xbcecff,transparent:true,opacity:.58,
+      depthTest:true,depthWrite:false,toneMapped:false
+    })
+    for(const car of versions)car.traverse(mesh=>{
+      if(!mesh.isMesh)return
+      const surface=mesh.material
+      if(!surfaceState.has(surface)){
+        const {polygonOffset,polygonOffsetFactor,polygonOffsetUnits,depthWrite}=surface
+        surfaceState.set(surface,{polygonOffset,polygonOffsetFactor,polygonOffsetUnits,depthWrite})
+      }
+      const edges=edgeLayer(mesh,material)
+      edges.renderOrder=10
+      wireLayer.push([mesh,edges])
+    })
+    for(const [mesh,edges] of wireLayer)mesh.add(edges)
+  }
+  for(const [surface,original] of surfaceState){
+    Object.assign(surface,enabled?{
+      polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1,depthWrite:true
+    }:original)
+  }
+  for(const [mesh,edges] of wireLayer)edges.visible=enabled&&mesh.material.visible
+}
+toggle('tools','Ver malla',false,on=>{meshOverlay=on;showWireLayer(on);syncDepth()})
+if(masks.size)toggle('tools','Recorte de ruedas',true,on=>{
+  aperture=on
+  for(const [m,cut] of masks){
+    m.alphaTest=on?cut.threshold:0
+    m.needsUpdate=true
+  }
+  for(const [mesh,lines] of wireLayer){
+    const cut=masks.get(mesh.material)
+    if(!cut)continue
+    const ink=lines.material
+    ink.map=on?cut.mask:null
+    ink.alphaTest=on?cut.threshold*ink.opacity:0
+    ink.needsUpdate=true
+  }
+})
+if(finishes.size)toggle('tools','Detalles de pintura',true,on=>{
+  for(const [m,saved] of finishes){
+    m.map=on?saved.map:(masks.get(m)?.mask??null)
+    if(on)m.color.copy(saved.color)
+    else m.color.set(cfg.paintMaterials[m.name])
+    m.needsUpdate=true
+  }
+})
+// Display geometric triangle normals in glTF world axes, after alpha cutouts.
+const inspectFaces={value:false}
+const originalDepth=new Map()
+for(const car of versions)car.traverse(mesh=>{
+  if(!mesh.isMesh || originalDepth.has(mesh.material))return
+  const m=mesh.material
+  originalDepth.set(m,m.depthWrite)
+  m.onBeforeCompile=shader=>{
+    shader.uniforms.inspectFaces=inspectFaces
+    shader.vertexShader='varying vec3 inspectPosition;\n'+shader.vertexShader.replace(
+      '#include <project_vertex>','#include <project_vertex>\ninspectPosition=mvPosition.xyz;')
+    shader.fragmentShader='varying vec3 inspectPosition;\nuniform bool inspectFaces;\n'+shader.fragmentShader.replace(
+      '#include <alphatest_fragment>',`#include <alphatest_fragment>
+      if(inspectFaces){
+        vec3 n=normalize(cross(dFdx(inspectPosition),dFdy(inspectPosition)));
+        n=normalize((vec4(n,0.0)*viewMatrix).xyz)*(gl_FrontFacing?1.0:-1.0);
+        gl_FragColor=vec4(0.5+0.5*n,1.0);
+        return;
+      }`)
+  }
+  m.needsUpdate=true
+})
+const legend=document.createElement('div')
+legend.hidden=true
+legend.style.cssText='font:12px/1.6 system-ui;padding:6px 0'
+legend.innerHTML=['X+ #ff8080 X− #008080','Y+ #80ff80 Y− #800080','Z+ #8080ff Z− #808000'].map(row=>{
+  const [a,c,b,d]=row.split(' ')
+  return '<span style="display:inline-block;margin-right:10px"><b style="color:'+c+'">●</b> '+a+' <b style="color:'+d+'">●</b> '+b+'</span>'
+}).join('')
+let meshOverlay=false
+function syncDepth(){
+  for(const [m,depth] of originalDepth)m.depthWrite=inspectFaces.value||meshOverlay||depth
+}
+const normalRow=toggle('tools','Normales',false,on=>{
+  inspectFaces.value=on
+  legend.hidden=!on
+  syncDepth()
+})
+document.querySelector('#tools').prepend(normalRow,legend)
 toggle('tools','Giro automático',false,v=>{mix.value=0;compare();controls.autoRotate=v})
 document.querySelector('#reset').onclick=()=>{
   versionButtons.at(-1).click()

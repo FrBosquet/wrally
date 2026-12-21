@@ -1,0 +1,818 @@
+{
+  "sheetSha256": "837e86febf2f5178fa6eadbfe8b772b8afb0898697061a5fba0eb2f44550d5d3",
+  "features": {
+    "stance": {
+      "label": "Proporciones y postura",
+      "evidence": "side and top bumper extremities, 583 and 511 px respectively",
+      "test": "Check L/W/H and ground contact without mirror width",
+      "curves": [
+        "center_roof",
+        "center_roof_L",
+        "floor",
+        "floor_L",
+        "envelope",
+        "envelope_L",
+        "envelope1",
+        "envelope1_L",
+        "envelope2",
+        "envelope2_L",
+        "envelope3",
+        "envelope3_L",
+        "envelope4",
+        "envelope4_L",
+        "envelope5",
+        "envelope5_L",
+        "envelope6",
+        "envelope6_L",
+        "envelope7",
+        "envelope7_L"
+      ],
+      "controls": [
+        "outline"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "front_wheel": {
+      "label": "Eje delantero",
+      "evidence": "side wheel center 136,171, tire radius 46.6 px",
+      "test": "Confirm tire diameter, crown, ground, hub and ten-spoke rims",
+      "curves": [
+        "front_tire",
+        "front_tire_L",
+        "front_rim",
+        "front_rim_L",
+        "front_hub",
+        "front_hub_L"
+      ],
+      "controls": [
+        "front_wheel"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "front_opening": {
+      "label": "Hueco delantero",
+      "evidence": "side inner radius 52 px around 136,171",
+      "test": "Inspect front leg, apex, rear leg and returns",
+      "curves": [
+        "front_inner",
+        "front_inner_L",
+        "front_leg-1",
+        "front_leg-1_L",
+        "front_leg1",
+        "front_leg1_L"
+      ],
+      "controls": [
+        "front_opening"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "front_flare": {
+      "label": "Ensanche delantero",
+      "evidence": "side arch-creases, both three-quarter highlights and studio lips",
+      "test": "Compare outer and inner arcs and three radial sections, avoid a detached strip",
+      "curves": [
+        "front_lip",
+        "front_lip_L",
+        "front_outer",
+        "front_outer_L",
+        "front_outerEnd",
+        "front_outerEnd_L",
+        "section_frontArch112_0",
+        "section_frontArch112_0_L",
+        "section_frontArch112_1",
+        "section_frontArch112_1_L",
+        "section_frontArch112_2",
+        "section_frontArch112_2_L",
+        "section_frontArch136_0",
+        "section_frontArch136_0_L",
+        "section_frontArch136_1",
+        "section_frontArch136_1_L",
+        "section_frontArch136_2",
+        "section_frontArch136_2_L",
+        "section_frontArch160_0",
+        "section_frontArch160_0_L",
+        "section_frontArch160_1",
+        "section_frontArch160_1_L",
+        "section_frontArch160_2",
+        "section_frontArch160_2_L"
+      ],
+      "controls": [
+        "front_flare"
+      ],
+      "decision": "include",
+      "reason": "Fran requested thick pronounced wheel arches"
+    },
+    "rear_wheel": {
+      "label": "Eje trasero",
+      "evidence": "side wheel center 483,171, tire radius 46.6 px",
+      "test": "Confirm tire diameter, crown, ground, hub and ten-spoke rims",
+      "curves": [
+        "rear_tire",
+        "rear_tire_L",
+        "rear_rim",
+        "rear_rim_L",
+        "rear_hub",
+        "rear_hub_L"
+      ],
+      "controls": [
+        "rear_wheel"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "rear_opening": {
+      "label": "Hueco trasero",
+      "evidence": "side inner radius 52 px around 483,171",
+      "test": "Inspect front leg, apex, rear leg and returns",
+      "curves": [
+        "rear_inner",
+        "rear_inner_L",
+        "rear_leg-1",
+        "rear_leg-1_L",
+        "rear_leg1",
+        "rear_leg1_L"
+      ],
+      "controls": [
+        "rear_opening"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "rear_flare": {
+      "label": "Ensanche trasero",
+      "evidence": "side arch-creases, both three-quarter highlights and studio lips",
+      "test": "Compare outer and inner arcs and three radial sections, avoid a detached strip",
+      "curves": [
+        "rear_lip",
+        "rear_lip_L",
+        "rear_outer",
+        "rear_outer_L",
+        "rear_outerEnd",
+        "rear_outerEnd_L",
+        "section_rearArch459_0",
+        "section_rearArch459_0_L",
+        "section_rearArch459_1",
+        "section_rearArch459_1_L",
+        "section_rearArch459_2",
+        "section_rearArch459_2_L",
+        "section_rearArch483_0",
+        "section_rearArch483_0_L",
+        "section_rearArch483_1",
+        "section_rearArch483_1_L",
+        "section_rearArch483_2",
+        "section_rearArch483_2_L",
+        "section_rearArch507_0",
+        "section_rearArch507_0_L",
+        "section_rearArch507_1",
+        "section_rearArch507_1_L",
+        "section_rearArch507_2",
+        "section_rearArch507_2_L"
+      ],
+      "controls": [
+        "rear_flare"
+      ],
+      "decision": "include",
+      "reason": "Fran requested thick pronounced wheel arches"
+    },
+    "shoulder": {
+      "label": "Cintura elevada",
+      "evidence": "side beltline and highlight running from the fender into the tail",
+      "test": "Audit shoulder continuity above both arches",
+      "curves": [
+        "shoulder",
+        "shoulder_L",
+        "shoulder_roll",
+        "shoulder_roll_L"
+      ],
+      "controls": [
+        "shoulder"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "relief": {
+      "label": "Volumen de las puertas",
+      "evidence": "Both perspectives show convex middle panels and a rising lower scallop",
+      "test": "Test transverse profiles at both ends and middle of each door",
+      "curves": [
+        "scallop",
+        "scallop_L",
+        "lower_fold",
+        "lower_fold_L",
+        "door_mid",
+        "door_mid_L",
+        "section_body220_0",
+        "section_body220_0_L",
+        "section_body220_1",
+        "section_body220_1_L",
+        "section_body220_2",
+        "section_body220_2_L",
+        "section_body220_3",
+        "section_body220_3_L",
+        "section_body284_0",
+        "section_body284_0_L",
+        "section_body284_1",
+        "section_body284_1_L",
+        "section_body284_2",
+        "section_body284_2_L",
+        "section_body284_3",
+        "section_body284_3_L",
+        "section_body305_0",
+        "section_body305_0_L",
+        "section_body305_1",
+        "section_body305_1_L",
+        "section_body305_2",
+        "section_body305_2_L",
+        "section_body305_3",
+        "section_body305_3_L",
+        "section_body330_0",
+        "section_body330_0_L",
+        "section_body330_1",
+        "section_body330_1_L",
+        "section_body330_2",
+        "section_body330_2_L",
+        "section_body330_3",
+        "section_body330_3_L",
+        "section_body373_0",
+        "section_body373_0_L",
+        "section_body373_1",
+        "section_body373_1_L",
+        "section_body373_2",
+        "section_body373_2_L",
+        "section_body373_3",
+        "section_body373_3_L",
+        "section_body409_0",
+        "section_body409_0_L",
+        "section_body409_1",
+        "section_body409_1_L",
+        "section_body409_2",
+        "section_body409_2_L",
+        "section_body409_3",
+        "section_body409_3_L"
+      ],
+      "controls": [
+        "relief"
+      ],
+      "decision": "include",
+      "reason": "Fran rejected slab sides"
+    },
+    "sill": {
+      "label": "Talonera",
+      "evidence": "side sill between the wheels and lower step in front_3q",
+      "test": "Check sill offset and wheel clearances",
+      "curves": [
+        "sill_top",
+        "sill_top_L",
+        "sill_base",
+        "sill_base_L"
+      ],
+      "controls": [
+        "sills"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "front_cut": {
+      "label": "Puerta delantera",
+      "evidence": "side doors paths from 202,95 and 343,92",
+      "test": "Match front curvature, lower corner and B-pillar shift",
+      "curves": [
+        "front_shut",
+        "front_shut_L",
+        "front_return",
+        "front_return_L",
+        "b_shut",
+        "b_shut_L",
+        "front_lower",
+        "front_lower_L"
+      ],
+      "controls": [
+        "front_cut"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "rear_cut": {
+      "label": "Puerta trasera",
+      "evidence": "side doors path rising around rear arch toward 471,90",
+      "test": "Match curved cut and maintain space to outer arch",
+      "curves": [
+        "rear_lower",
+        "rear_lower_L",
+        "rear_shut",
+        "rear_shut_L",
+        "rear_sweep",
+        "rear_sweep_L",
+        "rear_tip",
+        "rear_tip_L"
+      ],
+      "controls": [
+        "rear_cut"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "handles": {
+      "label": "Tiradores",
+      "evidence": "side and plan front and rear handles",
+      "test": "Match position and inclination",
+      "curves": [
+        "handle_front",
+        "handle_front_L",
+        "handle_rear",
+        "handle_rear_L"
+      ],
+      "controls": [
+        "handles"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "greenhouse": {
+      "label": "Techo y vierteaguas",
+      "evidence": "top roof rails, front and rear peak, side roof crown",
+      "test": "Check centerline and rail tangent changes, plan taper",
+      "curves": [
+        "roof_edge",
+        "roof_edge_L",
+        "roof_center",
+        "roof_roll",
+        "roof_roll_L"
+      ],
+      "controls": [
+        "cabin"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "windshield": {
+      "label": "Parabrisas",
+      "evidence": "front glass and top windscreen",
+      "test": "Test full upper and lower boundaries, curvature between stations and seals",
+      "curves": [
+        "windshield_upper",
+        "windshield_upper_L",
+        "windshield_lower",
+        "windshield_lower_L",
+        "windshield_ends",
+        "windshield_ends_L"
+      ],
+      "controls": [
+        "windshield"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "backlight": {
+      "label": "Luneta",
+      "evidence": "rear glass and top backlight",
+      "test": "Test full upper and lower boundaries, curvature between stations and seals",
+      "curves": [
+        "backlight_upper",
+        "backlight_upper_L",
+        "backlight_lower",
+        "backlight_lower_L",
+        "backlight_ends",
+        "backlight_ends_L"
+      ],
+      "controls": [
+        "backlight"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "front_pane": {
+      "label": "Ventanilla delantera",
+      "evidence": "front of side windows, plan side-glass",
+      "test": "Test full upper and lower boundaries, curvature between stations and seals",
+      "curves": [
+        "front_pane_upper",
+        "front_pane_upper_L",
+        "front_pane_lower",
+        "front_pane_lower_L",
+        "front_pane_ends",
+        "front_pane_ends_L"
+      ],
+      "controls": [
+        "front_pane"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "rear_pane": {
+      "label": "Ventanilla trasera",
+      "evidence": "rear of side windows, B pillar to divider",
+      "test": "Test full upper and lower boundaries, curvature between stations and seals",
+      "curves": [
+        "rear_pane_upper",
+        "rear_pane_upper_L",
+        "rear_pane_lower",
+        "rear_pane_lower_L",
+        "rear_pane_ends",
+        "rear_pane_ends_L"
+      ],
+      "controls": [
+        "rear_pane"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "quarter": {
+      "label": "Custodia",
+      "evidence": "side divider and top quarter-divider",
+      "test": "Test full upper and lower boundaries, curvature between stations and seals",
+      "curves": [
+        "quarter_upper",
+        "quarter_upper_L",
+        "quarter_lower",
+        "quarter_lower_L",
+        "quarter_ends",
+        "quarter_ends_L"
+      ],
+      "controls": [
+        "quarter"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "pillar_A": {
+      "label": "Pilar A",
+      "evidence": "side pillars and plan canopy, both three-quarter views",
+      "test": "Sample thickness and tangent continuity along both edges",
+      "curves": [
+        "pillar_A_inner",
+        "pillar_A_inner_L",
+        "pillar_A_outer",
+        "pillar_A_outer_L"
+      ],
+      "controls": [
+        "pillars"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "pillar_B": {
+      "label": "Pilar B",
+      "evidence": "side pillars and plan canopy, both three-quarter views",
+      "test": "Sample thickness and tangent continuity along both edges",
+      "curves": [
+        "pillar_B_inner",
+        "pillar_B_inner_L",
+        "pillar_B_outer",
+        "pillar_B_outer_L"
+      ],
+      "controls": [
+        "pillar_B"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "pillar_C": {
+      "label": "Pilar C",
+      "evidence": "side pillars and plan canopy, both three-quarter views",
+      "test": "Sample thickness and tangent continuity along both edges",
+      "curves": [
+        "pillar_C_inner",
+        "pillar_C_inner_L",
+        "pillar_C_outer",
+        "pillar_C_outer_L"
+      ],
+      "controls": [
+        "pillar_C"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "mirrors": {
+      "label": "Retrovisores",
+      "evidence": "Plan mirror and both end silhouettes, side mirror base",
+      "test": "Check stem contact and plan clearance",
+      "curves": [
+        "mirror_cap",
+        "mirror_cap_L",
+        "mirror_base",
+        "mirror_base_L"
+      ],
+      "controls": [
+        "mirrors"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "hood": {
+      "label": "Capó curvo",
+      "evidence": "front_3q, top hood, side profile",
+      "test": "Check corner roll and shared normals through nose",
+      "curves": [
+        "hood_center",
+        "hood_ridge",
+        "hood_ridge_L",
+        "hood_front",
+        "hood_front_L",
+        "hood_seam",
+        "hood_seam_L",
+        "hood_outer",
+        "hood_outer_L"
+      ],
+      "controls": [
+        "panels"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "scoop": {
+      "label": "Toma del capó",
+      "evidence": "side scoop and frontal opening",
+      "test": "Check crown and depth, opening visible from front",
+      "curves": [
+        "scoop_edge",
+        "scoop_edge_L",
+        "scoop_mouth",
+        "scoop_mouth_L"
+      ],
+      "controls": [
+        "scoop"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "grille": {
+      "label": "Calandra y tomas",
+      "evidence": "front grille, paired side ducts and dark mesh in reference",
+      "test": "Check grille depth, lower corners and intake returns",
+      "curves": [
+        "grille_center",
+        "grille_center_L",
+        "grille_side",
+        "grille_side_L"
+      ],
+      "controls": [
+        "intakes"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "nose": {
+      "label": "Paragolpes delantero",
+      "evidence": "front fascia, side chin and plan curvature",
+      "test": "Check continuous corner section and lip without upward spike",
+      "curves": [
+        "nose_upper",
+        "nose_upper_L",
+        "nose_upperCorner",
+        "nose_upperCorner_L",
+        "nose_mid",
+        "nose_mid_L",
+        "nose_midCorner",
+        "nose_midCorner_L",
+        "chin",
+        "chin_L",
+        "chinCorner",
+        "chinCorner_L",
+        "nose_corner",
+        "nose_corner_L",
+        "front_apron",
+        "front_apron_L"
+      ],
+      "controls": [
+        "nose"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "deck": {
+      "label": "Maletero",
+      "evidence": "rear trunk, plan, side and rear three-quarter",
+      "test": "Verify crown, cut through lamps and roll down into bumper",
+      "curves": [
+        "deck_center",
+        "deck_seam",
+        "deck_seam_L",
+        "deck_roll",
+        "deck_roll_L",
+        "rear_shoulder",
+        "rear_shoulder_L"
+      ],
+      "controls": [
+        "deck"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "tail": {
+      "label": "Paragolpes trasero",
+      "evidence": "rear and side lower fascia and dark valance",
+      "test": "Check corner curvature and clearance around outlets",
+      "curves": [
+        "valance",
+        "valance_L",
+        "rear_band",
+        "rear_band_L",
+        "rear_bandCorner",
+        "rear_bandCorner_L",
+        "rear_base",
+        "rear_base_L",
+        "rear_baseCorner",
+        "rear_baseCorner_L",
+        "rear_corner",
+        "rear_corner_L",
+        "rear_apron",
+        "rear_apron_L"
+      ],
+      "controls": [
+        "tail"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "exhaust": {
+      "label": "Doble escape",
+      "evidence": "rear exhaust centers at ±66 px, both outlets visible",
+      "test": "Check bore and no body penetration",
+      "curves": [
+        "pipe_rim",
+        "pipe_rim_L"
+      ],
+      "controls": [
+        "exhaust"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "fuel": {
+      "label": "Tapa de combustible",
+      "evidence": "side fuel-cap on visible flank",
+      "test": "Check circle and confirm side placement without mirroring",
+      "curves": [
+        "fuel_outline"
+      ],
+      "controls": [
+        "fuel"
+      ],
+      "decision": "include",
+      "reason": "Visible in the approved design"
+    },
+    "headlight": {
+      "label": "Faros delanteros",
+      "evidence": "front dual projectors under shared lens, side return",
+      "test": "Verify lens depth, horizontal return, atlas continuity and sockets",
+      "curves": [
+        "headlight_rim",
+        "headlight_rim_L",
+        "headlight_base",
+        "headlight_base_L",
+        "headlight_bend",
+        "headlight_bend_L",
+        "headlight_return",
+        "headlight_return_L",
+        "lens_inner",
+        "lens_inner_L",
+        "optic73_7",
+        "optic73_7_L",
+        "optic73_9",
+        "optic73_9_L",
+        "optic89_7",
+        "optic89_7_L",
+        "optic89_9",
+        "optic89_9_L",
+        "bucket",
+        "bucket_L",
+        "section_lamp56_0",
+        "section_lamp56_0_L",
+        "section_lamp56_1",
+        "section_lamp56_1_L",
+        "section_lamp56_2",
+        "section_lamp56_2_L",
+        "section_lamp65_0",
+        "section_lamp65_0_L",
+        "section_lamp65_1",
+        "section_lamp65_1_L",
+        "section_lamp65_2",
+        "section_lamp65_2_L",
+        "section_lamp75_0",
+        "section_lamp75_0_L",
+        "section_lamp75_1",
+        "section_lamp75_1_L",
+        "section_lamp75_2",
+        "section_lamp75_2_L",
+        "section_lamp85_0",
+        "section_lamp85_0_L",
+        "section_lamp85_1",
+        "section_lamp85_1_L",
+        "section_lamp85_2",
+        "section_lamp85_2_L",
+        "section_lamp95_0",
+        "section_lamp95_0_L",
+        "section_lamp95_1",
+        "section_lamp95_1_L",
+        "section_lamp95_2",
+        "section_lamp95_2_L",
+        "section_lamp99_0",
+        "section_lamp99_0_L",
+        "section_lamp99_1",
+        "section_lamp99_1_L",
+        "section_lamp99_2",
+        "section_lamp99_2_L"
+      ],
+      "controls": [
+        "headlight_face",
+        "headlight_side"
+      ],
+      "decision": "include",
+      "reason": "Fran chose physical twin projectors under a common transparent lens",
+      "kind": "lamp",
+      "construction": "cavity_lens",
+      "wrap": true
+    },
+    "taillight": {
+      "label": "Pilotos traseros",
+      "evidence": "rear red clusters and white strip split at trunk with lateral return",
+      "test": "Verify lens depth, horizontal return, atlas continuity and sockets",
+      "curves": [
+        "taillight_rim",
+        "taillight_rim_L",
+        "taillight_base",
+        "taillight_base_L",
+        "tail_end",
+        "tail_end_L",
+        "taillight_bend",
+        "taillight_bend_L",
+        "taillight_return",
+        "taillight_return_L",
+        "tail_inner",
+        "tail_inner_L",
+        "reverse",
+        "reverse_L",
+        "section_rear48_0",
+        "section_rear48_0_L",
+        "section_rear48_1",
+        "section_rear48_1_L",
+        "section_rear48_2",
+        "section_rear48_2_L",
+        "section_rear66_0",
+        "section_rear66_0_L",
+        "section_rear66_1",
+        "section_rear66_1_L",
+        "section_rear66_2",
+        "section_rear66_2_L",
+        "section_rear79_0",
+        "section_rear79_0_L",
+        "section_rear79_1",
+        "section_rear79_1_L",
+        "section_rear79_2",
+        "section_rear79_2_L",
+        "section_rear91_0",
+        "section_rear91_0_L",
+        "section_rear91_1",
+        "section_rear91_1_L",
+        "section_rear91_2",
+        "section_rear91_2_L"
+      ],
+      "controls": [
+        "taillight_face",
+        "taillight_side"
+      ],
+      "decision": "include",
+      "reason": "Fran chose textured curved rear lamps",
+      "kind": "lamp",
+      "construction": "surface",
+      "wrap": true
+    },
+    "wing": {
+      "label": "Alerón externo",
+      "evidence": "Both perspectives show a clean deck",
+      "test": "Preserve clean silhouette",
+      "curves": [],
+      "controls": [],
+      "decision": "exclude",
+      "reason": "No separate wing in the approved design"
+    },
+    "inlet": {
+      "label": "Tomas junto a los faros",
+      "evidence": "front black quadrilateral immediately inboard of each headlight",
+      "test": "Check open throat and separation from lens and lower grille",
+      "curves": [
+        "inlet_lip",
+        "inlet_lip_L",
+        "inlet_throat",
+        "inlet_throat_L",
+        "duct0",
+        "duct0_L",
+        "duct1",
+        "duct1_L",
+        "duct2",
+        "duct2_L",
+        "duct3",
+        "duct3_L"
+      ],
+      "controls": [
+        "inlet"
+      ],
+      "decision": "include",
+      "reason": "Fran requested a separate opening"
+    }
+  }
+}

@@ -1,0 +1,158 @@
+<!doctype html><html lang="es"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WRALLY · Líneas maestras</title>
+<style>
+body{background:#f4f3ef;color:#162338;font:16px system-ui;margin:3vw auto;width:min(94vw,1500px)}
+header,nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}
+h1{font-size:clamp(26px,4vw,48px);letter-spacing:-.05em;margin:.2em 0}
+small{font:bold 12px monospace;letter-spacing:2px}button,select{padding:10px;border:1px solid #acb7bd;border-radius:7px;background:white;font:inherit}
+main{display:grid;grid-template-columns:1fr 1fr;gap:18px}article{background:white;border-radius:14px;padding:12px;overflow:hidden}
+canvas{display:block;width:100%}#space{touch-action:none;cursor:grab;background:#102234;border-radius:12px;margin:16px 0}
+@media(max-width:700px){main{grid-template-columns:1fr}}
+</style>
+<header><div><small>WRALLY / 02</small><h1>Líneas maestras</h1></div>
+<nav><select id="feature" aria-label="Rasgo"><option value="">Todos los rasgos</option></select>
+<label>Referencia <input type="range" min="0" max="100" value="65"></label>
+<button>Reencuadrar</button></nav></header>
+Arrastra para girar · Rueda para acercar · Botón derecho o Mayús para desplazar. Selecciona un rasgo para aislar sus curvas.
+<canvas id="space" width="1600" height="520"></canvas><p>Verde · referencia identificada. Rojo · proyección 3D, incluidas las líneas ocultas.</p><main></main>
+<script>
+const data=__GUIDES__,img=new Image(),sel=document.querySelector('select'),opacity=document.querySelector('input')
+const space=document.querySelector('#space'),views={},colors=['#ffc455','#54e2d5','#fc8e99','#90baff','#bef68a']
+const names={side:'Perfil',top:'Planta',front:'Frontal',rear:'Trasera'}
+for(const [id,f] of Object.entries(data.features))if(f.decision==='include')sel.add(new Option(f.label,id))
+for(const [key,[[x,y,w,h]]] of Object.entries(data.views)){
+ const card=document.createElement('article'),c=views[key]=document.createElement('canvas')
+ card.textContent=names[key];c.width=w*3;c.height=h*3;card.append(c);document.querySelector('main').append(card)
+}
+const pts=Object.values(data.lines).flat()
+const mid=[0,1,2].map(i=>{const a=pts.map(p=>p[i]);return (Math.min(...a)+Math.max(...a))/2})
+let baseScale=0,zoom=1,cx=800,cy=260
+let yaw=.62,pitch=.29
+function draw(cameraOnly=false){
+ if(!img.naturalWidth)return
+ const active=sel.value?data.features[sel.value].curves:Object.keys(data.lines)
+ const selected=active.flatMap(k=>data.lines[k])
+ const mid=[0,1,2].map(i=>{const a=selected.map(p=>p[i]);return (Math.min(...a)+Math.max(...a))/2})
+ function lines(c,paths,map,flat){
+  const ctx=c.getContext('2d')
+  active.forEach((id,i)=>{
+   ctx.strokeStyle=flat?'#d00035':colors[i%colors.length];ctx.lineWidth=flat?3:2.7
+   ctx.beginPath();paths[id].forEach((p,j)=>ctx[j?'lineTo':'moveTo'](...map(p)));ctx.stroke()
+  })
+ }
+ function rotate(p){
+  let [x,y,z]=p.map((a,i)=>a-mid[i])
+  return [x*Math.sin(yaw)-y*Math.cos(yaw),-z*Math.cos(pitch)+(x*Math.cos(yaw)+y*Math.sin(yaw))*Math.sin(pitch)]
+ }
+ if(!baseScale){
+  baseScale=Infinity
+  for(const id of active)for(const p of data.lines[id]){
+   const [x,y]=rotate(p)
+   baseScale=Math.min(baseScale,730/(Math.abs(x)+.001),230/(Math.abs(y)+.001))
+  }
+ }
+ const scale=baseScale*zoom
+ space.getContext('2d').clearRect(0,0,1600,520)
+ lines(space,data.lines,p=>{const [x,y]=rotate(p);return [cx+x*scale,cy+y*scale]},false)
+ if(cameraOnly===true)return
+ for(const [key,[[x,y,w,h],paths]] of Object.entries(data.views)){
+  const c=views[key],ctx=c.getContext('2d')
+  ctx.clearRect(0,0,c.width,c.height);ctx.globalAlpha=opacity.value/100
+  ctx.drawImage(img,x,y,w,h,0,0,c.width,c.height);ctx.globalAlpha=1
+  ctx.strokeStyle='#008f80';ctx.lineWidth=6
+  for(const id of active){
+   const ref=data.targets[id].references[key]
+   if(!ref)continue
+   ctx.beginPath();ref.points.forEach(([a,b],j)=>ctx[j?'lineTo':'moveTo']((a-x)*3,(b-y)*3));ctx.stroke()
+  }
+  lines(c,paths,([a,b])=>[(a-x)*3,(b-y)*3],true)
+ }
+}
+let drag
+space.oncontextmenu=e=>e.preventDefault()
+space.onpointerdown=e=>{
+ e.preventDefault()
+ space.setPointerCapture(e.pointerId)
+ drag={x:e.clientX,y:e.clientY,pan:e.shiftKey||e.button!==0}
+}
+space.onpointermove=e=>{
+ if(!space.hasPointerCapture(e.pointerId)||!drag)return
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+ drag.x=e.clientX;drag.y=e.clientY
+ if(drag.pan){cx+=dx*space.width/space.clientWidth;cy+=dy*space.height/space.clientHeight}
+ else{yaw+=dx*.009;pitch+=dy*.009}
+ draw(true)
+}
+space.addEventListener('wheel',e=>{
+ e.preventDefault()
+ const b=space.getBoundingClientRect(),x=(e.clientX-b.left)*space.width/b.width,y=(e.clientY-b.top)*space.height/b.height
+ const next=Math.min(60,Math.max(.05,zoom*Math.exp(-e.deltaY*(e.deltaMode===1?.04:e.deltaMode===2?.8:.0016))))
+ cx=x+(cx-x)*next/zoom;cy=y+(cy-y)*next/zoom;zoom=next
+ draw(true)
+},{passive:false})
+function fit(){baseScale=0;cx=800;cy=260;zoom=1;draw()}
+document.querySelector('button').onclick=()=>{yaw=.88;pitch=.24;fit()}
+sel.onchange=fit;opacity.oninput=img.onload=draw
+img.src='data:image/png;base64,'+data.sheet
+</script><section id="cuts" style="background:white;padding:20px;margin-top:18px;border-radius:14px">
+<nav><b>Secciones reales de las guías</b><select id="cut" aria-label="Corte"></select><span id="angle"></span></nav>
+<canvas id="slice" width="1300" height="370"></canvas>
+<div>Azul · enlace estimado &nbsp; Rojo · tramo entre aristas &nbsp; Verde · extremos de tramo &nbsp; Gris · prolongación de tangentes</div>
+</section>
+<script>
+{
+ const cuts=document.querySelector('#cuts'),menu=document.querySelector('#cut'),canvas=document.querySelector('#slice')
+ cuts.hidden=!data.sections.length
+ data.sections.forEach((s,i)=>menu.add(new Option(s.label,i)))
+ function paint(){
+  const s=data.sections[menu.value],ctx=canvas.getContext('2d')
+  const map=([x,y,z])=>[s.axis===0?-y:x,-z]
+  const paths=s.lines.map(id=>data.lines[id].map(map))
+  const points=paths.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1])
+  const x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y
+  const scale=Math.min(1170/w,295/h)
+  const px=([u,v])=>[650+(u-x-w/2)*scale,185+(v-y-h/2)*scale]
+  ctx.clearRect(0,0,1300,370)
+  ctx.strokeStyle='#e7edf3';ctx.lineWidth=1
+  const unit=scale*(scale>1400?.02:.1)
+  for(let i=0;i<1300;i+=unit){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,370);ctx.stroke()}
+  for(let i=0;i<370;i+=unit){ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(1300,i);ctx.stroke()}
+  for(const [i,path] of paths.entries()){
+   const p=path.map(px)
+   ctx.strokeStyle=i===s.span?'#df2549':'#165182';ctx.lineWidth=4
+   ctx.beginPath();p.forEach(([a,b],j)=>ctx[j?'lineTo':'moveTo'](a,b));ctx.stroke()
+   for(const [a,b] of [[p[0],p[1]],[p.at(-1),p.at(-2)]]){
+    const t=42/Math.max(.001,Math.hypot(a[0]-b[0],a[1]-b[1]))
+    ctx.strokeStyle='#929dad';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...a.map((v,k)=>v+t*(v-b[k])));ctx.stroke()
+    ctx.fillStyle='#008277';ctx.beginPath();ctx.arc(...a,5,0,7);ctx.fill()
+   }
+  }
+  const m=s.metrics
+  document.querySelector('#angle').textContent=(m.angle==null?'':m.angle.toFixed(1)+'° desde la vertical · ')+ 'Salto máximo '+m.gap.toFixed(2)+' mm · Giro '+m.turn.toFixed(1)+'° · Cuadrícula '+(scale>1400?'20':'100')+' mm'
+ }
+ menu.onchange=paint;if(!cuts.hidden)paint()
+}
+</script>
+<section id="report" style="padding:14px 0"></section>
+<script>
+const summary=document.querySelector('#report')
+function status(){
+ const ids=data.failed
+ summary.textContent=(ids.length?'Diagnóstico provisional · '+ids.length+' líneas fuera de tolerancia. ':'Comprobación numérica superada. ')+Object.values(data.targets).filter(t=>!Object.keys(t.references).length).length+' líneas auxiliares sin trazado directo.'
+ const detail=document.createElement('details'),head=document.createElement('summary')
+ head.textContent='Desviaciones máximas por línea y vista (px)'
+ detail.append(head)
+ for(const name of Object.keys(data.errors).sort((a,b)=>Math.max(0,...Object.values(data.errors[b]))-Math.max(0,...Object.values(data.errors[a])))){
+  const row=document.createElement('p')
+  row.style.color=ids.includes(name)?'#b52737':'#263845'
+  row.textContent=name+' · '+Object.entries(data.errors[name]).map(([v,d])=>(names[v]||'Exceso de ancho')+' '+d.toFixed(2)).join(' · ')
+  const count=Object.keys(data.targets[name].references).length
+  if(count<2)row.textContent+=count?' · Una vista, profundidad estimada':' · Estimada'
+  const angles=Object.entries(data.tangents[name])
+  if(angles.length)row.textContent+=' · Tangentes '+angles.map(([v,a])=>names[v]+' '+a.toFixed(1)+'°').join(' / ')
+  detail.append(row)
+ }
+ summary.append(detail)
+}
+status()
+</script></html>

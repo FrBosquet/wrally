@@ -14,7 +14,7 @@ header{position:absolute;top:5%;left:5%;pointer-events:none}
 small,footer,aside h2{font: bold 11px monospace;letter-spacing:1.5px;text-transform:uppercase}
 small:before{content:'';display:inline-block;width:25px;height:10px;background:repeating-linear-gradient(90deg,#e74420 0 6px,transparent 6px 9px);transform:skew(-22deg);margin-right:8px}
 h1{font-size:clamp(38px,5vw,82px);letter-spacing:-.065em;margin:4px 0;font-weight:800}
-nav{display:flex;position:absolute;bottom:7%;left:50%;transform:translateX(-50%);background:#faf9f5;padding:4px;border-radius:9px;white-space:nowrap;box-shadow:0 2px 6px #30201014}
+nav{display:flex;max-width:96%;overflow-x:auto;position:absolute;bottom:7%;left:50%;transform:translateX(-50%);background:#faf9f5;padding:4px;border-radius:9px;white-space:nowrap;box-shadow:0 2px 6px #30201014}
 button{color:inherit;background:none;border:none;cursor:pointer;font:600 13px Arial;padding:10px 14px;border-radius:6px}
 button:hover{background:#0001}
 button.active{background:#262624;color:white}
@@ -33,15 +33,15 @@ input:checked:before{transform:translateX(12px)}
 a{display:block;color:inherit;text-decoration:none;font-size:13px;font-weight:bold;padding:7px 0}
 #stats{font:12px monospace;color:#65645f}
 @media(max-width:760px){body{display:block}main{height:60dvh}aside{max-height:none;padding:15px 20px}nav button{padding:8px 7px;font-size:11px}footer{font-size:8px}#parts{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}label{font-size:12px;min-height:37px}}
-#ref{position:absolute;inset:0;pointer-events:none;background:url(design.png) no-repeat;opacity:0}
+#ref{position:absolute;inset:0;pointer-events:none;background:url(../design/design.png) no-repeat;opacity:0}
 #mix{width:100%;margin:8px 0 16px;accent-color:#de4521}
 </style>
 <main><canvas></canvas><div id="ref"></div><header><small>WRALLY &nbsp; / &nbsp; Estudio</small><h1>WRALLY</h1><div id="stats">Cargando modelo…</div></header>
-<nav></nav><footer>Arrastra para girar · Rueda para acercar</footer></main>
+<nav></nav><footer>Arrastra para girar · Botón derecho para desplazar · Rueda para acercar</footer></main>
 <aside><div id="versions" role="group" aria-label="Versión del modelo"></div><h2>Componentes <button id="reset">Restablecer</button></h2>
 <div id="parts"></div><div id="tools"></div><small>Superponer diseño</small><input type="range" id="mix" aria-label="Superponer diseño" min="0" max="100" value="0">
 <a href="fit.html">Mediciones →</a>
-<a href="design.png" target="_blank">Ver referencia ↗</a>
+<a href="../design/design.png" target="_blank">Ver referencia ↗</a>
 <a href="model.blend" download>Descargar Blender ↓</a>
 <a href="model.glb" download>Descargar GLB ↓</a></aside>
 <script type="module" src="./viewer.js"></script>

@@ -1,7 +1,9 @@
+from panes import audit_panes, glass_sections
 import hashlib
 import json
 import struct
 from parts import check_parts
+from guides import approved, inventory, companions
 from pathlib import Path
 from statistics import mean
 from math import dist, isfinite
@@ -9,9 +11,9 @@ import sys
 
 folder = Path(__file__).parent
 
-cfg=json.loads((folder/'review.json').read_text())
-design=json.loads((folder/'design.json').read_text())
-W,H=struct.unpack('>II',(folder/'design.png').read_bytes()[16:24])
+cfg=json.loads((folder.parent/'specs'/'review.json').read_text())
+design=json.loads((folder.parent/'design'/'design.json').read_text())
+W,H=struct.unpack('>II',(folder.parent/'design'/'design.png').read_bytes()[16:24])
 for k in ('length','width','height'):
     assert design[k+'_mm']>0
 for x,y,w,h in design['views'].values():
@@ -20,27 +22,6 @@ def project(view,x,y,z):
     a,b,p=cfg['anchors'][view]
     u,v={'side':(z,-y),'top':(z,x),'front':(-x,-y),'rear':(x,-y)}[view]
     return a+p*u,b+p*v
-
-def glass_sections(triangles):
-    """Report signed outward offsets from the glass chord, in millimetres."""
-
-    for name,z_cut,side,minimum in cfg['glass']:
-        section=set()
-        for node,mat,tri in triangles:
-            if node!=name or mat!='Glass':
-                continue
-            for (x,y,z),(a,b,c) in zip(tri,tri[1:]+tri[:1]):
-                if min(c,z)<=z_cut<=max(c,z) and c!=z:
-                    f=(z_cut-z)/(c-z)
-                    r=side*(x+f*(a-x))
-                    if r>minimum:
-                        section.add((round(y+f*(b-y),6),round(r,6)))
-        section=sorted(section)
-        assert len(section)>=3, (name,side,'missing side glass')
-        y0,x0=section[0]
-        y1,x1=section[-1]
-        offsets=[1000*(x-x0-(x1-x0)*(y-y0)/(y1-y0)) for y,x in section[1:-1]]
-        yield name,side,min(offsets),max(offsets)
 
 def inspect_model(path):
     data=path.read_bytes()
@@ -56,6 +37,7 @@ def inspect_model(path):
     
     triangles=[]
     uvs=[]
+    normals=[]
     counts=[]
     for node in doc['nodes']:
         start=len(triangles)
@@ -64,28 +46,62 @@ def inspect_model(path):
         for p in doc['meshes'][node['mesh']]['primitives']:
             assert p.get("mode",4)==4
             xyz=[(x+tx,y+ty,z+tz) for x,y,z in read(p['attributes']['POSITION'])]
+            ns=read(p['attributes']['NORMAL']) if 'NORMAL' in p['attributes'] else []
             coords=read(p['attributes']['TEXCOORD_0']) if 'TEXCOORD_0' in p['attributes'] else []
             ids=[i for i, in read(p['indices'])]
             for i in range(0,len(ids),3):
+                normals.append([ns[k] for k in ids[i:i+3]] if ns else None)
                 uvs.append([coords[k] for k in ids[i:i+3]] if coords else None)
                 triangles.append((node['name'],doc['materials'][p['material']]['name'],[xyz[k] for k in ids[i:i+3]]))
         counts.append((node['name'],len(triangles)-start))
     print(len(triangles),'triangles')
     if path.name=='model.glb' and path.parent==folder:
+        from topology import audit, audit_joints, audit_valence, audit_flow
+        report=audit(triangles,{m['name']:m for m in doc['materials']},uvs)
+        report['flow']=audit_flow(triangles,cfg.get('flowRegions',[]))
+        report['valence']=audit_valence(triangles,cfg.get('valenceRegions',[]))
+        report['joints']=audit_joints(triangles,uvs,normals,cfg.get('joints',[]))
+        mats={m['name']:m for m in doc['materials']}
+        report['badMasks']=[key for key in cfg.get('cutoutMaterials',[])
+                            if mats.get(key,{}).get('alphaMode')!='MASK'
+                            or mats[key].get('alphaCutoff',.5)!=.5
+                            or 'baseColorTexture' not in mats[key].get('pbrMetallicRoughness',{})]
+        report['sha256']=hashlib.sha256(data).hexdigest()
+        (folder.parent/'specs'/'topology.json').write_text(json.dumps(report,indent=2))
+        print('Shell density and aspect warnings:',len(report['clusters']), 'clusters,',
+              len(report['slivers']), 'thin triangles. Base color maps:',
+              report['textured'], '/',len(triangles), 'Invalid UVs:',report['invalid_uv'])
+        print('Shell vertices with 8+ incident edges:',len(report['valence']['warnings']))
+        if report['flow']['failures']:
+            raise ValueError(('Invalid shell flow', report['flow']['failures']))
+        if report['valence']['failures']:
+            raise ValueError(('Empty or over-limit valence regions', report['valence']['failures']))
+        failures={k:r['problems'] for k,r in report['joints'].items() if r['problems']}
+        assert not failures, ('Panel joint mismatch', failures)
+        assert not report['badMasks'], ('Invalid wheel masks', report['badMasks'])
         check_parts(counts)
         assert doc.get('textures')
         for tex in doc['textures']:
             sampler=doc['samplers'][tex['sampler']]
             assert sampler['minFilter']==sampler['magFilter']==9728
-        for name,side,low,peak in glass_sections(triangles):
-            print(name,side,'glass mm',low,peak)
-            assert low>=-.05 and peak>0
+        ranges = cfg.get('glassRanges', [])
+        expected = {(n, side) for n, m, tri in triangles if m=='Glass' and n.startswith('Door')
+                    for side in (-1,1) if any(side*p[0] > 0 for p in tri)}
+        assert expected <= {(r[0],r[3]) for r in ranges}, 'Missing side glass ranges'
+        for name,z,side,minimum in cfg['glass']:
+            assert any(n==name and s==side and lo<=z<=hi for n,lo,hi,s,*_ in ranges), 'Uncovered glass station'
+        audit_panes(triangles, ranges)
+        for name,z,side,minimum in cfg['glass']:
+            _,_,low,peak=next(glass_sections(triangles, [(name,z,side,minimum)]))
+            for n,lo,hi,s,_,shape,tol in ranges:
+                if n==name and s==side and lo<=z<=hi:
+                    assert (low>=-tol and peak>0) if shape=='outward' else max(abs(low),abs(peak))<=tol
     return measure(triangles,uvs)
 
 def validate_coverage():
     features={'arches','lights','intakes','side_glass','pillars','hardpoints',
               'sills','bumpers','mirrors','spoiler','screens','cabin','outline','panels'}
-    digest=hashlib.sha256((folder/'design.png').read_bytes()).hexdigest()
+    digest=hashlib.sha256((folder.parent/'design'/'design.png').read_bytes()).hexdigest()
     assert cfg.get('sheetSha256')==digest, 'Sheet changed: retrace and recalibrate before updating sheetSha256'
     plan=cfg['coveragePlan']
     assert set(plan)==set(cfg['groups']), 'Each control group needs a visibility plan'
@@ -228,6 +244,7 @@ def reconcile_points():
 
 
 validate_coverage()
+inventory(folder)
 conflicts=reconcile_points()
 if sys.argv[1:]==['--reference']:
     if conflicts:
@@ -240,6 +257,7 @@ for spec in cfg.get('widthChecks',[]):
         edges=[edge for view,label,edge,samples,*_ in cfg['traces']
                if view=='top' and label==spec['label'] for q,*_ in samples if q==x]
         assert sorted(edges)==['bottom','top'],(spec['label'],x,'missing plan pair')
+approved(folder)
 current=inspect_model(folder/'model.glb')
 baseline=inspect_model(folder/'previous.glb') if cfg.get('previous') else current
 assert len(current)==len(baseline)
@@ -253,14 +271,17 @@ for key in dict.fromkeys((r[0],r[1]) for r in rows):
     print(*key,len(subset),'mean px',*[round(mean(error(r,i) for r in subset),2) for i in (5,6)],
           'max',round(error(worst,6),2),'at',worst[3:5])
 over,worst,passed=fit_limits(rows)
-(folder/'measurements.json').write_text(json.dumps(rows,ensure_ascii=False))
+(folder.parent/'specs'/'measurements.json').write_text(json.dumps(rows,ensure_ascii=False))
 
 # Bind the report to the exact sheet, calibration and exports used by this run.
-inputs=['design.png','design.json','review.json','measurements.json','model.glb']
+inputs=['check.py','build.py','parts.py','masks.py','topology.py','../specs/topology.json','../design/design.png','../design/design.json','../specs/review.json','../specs/measurements.json','model.glb']
+inputs.extend(['../specs/character.json','../specs/curves.json','../specs/guides-approved.json'])
+inputs.extend(cfg.get('generatorInputs',[]))
+inputs.extend("../"+name for name in companions(folder))
 if cfg.get('previous'):
     inputs.append('previous.glb')
 manifest={name:hashlib.sha256((folder/name).read_bytes()).hexdigest() for name in inputs}
-(folder/'measurement-sources.json').write_text(json.dumps(manifest,indent=2)+'\n')
+(folder.parent/'specs'/'measurement-sources.json').write_text(json.dumps(manifest,indent=2)+'\n')
 
 # Preserve a fresh diagnostic report even when the candidate needs another pass.
 print(f'Current model: {over}/200 controls over 2 px, maximum {worst!r}/10 px')

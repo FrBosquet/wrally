@@ -1,0 +1,10 @@
+5176 triangles
+Triangles: mandatory 4940/5000, optional 236/2000
+Door_F -1 outward 53 glass cuts
+Door_F 1 outward 53 glass cuts
+Door_R -1 outward 34 glass cuts
+Door_R 1 outward 34 glass cuts
+Door_R -1 outward 18 glass cuts
+Door_R 1 outward 18 glass cuts
+Counter({('Bumper_R', 'RearPaint', 'Tailgate', 'RearPaint'): 12, ('Glass', 'Glass', 'Tailgate', 'deck'): 12, ('Body', 'deck', 'Tailgate', 'deck'): 6, ('Tailgate', 'Tail', 'Taillight', 'Tail'): 2})
+{('142C92', 'RoofFinish'): 0.01, ('142C92', 'pillar_C'): 0.01, ('deck', 'deck'): 0.0, ('deck', 'pillar_C'): 0.02, ('deck', 'Flank'): 0.02, ('deck', 'Tail'): 47.05, ('pillar_C', 'Flank'): 0.02, ('Flank', 'RearPaint'): 0.02, ('RearPaint', 'RearPaint'): 0.02, ('RearPaint', 'Tail'): 34.45, ('RearPaint', 'valance'): 6.66, ('RearPaint', '101621'): 89.11, ('RearPaint', 'deck'): 0.0, ('Tail', 'deck'): 44.83, ('Tail', 'Tail'): 0.01}

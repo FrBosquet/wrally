@@ -1,0 +1,10 @@
+5176 triangles
+Triangles: mandatory 4940/5000, optional 236/2000
+Door_F -1 outward 53 glass cuts
+Door_F 1 outward 53 glass cuts
+Door_R -1 outward 34 glass cuts
+Door_R 1 outward 34 glass cuts
+Door_R -1 outward 18 glass cuts
+Door_R 1 outward 18 glass cuts
+Samples 10692 minimum clearance in mm (cover, back) [32.59, 49.98]
+Vertical tilt 5.14 four hubs and four fascia joints verified
