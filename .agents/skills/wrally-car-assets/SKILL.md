@@ -26,6 +26,15 @@ Before any other work, confirm that you have:
 
 If either is missing, stop and ask Fran for it. Do not search the disk for long, reuse older material or start on later steps meanwhile.
 
+### Body type
+
+Name the body type from the sketch and look for its template in both skills: `assets/<type>.json` here and in `wrally-car-model`. Only `hatch5`, a five-door hatchback, exists so far. If either template is missing, stop before the renders and tell Fran:
+
+- Which parts of the shape the tools cannot build yet. For a mid-engined car: the deck between the rear glass and the tail, the engine behind the seats and a cabin without rear seats.
+- That the first car of a type needs new code in `wrally-car-model`, and that later ones reuse its template.
+
+Continue only after Fran agrees. Never force another body type into the hatchback form. When Fran accepts the finished car, save its template in both skills, without its name, decisions and notes.
+
 ## 1. Ask once
 
 Look at the sketch first. Then ask everything in one message and record the answers in `decisions`:
@@ -52,7 +61,7 @@ Show them to Fran and wait for approval. Everything after this copies them, so c
 
 ## 3. Draw
 
-Copy `assets/hatch5.json` to `design/car.json` and move its curves to the new car. Keep the names, because the modeller looks them up. Add names for features it lacks. If the car really lacks a required one, list it in `absent` with the reason.
+Copy `assets/<type>.json` to `design/car.json`. For a new type start from the closest one and set `body` to the new name. Then move its curves to the new car. Keep the names, because the modeller looks them up. Add names for features it lacks. If the car really lacks a required one, list it in `absent` with the reason.
 
 Units are 4 mm. Side: x runs aft from the nose, y runs down from the roof top. Front and rear: x is measured from the centre, same y. Top: x runs aft, y from the centre. Use absolute `M L H V C Q T Z`. `sym` draws the mirrored copy.
 

@@ -16,8 +16,12 @@ def blender(script, *a):
 def main():
     root = Path(sys.argv[1]).resolve()
     if not (root/'specs/form.json').exists():
+        kind = json.loads((root/'design/car.json').read_text()).get('body', 'hatch5')
+        form = HERE.parent/f'assets/{kind}.json'
+        if not form.exists():
+            sys.exit(f'No template for body type "{kind}". Stop and follow "A new body type" in SKILL.md.')
         (root/'specs').mkdir(exist_ok=True)
-        shutil.copy(HERE.parent/'assets/hatch5.json', root/'specs/form.json')
+        shutil.copy(form, root/'specs/form.json')
     subprocess.run([sys.executable, str(HERE/'textures.py'), str(root)], check=True)
     print('\n'.join(x for x in blender('model.py', root).splitlines() if x.startswith(('TRIANGLES', 'JOIN'))))
     # The check and three preview processes only read the model, so they run together.

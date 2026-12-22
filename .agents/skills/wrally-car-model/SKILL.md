@@ -24,13 +24,23 @@ You need `design/car.json` and `design/textures` from `wrally-car-assets`, appro
 
 Work in a candidate folder outside the repository with `design/`, `specs/` and `models/`.
 
+### A new body type
+
+`body` in `car.json` names the template, `assets/<body>.json`. `make.py` stops when there is none. Once Fran has agreed to extend the skill:
+
+1. Write `specs/form.json` for this car, starting from the closest template.
+2. Add only what the car needs: surfaces in `scripts/skin.py`, cabin, engine and extra parts in `scripts/model.py`, required parts in `scripts/check.py`. Choose by a table or value in `form.json`, never by the car's name.
+3. Rebuild an accepted car of each older type outside the repository. Its triangle count and look must not change.
+4. Show Fran the grey shape in the viewer and wait for approval before textures.
+5. When Fran accepts the car, save its form as `assets/<body>.json` and update the limits below.
+
 ## 1. Shape
 
 ```bash
 python3 scripts/make.py "<car folder>" --grey
 ```
 
-The first run copies `assets/hatch5.json` to `specs/form.json`. Adjust its tables to the new car, using `design/lines.json` for the numbers:
+The first run copies the template of the body type to `specs/form.json`. Adjust its tables to the new car, using `design/lines.json` for the numbers:
 
 | Table | Controls |
 | --- | --- |
@@ -71,4 +81,4 @@ One node per category, left and right together, except the wheels: `Body`, `Hood
 
 ## Limits
 
-Only five-door hatchbacks have a starting form. Another body type needs its own `assets/<type>.json`, and probably changes in `scripts/skin.py`. Flares, wings and splitters are not built yet. Add them in `extras` in `scripts/model.py`. Follow `cars/AGENTS.md` before replacing an active model.
+Only five-door hatchbacks have a starting form. For any other, follow [the steps for a new body type](#a-new-body-type). Flares, wings and splitters are not built yet. Add them in `extras` in `scripts/model.py`. Follow `cars/AGENTS.md` before replacing an active model.
