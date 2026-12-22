@@ -1,0 +1,100 @@
+- 2026-12-22 Add a jukebox that starts on a random song and plays them all in turn
+- 2026-12-22 `85e42bb` Detune the Impero engines to realistic 1986 figures
+- 2026-12-22 `81074d9` Stop the car skills when a body type has no template
+- 2026-12-22 `1c89d20` Add skills to design and model game cars from one drawing file
+- 2026-12-22 `0096887` Add the Andretti Scola 1.4T with front-wheel drive
+- 2026-12-21 `f6a411d` Add the McMillan Crusader RPV, RSTD torque distribution and model garage
+- 2026-12-21 `ca98242` Add the 2010 McMillan Crusader and refine car design and Blender workflows
+- 2026-12-19 `c4f350c` Fail the build when Git LFS pointers reach dist
+- 2026-12-18 `bc4c5b0` Merge branch 'main' into claude/pause-menu-garage-restart-eee044
+- 2026-12-18 `583a5b1` Add a pause menu with the options and the garage
+- 2026-12-18 `5e3f786` Give each Impero its own character
+- 2026-12-18 `d156dfd` Play the theme as the engine catches
+- 2026-12-18 `661d903` Move the scene by an even frame clock
+- 2026-12-18 `a0e8f67` Lower the quality when light stutter persists
+- 2026-12-18 `6248f74` Add a command to export hand-edited car scenes
+- 2026-12-18 `0e5dd0f` Start the engine before handing over the controls
+- 2026-12-18 `1ad7555` Hide the dust behind the car's windows
+- 2026-12-18 `3235f50` Merge pull request #16 from FrBosquet/claude/saved-best-lap-786fa0
+- 2026-12-18 `5859051` Merge origin/main into claude/saved-best-lap-786fa0
+- 2026-12-18 `3ee274f` Merge pull request #18 from FrBosquet/claude/adaptive-quality-c5c884
+- 2026-12-18 `54d5bcf` Merge pull request #17 from FrBosquet/claude/ghost-car-066213
+- 2026-12-18 `9a01a5d` Merge pull request #19 from FrBosquet/claude/impero-models-6d1783
+- 2026-12-18 `fea4ba7` Pick an Impero model in the garage instead of an engine
+- 2026-12-18 `e1e77c8` Merge pull request #15 from FrBosquet/claude/prefs-schema-cb02c1
+- 2026-12-18 `d9e81c1` Add adaptive render quality
+- 2026-12-18 `72dd233` Add a ghost car that replays the session's best lap
+- 2026-12-18 `ef8c614` Name the car choice of a record key in one place
+- 2026-12-18 `4c62a12` Keep the best lap per surface and engine across visits
+- 2026-12-18 `8d1e2d7` Version the saved driver preferences
+- 2026-12-18 `7bcd8b8` Merge pull request #14 from FrBosquet/claude/lazy-garage
+- 2026-12-18 `6eab784` Load the engine garage on demand
+- 2026-12-18 `9d39ced` Merge pull request #13 from FrBosquet/claude/typescript-tests-90bb9c
+- 2026-12-18 `61cb360` Merge remote-tracking branch 'origin/main' into claude/typescript-tests-90bb9c
+- 2026-12-18 `25ca3ea` Light the brake lamps from the service brake only
+- 2026-12-18 `9d0680e` Merge pull request #10 from FrBosquet/claude/clear-names-337abd
+- 2026-12-18 `e3c6e13` Type the frame test helper
+- 2026-12-18 `c923693` Rename the frame test from .mjs to .ts
+- 2026-12-18 `8af8804` Merge remote-tracking branch 'origin/main' into claude/clear-names-337abd
+- 2026-12-18 `3015eae` Merge remote-tracking branch 'origin/main' into claude/typescript-tests-90bb9c
+- 2026-12-18 `ce30c97` Merge pull request #11 from FrBosquet/claude/car-frame-f5a352
+- 2026-12-18 `03ddaa4` Merge pull request #12 from FrBosquet/claude/setup-constants-763ef9
+- 2026-12-18 `c031529` Document the TypeScript tests and enforce erasable syntax
+- 2026-12-18 `a8cbdd4` Test the control mapping and saved preferences
+- 2026-12-18 `7bdf37b` Type-check the tests
+- 2026-12-18 `d9fb15f` Move vehicle tuning constants into the setup preset
+- 2026-12-18 `b97948a` Add a car-frame helper for forward and lateral velocity
+- 2026-12-18 `096f1ea` Name the per-wheel grass fraction and the orbit camera inputs
+- 2026-12-18 `e04b8a1` Rename tests from .mjs to .ts
+- 2026-12-18 `2f5a18c` Merge pull request #4 from FrBosquet/claude/split-main-48b8e4
+- 2026-12-17 `fa521e7` Merge main into claude/split-main-48b8e4
+- 2026-12-17 `58028c7` Merge pull request #7 from FrBosquet/claude/grass-dust-75ef62
+- 2026-12-17 `63861c5` Merge pull request #8 from FrBosquet/claude/tree-collisions-bb4e06
+- 2026-12-17 `ce75f42` Merge remote-tracking branch 'origin/main' into claude/grass-dust-75ef62
+- 2026-12-17 `592d9d7` Rumble the gamepad on pine trunk strikes
+- 2026-12-17 `3a7fed0` Give pine trunks collision with needle bursts and a woody knock
+- 2026-12-17 `167e611` Merge pull request #9 from FrBosquet/claude/marker-posts-b726ff
+- 2026-12-17 `c763843` Merge main into claude/split-main-48b8e4
+- 2026-12-17 `0bc49de` Make the roadside marker posts knockable
+- 2026-12-17 `c19e6fc` Give tyres on the grass their own sound
+- 2026-12-17 `e2cc1c2` Merge pull request #6 from FrBosquet/claude/brake-lights-c1113c
+- 2026-12-17 `84e69f9` Kick up denser olive-brown dust and clods from wheels on the grass
+- 2026-12-17 `8a797e9` Merge pull request #5 from FrBosquet/claude/gamepad-rumble-a100de
+- 2026-12-17 `467865e` Light the Impero's brake and reverse lamps
+- 2026-12-17 `bbfd035` Vibrate the gamepad on impacts, landings, scraping and ABS
+- 2026-12-17 `c4fd2a2` Split main.ts into HUD, settings and input modules
+- 2026-12-17 `a3ab906` Rename the Costa Brava track to Demo track
+- 2026-12-17 `b1ffdc6` Show a loading screen and compile shaders before the first frame
+- 2026-12-17 `5bed894` Merge pull request #3 from FrBosquet/claude/render-interpolation-568ce7
+- 2026-12-17 `899dbda` Interpolate the drawn car and camera between physics steps
+- 2026-12-17 `f6e0ffa` Store binary assets in Git LFS
+- 2026-12-17 `132d3aa` Move the Impero into the new car asset layout
+- 2026-12-17 `c141ed0` Document slope physics, add CI and drop the Costa prototype
+- 2026-12-17 `27bca9d` Merge pull request #2 from FrBosquet/claude/gravity-grade-changes-e20429
+- 2026-12-17 `4c085f9` Merge remote-tracking branch 'origin/main' into claude/gravity-grade-changes-e20429
+- 2026-12-17 `2daacec` Add slope gravity, crest unloading and stage jumps
+- 2026-12-17 `e576f41` Merge pull request #1 from FrBosquet/claude/repo-analysis-07fc3b
+- 2026-12-17 `4909051` Synthesize engine, tyre and impact sounds and add a shift time
+- 2026-12-17 `03e2309` Move the WRally Blender skill and its templates into the repository
+- 2026-12-17 `34524f0` Add WRally car design skill with cross-view checks and local undo support
+- 2026-12-15 `0ce71d5` Showcase first day
+- 2026-12-15 `aebc9ab` Replace the legacy playground with the Wrally rally prototype
+- 2026-12-15 `f812403` Update the Impero model and integrate it into the rally scene
+- 2026-12-15 `11cb77a` Build the Wrally Costa Brava browser demo
+- 2026-03-16 `2b366fa` Click to add a cube
+- 2026-03-16 `d915313` Save camera position across reloads
+- 2026-03-16 `90d562b` Add fui controllers
+- 2026-03-16 `060d613` Copy position and rotation from physic objects
+- 2026-03-15 `bc59c4f` Add physics to the cube
+- 2026-03-14 `9a2a7f1` Enable car shadows
+- 2026-03-14 `9db090f` Load car material
+- 2026-03-14 `70ddbba` Add car model
+- 2026-03-14 `b4b8b18` Organize code
+- 2026-03-14 `52a4ef1` Add shadows and orbit controls
+- 2026-03-14 `542f33b` Add Lighting
+- 2026-03-13 `2f7aae5` Render a cube
+- 2026-03-13 `19ecf3a` Build the canvas
+- 2026-03-13 `996eb39` Scaffold vite project
+- 2026-03-13 `ba3fb33` Fresh start
+- 2026-03-05 `1dbd709` Add keyboard input system and chase camera
+- 2026-03-05 `a53bda8` Initial commit

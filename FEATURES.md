@@ -1,0 +1,1 @@
+- **Estrena el jukebox.** Cada vez que cargas el juego suena una de las cuatro canciones al azar, y al terminar siguen las demás en orden. Ajusta el volumen con **Música** en **Opciones**.

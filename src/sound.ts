@@ -5,6 +5,7 @@ import { gravel } from './vehicle.ts'
 import { engineVoice } from './engine-voice.ts'
 import { tyreVoice } from './tyre-voice.ts'
 import { catchAt, controlAt, crankAt, doorAt, doorSlam, ignitionGas, ignitionRpm, starterCrank } from './ignition.ts'
+import { jukebox } from './jukebox.ts'
 
 const unit = (v:number)=>Math.min(1,Math.max(0,v))
 // Levels for the wall impact, grind and marker post knock, relative to the tyre bus.
@@ -605,13 +606,12 @@ export function createMix(ctx:BaseAudioContext) {
   return {update,volume,pipes,knock,ignite,ready}
 }
 
-// The theme that comes in with the engine. Streamed, because three minutes of
-// decoded audio would hold some 70 MB.
-const THEME = '/songs/Nitro%20Boost.mp3'
-
 export function drivingAudio() {
   let context:AudioContext|undefined, mix:ReturnType<typeof createMix>|undefined
   let motor = 0, wheels = 0, music = 0, outlets:Pipes|undefined
+  // The song that comes in with the engine. Streamed, because three minutes of
+  // decoded audio would hold some 70 MB.
+  const box = jukebox()
   let theme:HTMLAudioElement|undefined, themeLevel:GainNode|undefined
   // Whether the engine has caught, which is the theme's cue.
   let cued = false
@@ -628,9 +628,13 @@ export function drivingAudio() {
       mix = createMix(context)
       mix.volume(motor,wheels)
       if(outlets) mix.pipes(outlets)
-      theme = new Audio(THEME)
-      theme.loop = true
+      theme = new Audio(box.url)
       theme.preload = 'auto'
+      theme.addEventListener('ended',()=>{
+        box.next()
+        theme!.src = box.url
+        playTheme()
+      })
       // Past the mix, so its peaks do not push the engine into the ceiling.
       themeLevel = context.createGain()
       themeLevel.gain.value = music/100
