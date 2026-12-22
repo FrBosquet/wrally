@@ -27,29 +27,31 @@ test('each version uses its engine and the 2.0 is the default',()=>{
     ['Impero 2.0',engines.i4],
     ['Impero 2.8',engines.i6],
     ['Impero RS',engines.turbo],
-    ['Crusader RPV',engines.v6]
+    ['Crusader RPV',engines.v6],
+    ['Scola 1.4T',engines.turbo14]
   ])
   assert.equal(defaultModel.id,'impero-2.0')
   for(const model of models) assert.ok(model.description.length>20,model.id+' has a garage description')
 })
 
-test('only the Crusader has white analog dials and only the RS is digital',()=>{
+test('only the Crusader has white analog dials and the RS and the Scola are digital',()=>{
   assert.deepEqual(models.map(model => [model.id,model.dashboard]),[
     ['impero-2.0','analog'],
     ['impero-2.8','analog'],
     ['impero-rs','digital'],
-    ['crusader-rpv','analog-white']
+    ['crusader-rpv','analog-white'],
+    ['scola-1.4t','digital']
   ])
 })
 
 test('each model has its own fixed exhaust',()=>{
   assert.deepEqual(models.map(model => model.exhaust),[
-    {layout:'left',diameter:114},{layout:'dual',diameter:100},{layout:'left',diameter:130},{layout:'dual',diameter:124}
+    {layout:'left',diameter:114},{layout:'dual',diameter:100},{layout:'left',diameter:130},{layout:'dual',diameter:124},{layout:'dual',diameter:90}
   ])
 })
 
 test('only the RS has dirt tyres',()=>{
-  assert.deepEqual(models.map(model => model.tyres),['road','road','dirt','sport'])
+  assert.deepEqual(models.map(model => model.tyres),['road','road','dirt','sport','road'])
 })
 
 test('a spec with a missing, unknown or misspelt field is rejected',()=>{

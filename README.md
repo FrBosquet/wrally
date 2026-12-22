@@ -86,18 +86,21 @@ Choose **Ir al garaje** in the pause menu, or press **M** on track, to choose a 
 | Impero 2.8 | 2.8 I6 | 310 Nm | 239 CV | 1,190 kg | Road | Both sides, 100 mm | Analog | Dark green, light silver rims, wheel-arch flares and sills |
 | Impero RS | 2.0 I4 Turbo | 370 Nm | 290 CV | 1,090 kg | Dirt | Left, 130 mm | Digital | Cream, flares, spoiler, red mudflaps and roll cage |
 | Crusader RPV | 3.2 V6 | 349 Nm | 300 CV | 1,500 kg | Sport | Both sides, 124 mm | White analog | Blue with silver rims |
+| Scola 1.4T | 1.4 I4 Turbo | 200 Nm | 130 CV | 1,250 kg | Road | Both sides, 90 mm | Digital | Teal with silver rims |
 
 The [2010 Crusader RPV](cars/mcmillan/2010%20Crusader/specs/crusader-rpv.json) uses its own GLB. Its on-demand AWD starts with all torque at the front. The rear clutch progressively engages from 6% to 18% front wheel slip, up to half of the total drive torque. The optional `handling` block sets axle geometry, wheel radius and inertia, yaw inertia and steering rates. Sports tyres use 1.41 grip on asphalt and 0.78 on gravel.
 
+The [2022 Andretti Scola](cars/andretti/2022%20Scola/specs/scola-1.4t.json) also has its own GLB. It is front-wheel drive: power pulls it straight, so it needs the handbrake to hold a slide.
+
 ### Transmission profiles
 
-Set `drive` in the version JSON to select a [transmission profile](src/transmissions.ts). Omit it for rear-wheel drive (`rwd`). Choose `awd` for the on-demand rear clutch with equal front drive, or `rstd` for Rubens Smart Torque Distribution.
+Set `drive` in the version JSON to select a [transmission profile](src/transmissions.ts). Omit it for rear-wheel drive (`rwd`). Choose `fwd` for front-wheel drive, `awd` for the on-demand rear clutch with equal front drive, or `rstd` for Rubens Smart Torque Distribution.
 
 RSTD sends progressively more of the front axle torque to the outside wheel as the steering approaches its speed-dependent limit. At full right lock the left front receives all the front torque. If the rear clutch takes 50%, that leaves 50% of total torque for the left front and zero for the right front. Reverse and countersteering use an even front split. Traction assist limits total torque to preserve lateral grip at the outside wheel.
 
 The Impero versions use JSON specs in [the Impero specs folder](cars/mcmillan/1986%20Impero/specs/) (`impero-2.0.json`, `impero-2.8.json`, `impero-rs.json`) with an `id` that matches the file name, the display `name`, a Spanish `description` for the garage, the `engine` it uses from the [engine catalogue](src/engines.ts), its `exhaust` (`layout` of `left`, `right` or `dual`, and `diameter` from 80 to 140 mm), its `dashboard` (`analog`, `analog-white` or `digital`), its `tyres` (`road` or `dirt`), its `chassis` and its `look`: `paint` and `rims` colours and a `kit` list with any of `flares`, `spoiler`, `mudflaps` and `cage`. All Impero versions share one GLB. The game tints it and hides the parts a model lacks; without `flares` it also narrows the bumpers and brings the wheels in to fit the narrow body. This is visual only: the simulated track is the same. [models.ts](src/models.ts) imports the files, validates them and lists them in garage order. Unknown fields are rejected, so a new trait gets a typed field there when a model first needs it. To add a model, add its spec file and its import in models.ts. `npm test` fails if the two disagree.
 
-The engine presets drive both the chart and simulation, and the sound follows the model's engine. The turbo curve assumes steady full throttle. Boost builds from 1,750 to 3,500 rpm with a 0.32 s spool time constant and decays faster on lift. All four share the gearbox. The exhaust is fixed per model. It changes the sound and the looks, not the power. The outlet side pans the exhaust sound, and wider pipes sound louder and darker.
+The engine presets drive both the chart and simulation, and the sound follows the model's engine. The turbo curve assumes steady full throttle. Boost builds from 1,750 to 3,500 rpm with a 0.32 s spool time constant and decays faster on lift. All of them share the gearbox. The exhaust is fixed per model. It changes the sound and the looks, not the power. The outlet side pans the exhaust sound, and wider pipes sound louder and darker.
 
 `chassis` sets the mass in kg, the share of it on the front axle, the centre of gravity height in metres, and the spring and damper rates as multiples of the baseline car. The 2.0 is soft and rolls most, the 2.8 is stiff, heavy and nose-heavy, and the RS is strongly damped with more weight over the driven wheels. `setupFor` in [vehicle.ts](src/vehicle.ts) combines them with the surface. The drawn Impero axles keep the baseline weight split, so they can sit up to 8 cm from the simulated ones.
 
@@ -109,6 +112,7 @@ Tyres decide where each car is quick. Road tyres have the full 1.28 grip on asph
 | Impero 2.8 | 10.6 s | 5.9 s |
 | Impero RS | 7.0 s | 6.4 s |
 | Crusader RPV | 8.2 s | 5.4 s |
+| Scola 1.4T | 10.9 s | 9.5 s |
 
 Preferences saved when the garage picked engines (format version 1) load as the matching model: the I4 as the Impero 2.0, the I6 as the Impero 2.8 and the turbo as the Impero RS.
 

@@ -3,6 +3,8 @@
 const clutch = {slipStart:.06, slipFull:.18, maxRear:.5, engageRate:8, releaseRate:2}
 export const transmissions = {
   rwd: {name:'Propulsión trasera', clutch:null, vectoring:false},
+  // The same driven front axle with a rear clutch that never closes.
+  fwd: {name:'Tracción delantera', clutch:{...clutch,maxRear:0}, vectoring:false},
   awd: {name:'Tracción integral', clutch, vectoring:false},
   rstd: {name:'Rubens Smart Torque Distribution (RSTD)', clutch, vectoring:true}
 } as const

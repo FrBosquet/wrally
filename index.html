@@ -107,6 +107,7 @@
     #transmission .rear-only { display:none }
     #transmission[data-drive="rwd"] .rear-only { display:block }
     #transmission[data-drive="rwd"] .integral { display:none }
+    #transmission[data-drive="fwd"] .rear-axle { display:none }
     #gauges { display:none }
     section.analog { width:clamp(210px,30vw,378px); background:none; padding:0; border:none }
     .analog #digital { display:none }
@@ -269,11 +270,12 @@
     <svg id="transmission" viewBox="0 0 108 158" role="img" aria-label="Reparto de par por rueda">
       <rect x="1" y="1" width="106" height="156" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
       <path d="M47 19L54 12L61 19" fill="none" stroke="var(--ink)" stroke-width="2.5"/>
-      <path class="shaft" d="M54 39V119M22 119H86"/>
+      <path class="shaft" d="M54 39V79"/>
+      <path class="shaft rear-axle" d="M54 79V119M22 119H86"/>
       <path class="shaft integral" d="M22 39H86"/>
       <circle class="diff integral" cx="54" cy="39" r="8"/>
       <rect class="diff rear-only" x="44" y="31" width="20" height="16" rx="3"/>
-      <circle class="diff" cx="54" cy="119" r="8"/>
+      <circle class="diff rear-axle" cx="54" cy="119" r="8"/>
       <rect x="26" y="68" width="56" height="22" rx="5" fill="var(--face)" stroke="var(--ring)"/>
       <text id="driveLabel" x="54" y="84" fill="var(--units)" font-size="13" letter-spacing="1"></text>
     </svg>

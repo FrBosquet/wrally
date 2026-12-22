@@ -9,7 +9,7 @@ import { heading, road, halfWidth, shoulder, start, type Car } from './drive.ts'
 import type { GhostPose } from './ghost.ts'
 import { layout, POST, type Posts } from './posts.ts'
 import { forwardSpeed } from './frame.ts'
-import { crusaderUrl, doorControl, outfit, type Bodies } from './car-assets.ts'
+import { crusaderUrl, scolaUrl, doorControl, outfit, type Bodies } from './car-assets.ts'
 import { brands, familyOf, type CarModel, type Family } from './models.ts'
 import { gravel } from './vehicle.ts'
 
@@ -167,10 +167,10 @@ for(let i=0;i<20;i++) for(let j=0;j<2;j++) {
 }
 
 const loader = new GLTFLoader()
-const [impero,crusader,focus] = await Promise.all([
-  loader.loadAsync(imperoUrl),loader.loadAsync(crusaderUrl),plantCoast(scene)
+const [impero,crusader,scola,focus] = await Promise.all([
+  loader.loadAsync(imperoUrl),loader.loadAsync(crusaderUrl),loader.loadAsync(scolaUrl),plantCoast(scene)
 ])
-export const displayCars:Bodies = {impero:impero.scene,crusader:crusader.scene}
+export const displayCars:Bodies = {impero:impero.scene,crusader:crusader.scene,scola:scola.scene}
 export const body = new T.Group(), ghost = new T.Group()
 scene.add(body,ghost)
 const ghostOpacity = .42

@@ -6,6 +6,7 @@ import impero28 from '../cars/mcmillan/1986 Impero/specs/impero-2.8.json' with {
 import imperoRs from '../cars/mcmillan/1986 Impero/specs/impero-rs.json' with { type: 'json' }
 
 import crusaderRpv from '../cars/mcmillan/2010 Crusader/specs/crusader-rpv.json' with { type: 'json' }
+import scola from '../cars/andretti/2022 Scola/specs/scola-1.4t.json' with { type: 'json' }
 
 const dashboards = ['analog','digital','analog-white'] as const
 export type Dashboard = typeof dashboards[number]
@@ -160,17 +161,22 @@ export const models = parseModels([
   ['impero-2.0.json',impero20],
   ['impero-2.8.json',impero28],
   ['impero-rs.json',imperoRs],
-  ['crusader-rpv.json',crusaderRpv]
+  ['crusader-rpv.json',crusaderRpv],
+  ['scola-1.4t.json',scola]
 ])
 
-export const brands = [{
+export type Family = {body:'impero'|'crusader'|'scola',name:string,year:number,versions:readonly CarModel[]}
+type Brand = {name:string,country:string,logo:string,cars:readonly Family[]}
+export const brands:readonly Brand[] = [{
   name:'McMillan', country:'Reino Unido', logo:'M',
   cars:[
     {body:'impero',name:'Impero',year:1986,versions:models.filter(m=>m.id.startsWith('impero-'))},
     {body:'crusader',name:'Crusader',year:2010,versions:models.filter(m=>m.id.startsWith('crusader-'))}
   ]
-}] as const
-export type Family = typeof brands[number]['cars'][number]
+},{
+  name:'Andretti', country:'Italia', logo:'A',
+  cars:[{body:'scola',name:'Scola',year:2022,versions:models.filter(m=>m.id.startsWith('scola-'))}]
+}]
 export function familyOf(model:CarModel) {
   return brands.flatMap(brand=>brand.cars).find(car=>car.versions.includes(model))!
 }

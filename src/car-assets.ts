@@ -3,11 +3,15 @@ import { driverDoor, exhaustRig, lookRig } from './impero.ts'
 import type { CarModel, Family } from './models.ts'
 
 export const crusaderUrl = new URL('../cars/mcmillan/2010 Crusader/models/model.glb',import.meta.url).href
+export const scolaUrl = new URL('../cars/andretti/2022 Scola/models/model.glb',import.meta.url).href
 export type Bodies = Record<Family['body'],T.Group>
 
 // The Crusader export has both front doors in one node. Split the indexed
 // triangles by side without editing geometry shared with the showroom or ghost.
 export function doorControl(model:T.Group) {
+  // Cars from the wrally-car-model skill export each door on its own hinge.
+  const own = model.getObjectByName('Door_FL')
+  if(own) return (angle:number)=>{ own.rotation.y = -angle }
   const pair = model.getObjectByName('Door_F')
   if(!pair) return driverDoor(model)
   const hinge = new T.Group()
@@ -35,8 +39,8 @@ export function doorControl(model:T.Group) {
 // The Crusader already has its blue finish, sports wheels and two 124 mm
 // outlets baked into the export. Only the Impero has interchangeable parts.
 export function outfit(body:Family['body'],group:T.Group) {
-  if(body==='crusader') {
-    const ends = [-.509,.509].map(x=>new T.Vector3(x,.309,2.211))
+  if(body!=='impero') {
+    const ends = (body==='crusader' ? [[-.509,.309,2.211],[.509,.309,2.211]] : [[-.36,.25,2.05],[.36,.25,2.05]]).map(p=>new T.Vector3(...p))
     return {apply(_model:CarModel){},tips:()=>ends.map(end=>group.localToWorld(end.clone()))}
   }
   const exhaust = exhaustRig(group), dress = lookRig(group)

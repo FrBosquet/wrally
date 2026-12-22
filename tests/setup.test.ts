@@ -80,7 +80,8 @@ test('every model can be caught in a slide on both surfaces',()=>{
   for(const model of models) for(const paved of [false,true]) for(const degrees of [20,32,45]) {
     const setup = setupFor(model,paved), name = `${model.id} ${paved ? 'asphalt' : 'gravel'} ${degrees}`
     const entry = drive(drive(stationary(),4.6,1,0,setup),.2,0,1,setup)
-    for(let i=0;i<360 && -angle(entry)<degrees;i++) integrate(entry,{throttle:1,steer:1,slide:i<120},undefined,setup)
+    // Power pulls a front-wheel drive car straight, so it needs the handbrake all the way.
+    for(let i=0;i<360 && -angle(entry)<degrees;i++) integrate(entry,{throttle:1,steer:1,slide:i<120 || model.drive==='fwd'},undefined,setup)
     assert.ok(-angle(entry)>=degrees,name+' slides')
     for(const throttle of [1,0,-1]) {
       const c = {...entry}

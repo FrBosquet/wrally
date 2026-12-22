@@ -1,0 +1,13 @@
+{
+  "id": "scola-1.4t",
+  "name": "Scola 1.4T",
+  "description": "Compacto de cinco puertas con tracción delantera. Su pequeño motor turbo empuja desde abajo.",
+  "engine": "turbo14",
+  "exhaust": {"layout": "dual", "diameter": 90},
+  "dashboard": "digital",
+  "tyres": "road",
+  "drive": "fwd",
+  "handling": {"wheelbase": 2.686, "track": 1.535, "wheelRadius": 0.324, "wheelInertia": 1.8, "steerRate": 6, "steerReturn": 14, "yawInertia": 1800},
+  "chassis": {"mass": 1250, "frontWeight": 0.62, "cgHeight": 0.5, "stiffness": 1.5, "damping": 1.4},
+  "look": {"paint": "#195766", "rims": "#b4bac0", "kit": []}
+}

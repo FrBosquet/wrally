@@ -23,6 +23,20 @@ test('RSTD and standard AWD share a progressive rear clutch, independent of stee
   assert.equal(rearTorqueShare(rwd,0,1,0,0,dt),1)
 })
 
+test('the front-wheel drive Scola never drives its rear wheels, even with the front spinning',()=>{
+  const scola = defined(modelById('scola-1.4t'))
+  assert.equal(scola.drive,'fwd')
+  for(const paved of [false,true]) for(const throttle of [1,-1]) {
+    const setup = setupFor(scola,paved), car = stationary()
+    for(let i=0;i<3/dt;i++) {
+      integrate(car,{throttle,steer:.3,slide:false},undefined,{...setup,tractionAssist:0})
+      assert.equal(car.rearShare,0)
+    }
+    assert.ok(throttle*-car.vz>2)
+    assert.ok(Math.abs(car.leftOmega*setup.wheelRadius)<=Math.hypot(car.vx,car.vz)+1)
+  }
+})
+
 test('RSTD vectors only the remaining front torque, progressively and symmetrically',()=>{
   for(const lock of [.15,.52]) {
     const share = (steer:number)=>frontLeftShare(rstd,steer,lock,0,1)

@@ -109,10 +109,13 @@ const reverseColour = new T.Color(1,.93,.82)
 // first render and only uniform values change, so lamps never build a program.
 function tailLamps(model:T.Object3D) {
   let lamp:T.MeshStandardMaterial|undefined
+  const done = new Map<string,T.MeshStandardMaterial>()
   const brake = {value:new T.Color(0,0,0)}, reverse = {value:new T.Color(0,0,0)}
   const halos:{material:T.SpriteMaterial,peak:number}[] = []
   model.traverse(part=>{
-    if(!(part instanceof T.Mesh) || part.material.name!=='Tail') return
+    if(!(part instanceof T.Mesh) || !/^(Tail|taillight|taillight_panel)$/.test(part.material.name)) return
+    const known = part.material.name
+    lamp = done.get(known)
     if(!lamp) {
       const source = part.material as T.MeshStandardMaterial
       const pixels = texels(source.map?.image)
@@ -160,6 +163,7 @@ function tailLamps(model:T.Object3D) {
         }
       }
     }
+    done.set(known,lamp)
     part.material = lamp
   })
   let braking = 0, reversing = 0
@@ -170,10 +174,7 @@ function tailLamps(model:T.Object3D) {
       reversing = lampLevel(reversing,backwards ? 1 : 0,elapsed)
       brake.value.copy(brakeColour).multiplyScalar(brakeGlow*braking)
       reverse.value.copy(reverseColour).multiplyScalar(reverseGlow*reversing)
-      if(halos.length) {
-        halos[0].material.opacity = halos[0].peak*braking
-        halos[1].material.opacity = halos[1].peak*reversing
-      }
+      halos.forEach(({material,peak},i)=>{ material.opacity = peak*(i%2 ? reversing : braking) })
       return {braking,reversing}
     }
   }
@@ -187,7 +188,7 @@ export const sealOrder = 1
 function sealGlass(model:T.Object3D) {
   const panes:T.Mesh[] = []
   model.traverse(part=>{
-    if(part instanceof T.Mesh && /^(Glass|Windscreen|windshield|backlight|front_pane|rear_pane|quarter)$/.test(part.material.name)) panes.push(part)
+    if(part instanceof T.Mesh && /^(Glass|glass|cover|Windscreen|windshield|backlight|front_pane|rear_pane|quarter)$/.test(part.material.name)) panes.push(part)
   })
   const material = new T.MeshBasicMaterial({transparent:true,colorWrite:false,side:T.DoubleSide,name:'GlassSeal'})
   material.forceSinglePass = true
