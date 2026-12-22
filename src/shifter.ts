@@ -1,0 +1,40 @@
+// The H-pattern gate of a manual gearbox seen from above, kept free of DOM access
+// so it can be tested. The neutral channel runs along y = 0.
+export type Point = {x:number, y:number}
+const column = 28, throwLength = 30
+export const gate:Record<string,Point> = {
+  1:{x:-column,y:-throwLength}, 3:{x:0,y:-throwLength}, 5:{x:column,y:-throwLength},
+  N:{x:0,y:0},
+  2:{x:-column,y:throwLength}, 4:{x:0,y:throwLength}, R:{x:column,y:throwLength}
+}
+
+// Out of one slot, along the neutral channel and into the other, at a fraction
+// of the shift from 0 to 1. The lever starts and stops smoothly.
+export function leverPath(from:Point, to:Point, progress:number):Point {
+  const t = Math.max(0,Math.min(1,progress))
+  const out = Math.abs(from.y), across = Math.abs(to.x-from.x), into = Math.abs(to.y)
+  const travelled = (out+across+into)*t*t*(3-2*t)
+  if(travelled<out) return {x:from.x, y:from.y*(1-travelled/out)}
+  if(travelled<out+across) return {x:from.x+(to.x-from.x)*(travelled-out)/across, y:0}
+  return {x:to.x, y:into ? to.y*Math.min(1,(travelled-out-across)/into) : 0}
+}
+
+// Follows the selected gear. Shifts between forward gears use the simulation's own
+// countdown, so the lever lands as the clutch closes. First after the ignition, reverse and
+// respawns engage at once in the simulation: there the lever takes the same time by the clock.
+// `time` and `shiftTime` are in seconds, `shift` is what remains of the shift.
+export function createLever() {
+  let gear = 'N', from = gate[gear], position = from
+  let simulated = false, since = -Infinity
+  return (selected:string, shift:number, shiftTime:number, time:number) => {
+    if(selected!==gear) {
+      from = position
+      gear = selected
+      simulated = shift>0
+      since = time
+    }
+    const progress = simulated ? 1-shift/shiftTime : (time-since)/shiftTime
+    position = leverPath(from,gate[gear],progress)
+    return {...position, engaged:progress>=1}
+  }
+}

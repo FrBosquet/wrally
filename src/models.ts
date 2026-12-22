@@ -10,6 +10,8 @@ import scola from '../cars/andretti/2022 Scola/specs/scola-1.4t.json' with { typ
 
 const dashboards = ['analog','digital','analog-white'] as const
 export type Dashboard = typeof dashboards[number]
+const gearboxes = ['manual','automatic'] as const
+export type Gearbox = typeof gearboxes[number]
 
 // Parts bolted to the shared body. Without flares the car has its narrow
 // production body: no sills, slimmer bumpers and a narrower wheel stance.
@@ -37,6 +39,8 @@ export type ModelSpec = {
   exhaust:Pipes
   // The instrument cluster in the HUD: dials or the digital readout.
   dashboard:Dashboard
+  // A manual shows its H-pattern lever in the HUD. Both kinds shift by themselves.
+  gearbox?:Gearbox
   // Compound for both surfaces.
   tyres:TyreId
   // Weight and suspension.
@@ -48,9 +52,9 @@ export type ModelSpec = {
 }
 
 // A model with its engine resolved.
-export type CarModel = Omit<ModelSpec,'engine'> & {engine:Engine}
+export type CarModel = Omit<ModelSpec,'engine'|'gearbox'> & {engine:Engine, gearbox:Gearbox}
 
-const fields = ['id','name','description','engine','exhaust','dashboard','tyres','chassis','look','drive','handling'] as const
+const fields = ['id','name','description','engine','exhaust','dashboard','gearbox','tyres','chassis','look','drive','handling'] as const
 // Accepted ranges, wide enough for any road car but not for a slipped decimal point.
 const chassisRanges:Record<keyof Chassis,readonly [min:number,max:number]> = {
   mass:[600,2000], frontWeight:[.35,.65], cgHeight:[.3,.8], stiffness:[.4,2.5], damping:[.4,2.5]
@@ -124,6 +128,8 @@ export function parseModel(raw:unknown, source:string):CarModel {
   }
   const dashboard = dashboards.find(name => name===spec.dashboard)
   if(!dashboard) return fail(`"dashboard" must be one of ${dashboards.join(', ')}`)
+  const gearbox = spec.gearbox===undefined ? 'manual' : gearboxes.find(name => name===spec.gearbox)
+  if(!gearbox) return fail(`"gearbox" must be one of ${gearboxes.join(', ')}`)
   const compound = spec.tyres
   if(typeof compound!=='string' || !Object.hasOwn(tyres,compound)) {
     return fail(`"tyres" must be one of ${Object.keys(tyres).join(', ')}`)
@@ -135,6 +141,7 @@ export function parseModel(raw:unknown, source:string):CarModel {
     engine:engines[engine as EngineId],
     exhaust:parseExhaust(spec.exhaust,fail),
     dashboard,
+    gearbox,
     tyres:compound as TyreId,
     drive:drive as Drive,
     handling:spec.handling===undefined ? undefined : parseNumbers(spec.handling,'handling',handlingRanges,fail),

@@ -1,4 +1,5 @@
-- 2026-12-22 Thin the music out with a high-pass filter behind the menus
+- 2026-12-22 Add an animated H-pattern gear lever to the HUD of manual cars
+- 2026-12-22 `0e607ab` Thin the music out with a high-pass filter behind the menus
 - 2026-12-22 `5d8896d` Add a jukebox that starts on a random song and plays them all in turn
 - 2026-12-22 `85e42bb` Detune the Impero engines to realistic 1986 figures
 - 2026-12-22 `81074d9` Stop the car skills when a body type has no template

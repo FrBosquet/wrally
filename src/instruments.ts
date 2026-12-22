@@ -1,6 +1,7 @@
 import type { Car } from './drive.ts'
 import type { Drive } from './transmissions.ts'
 import { torquePercentages } from './readout.ts'
+import { createLever, gate } from './shifter.ts'
 
 // Fixed SVG faces, with only the two needle transforms updated while driving.
 function gauge(label:string, max:number, step:number, redline=Infinity) {
@@ -65,4 +66,27 @@ export function updateTransmission(car:Car,drive:Drive) {
   }
   const shares = torquePercentages(car)
   for(let i=0;i<meters.length;i++) meters[i](shares[i])
+}
+
+const shifter = document.querySelector<SVGSVGElement>('#shifter')!
+const knob = shifter.querySelector('.knob')!
+const gearMarks = new Map(Object.entries(gate).filter(([gear])=>gear!=='N').map(([gear,{x,y}])=>{
+  const mark = document.createElementNS('http://www.w3.org/2000/svg','g')
+  mark.setAttribute('transform',`translate(${x} ${y+Math.sign(y)*21})`)
+  mark.innerHTML = `<rect x="-10" y="-9" width="20" height="18" rx="4"/><text>${gear}</text>`
+  knob.before(mark)
+  return [gear,mark]
+}))
+const lever = createLever()
+let engagedMark:Element|undefined
+
+// Only an engaged gear lights up, so none does in neutral or while the lever is moving.
+export function updateShifter(gear:string,shift:number,shiftTime:number) {
+  const {x,y,engaged} = lever(gear,shift,shiftTime,performance.now()/1000)
+  knob.setAttribute('transform',`translate(${x} ${y})`)
+  const mark = engaged ? gearMarks.get(gear) : undefined
+  if(mark===engagedMark) return
+  engagedMark?.classList.remove('engaged')
+  mark?.classList.add('engaged')
+  engagedMark = mark
 }

@@ -1,1 +1,2 @@
+- **Watch the gear lever work.** Drive the **Scola 1.4T** or any **Impero** and look to the left of the rev counter. The lever starts in neutral, drops into first once the engine is running and then moves through the H on every shift.
 - **Estrena el jukebox.** Cada vez que cargas el juego suena una de las cuatro canciones al azar, y al terminar siguen las demás en orden. Ajusta el volumen con **Música** en **Opciones**.

@@ -1,6 +1,6 @@
 import { lapDisplay, type lapSession } from './laps.ts'
-import type { Dashboard } from './models.ts'
-import { updateGauges, updateTransmission } from './instruments.ts'
+import type { Dashboard, Gearbox } from './models.ts'
+import { updateGauges, updateShifter, updateTransmission } from './instruments.ts'
 import { speed, type Car } from './drive.ts'
 import type { Setup } from './vehicle.ts'
 import { barColour, gearLabel, rpmLabel } from './readout.ts'
@@ -22,10 +22,13 @@ export function createHud() {
   const pausePadHint = document.querySelector<HTMLElement>('#pausePad')!
   const showLaps = lapDisplay()
   let analog = false
+  let manual = false
   let frames = 0, sampleStart = 0
   document.addEventListener('visibilitychange',()=>{ sampleStart = 0 })
   return {
-    dashboard(style:Dashboard) {
+    dashboard(style:Dashboard, gearbox:Gearbox='manual') {
+      manual = gearbox==='manual'
+      cluster.classList.toggle('manual',manual)
       analog = style!=='digital'
       cluster.classList.toggle('analog',analog)
       cluster.classList.toggle('analog-white',style==='analog-white')
@@ -49,15 +52,18 @@ export function createHud() {
       padHint.hidden = pausePadHint.hidden = !pad
       audioHint.hidden = audioActive
     },
-    update(car:Car, setup:Setup, laps:ReturnType<typeof lapSession>) {
+    // A manual waits in neutral until the engine has started.
+    update(car:Car, setup:Setup, started:boolean, laps:ReturnType<typeof lapSession>) {
       pressure.style.transform = 'scaleX('+car.pressure+')'
       absLight.classList.toggle('active',car.absActive)
       const kmh = speed(car)*3.6
       updateTransmission(car,setup.drive)
       if(analog) updateGauges(car.rpm,kmh)
       readout.textContent = String(Math.round(kmh))
-      gear.textContent = gearLabel(car)
-      analogGear.textContent = gear.textContent
+      const selected = manual && !started ? 'N' : gearLabel(car)
+      gear.textContent = selected
+      analogGear.textContent = selected
+      if(manual) updateShifter(selected,car.shift,setup.shiftTime)
       rpm.textContent = rpmLabel(car.rpm)
       bar.style.transform = 'scaleX('+Math.min(1,car.rpm/setup.redline)+')'
       bar.style.backgroundColor = barColour(car.rpm,setup.shiftRpm)

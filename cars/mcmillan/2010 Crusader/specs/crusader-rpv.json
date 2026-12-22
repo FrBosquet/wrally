@@ -5,6 +5,7 @@
   "engine": "v6",
   "exhaust": {"layout": "dual", "diameter": 124},
   "dashboard": "analog-white",
+  "gearbox": "automatic",
   "tyres": "sport",
   "drive": "rstd",
   "handling": {"wheelbase": 2.678, "track": 1.513, "wheelRadius": 0.363, "wheelInertia": 2.45, "steerRate": 7, "steerReturn": 15, "yawInertia": 1950},

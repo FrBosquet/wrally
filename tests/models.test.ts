@@ -44,6 +44,10 @@ test('only the Crusader has white analog dials and the RS and the Scola are digi
   ])
 })
 
+test('only the Crusader is automatic',()=>{
+  assert.deepEqual(models.filter(model=>model.gearbox==='automatic').map(model=>model.id),['crusader-rpv'])
+})
+
 test('each model has its own fixed exhaust',()=>{
   assert.deepEqual(models.map(model => model.exhaust),[
     {layout:'left',diameter:114},{layout:'dual',diameter:100},{layout:'left',diameter:130},{layout:'dual',diameter:124},{layout:'dual',diameter:90}
@@ -57,6 +61,8 @@ test('only the RS has dirt tyres',()=>{
 test('a spec with a missing, unknown or misspelt field is rejected',()=>{
   const good = {id:'impero-x',name:'Impero X',description:'Prueba.',engine:'i4',exhaust:{layout:'left',diameter:114},dashboard:'analog',tyres:'road',
     chassis:{mass:1050,frontWeight:.54,cgHeight:.49,stiffness:1,damping:1},look:{paint:'#a8141a',rims:'#b9bcc0',kit:['flares']}}
+  assert.equal(parseModel(good,'x.json').gearbox,'manual')
+  assert.throws(()=>parseModel({...good,gearbox:'cvt'},'x.json'),/"gearbox"/)
   assert.throws(()=>parseModel({...good,drive:'4wd'},'x.json'),/"drive"/)
   assert.throws(()=>parseModel({...good,handling:{wheelbase:20}},'x.json'),/"handling.wheelbase"/)
   assert.equal(parseModel(good,'x.json').engine,engines.i4)

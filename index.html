@@ -108,6 +108,13 @@
     #transmission[data-drive="rwd"] .rear-only { display:block }
     #transmission[data-drive="rwd"] .integral { display:none }
     #transmission[data-drive="fwd"] .rear-axle { display:none }
+    section:not(.manual) #shifter { display:none }
+    #shifter { position:absolute; right:calc(100% + 10px); bottom:0; width:clamp(72px,9vw,114px); max-height:clamp(68px,92vh - 236px,33vh); font:700 14px Arial,sans-serif; text-anchor:middle; dominant-baseline:central; filter:drop-shadow(0 3px 4px #0006); pointer-events:none }
+    #shifter .gate { fill:none; stroke-linecap:round; stroke-linejoin:round }
+    #shifter g rect { fill:none }
+    #shifter g text { fill:var(--ink) }
+    #shifter .engaged rect { fill:#ff552b }
+    #shifter .engaged text { fill:#171818 }
     #gauges { display:none }
     section.analog { width:clamp(210px,30vw,378px); background:none; padding:0; border:none }
     .analog #digital { display:none }
@@ -278,6 +285,15 @@
       <circle class="diff rear-axle" cx="54" cy="119" r="8"/>
       <rect x="26" y="68" width="56" height="22" rx="5" fill="var(--face)" stroke="var(--ring)"/>
       <text id="driveLabel" x="54" y="84" fill="var(--units)" font-size="13" letter-spacing="1"></text>
+    </svg>
+    <svg id="shifter" viewBox="-54 -70 108 140" role="img" aria-label="Palanca de cambios">
+      <rect x="-53" y="-69" width="106" height="138" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
+      <path class="gate" d="M-28 -30V30M0 -30V30M28 -30V30M-28 0H28" stroke="var(--ring)" stroke-width="9"/>
+      <path class="gate" d="M-28 -30V30M0 -30V30M28 -30V30M-28 0H28" stroke="#0b0c0c" stroke-width="6"/>
+      <g class="knob">
+        <circle r="10" fill="#292c2c" stroke="var(--ink)" stroke-width="2"/>
+        <circle cx="-3" cy="-3.5" r="2.5" fill="#fff" fill-opacity=".55"/>
+      </g>
     </svg>
     <div id="gauges"><output id="analogGear" aria-label="Marcha">1</output></div>
     <div id="digital">

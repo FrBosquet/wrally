@@ -75,7 +75,7 @@ const settings = createSettings({
     if(changed) car.boost = 0
     setLook(model)
     audio.pipes(model.exhaust)
-    hud.dashboard(model.dashboard)
+    hud.dashboard(model.dashboard,model.gearbox)
     modelLabel.textContent = model.name
     garage.select(model)
   }
@@ -218,7 +218,7 @@ renderer.setAnimationLoop(time => {
     else {
       // The track stands still behind the menu, with any new surface.
       hud.hints(!!pad,audio.active)
-      hud.update(car,setup,laps)
+      hud.update(car,setup,phase==='driving',laps)
       records.show(isPaved,settings.model.id,time)
       renderer.render(scene,camera)
     }
@@ -297,7 +297,7 @@ renderer.setAnimationLoop(time => {
   posts.respawn(car,eye)
   drawPosts(posts,interpolate ? pending/dt : 1)
   records.update(laps,isPaved,settings.model.id,time)
-  hud.update(car,setup,laps)
+  hud.update(car,setup,phase==='driving',laps)
   renderer.render(scene,camera)
 })
 // Fetch the garage once the first frames are on screen, so its first open is instant.
