@@ -1,0 +1,4 @@
+interface:
+  display_name: "WRALLY Car Model"
+  short_description: "Build a low-poly game car with separate parts from its design assets"
+  default_prompt: "Use $wrally-car-model to build the game model from this car's design folder."

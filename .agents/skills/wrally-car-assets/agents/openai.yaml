@@ -1,0 +1,4 @@
+interface:
+  display_name: "WRALLY Car Assets"
+  short_description: "Turn a car sketch into the drawings, measurements and textures the modeller needs"
+  default_prompt: "Use $wrally-car-assets to prepare the modelling assets for this car sketch."

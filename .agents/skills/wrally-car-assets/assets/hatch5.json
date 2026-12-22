@@ -1,0 +1,256 @@
+{
+  "name": "",
+  "year": 0,
+  "body": "hatch5",
+  "unit_mm": 4,
+  "fuel_side": "right",
+  "colors": 96,
+  "paint": "#195766",
+  "dims": {"length": 4368, "width": 1800, "height": 1456, "wheelbase": 2686, "front_overhang": 884, "front_track": 1550, "rear_track": 1520, "tyre_diameter": 648, "tyre_width": 224, "pillar_b": 112},
+  "decisions": {"wheel_flares": null, "headlight": null, "taillight": null, "modelled": null},
+  "volume": {
+    "source": "estimated from the renders, [height, half width] mm",
+    "front_axle": [[983, 0], [982, 63], [980, 127], [979, 190], [978, 254], [976, 317], [975, 381], [968, 444], [960, 507], [952, 571], [945, 634], [924, 677], [897, 735], [870, 792], [837, 821], [792, 860], [742, 888]],
+    "b_pillar": [[1404, 0], [1401, 140], [1398, 281], [1383, 416], [1362, 532], [1289, 598], [1211, 647], [1100, 716], [979, 790], [877, 838], [738, 860], [597, 870], [465, 864], [329, 853], [191, 840]],
+    "rear_axle": [[1410, 0], [1407, 112], [1404, 223], [1402, 335], [1386, 444], [1367, 553], [1331, 607], [1276, 641], [1222, 671], [1168, 699], [1113, 725], [1018, 770], [945, 824], [858, 883], [747, 895]],
+    "notes": []
+  },
+  "views": {
+    "side": {
+      "tone": [[0, 154], [0.35, 154], [0.5, 152], [0.75, 142], [1, 124]],
+      "shapes": [
+        {"id": "silhouette", "mat": "paint", "d": "M0 310L7 298L5 229L10 217L10 193Q45 143 149 128Q206 117 301 113C396 63 460 21 555 8Q606 0 668 0Q799 0 913 14L991 22L995 26L966 37L1060 113L1078 129L1076 187L1090 212L1092 275L1082 299L1012 319L987 320H35L35 317Z"},
+        {"id": "valance", "mat": "plastic", "d": "M1000 299L1046 281H1100V324H1000Z"},
+        {"id": "sill", "mat": "plastic", "d": "M316 311L797 306L798 320H316Z"},
+        {"id": "windscreen", "mat": "glass", "d": "M301 113Q426 41 502 24L526 22L347 113Z"},
+        {"id": "dlo", "mat": "trim", "d": "M347 132C468 53 531 22 655 16C771 11 882 26 931 67Q943 77 885 101L841 110L628 124Z"},
+        {"id": "glass_front", "mat": "glass", "d": "M366 125Q486 42 566 32Q602 25 619 25L605 116Z"},
+        {"id": "glass_rear", "mat": "glass", "d": "M647 24Q733 23 789 32L831 103L633 114Z"},
+        {"id": "glass_quarter", "mat": "glass", "d": "M804 35Q882 42 923 70Q900 91 843 100Z"},
+        {"id": "backlight", "mat": "glass", "d": "M966 37L1060 113L1042 107L949 41Z"},
+        {"id": "headlight", "mat": "dark", "d": "M10 193Q57 170 164 152L111 196L52 215L10 203Z"},
+        {"id": "headlight_inner", "mat": "lens", "d": "M33 193L141 161L103 191L52 207Z"},
+        {"id": "headlight_drl", "mat": "light", "d": "M11 193Q75 164 164 152L148 161Q75 175 11 198Z"},
+        {"id": "taillight", "mat": "red", "d": "M980 121L1044 124.5H1092V154H1014Z"},
+        {"id": "taillight_cells", "mat": "redcell", "d": "M1008 139H1010.4V150H1008ZM1013 139H1015.4V150H1013ZM1018 139H1020.4V150H1018ZM1023 139H1025.4V150H1023ZM1028 139H1030.4V150H1028ZM1033 139H1035.4V150H1033ZM1038 139H1040.4V150H1038ZM1043 139H1045.4V150H1043ZM1048 139H1050.4V150H1048ZM1053 139H1055.4V150H1053ZM1058 139H1060.4V150H1058ZM1063 139H1065.4V150H1063ZM1068 139H1070.4V150H1068ZM1073 139H1075.4V150H1073ZM1078 139H1080.4V150H1078ZM1083 139H1085.4V150H1083ZM1088 139H1090.4V150H1088Z"},
+        {"id": "taillight_bar", "mat": "redlight", "d": "M980 121L1044 124.5H1092V135H997Z"},
+        {"id": "taillight_gap", "mat": "redcell", "d": "M996 135H1092V136.6H997Z"},
+        {"id": "reflector", "mat": "red", "d": "M1004 253L1068 250L1054 262L1000 265Z", "edge": true},
+        {"id": "grille_lower", "mat": "trim", "d": "M5 229L35 283L21 300L7 298Z"},
+        {"id": "foglight", "mat": "dark", "d": "M36 282L113 272L98 294.5L21 302Z"},
+        {"id": "foglight_drl", "mat": "light", "d": "M39 283L107 273.5L97 280.5L36 289.5Z"},
+        {"id": "lip", "mat": "trim", "d": "M-4 307L114 304L126 322H-4Z"},
+        {"id": "handle_shade_front", "mat": "shade", "d": "M541 153H593V157H543Z"},
+        {"id": "handle_front", "mat": "handle", "d": "M541 149H592L593 153H541Z"},
+        {"id": "handle_shade_rear", "mat": "shade", "d": "M776 141H828V145H778Z"},
+        {"id": "handle_rear", "mat": "handle", "d": "M776 137H827L828 141H776Z"}
+      ],
+      "lines": [
+        {"id": "seam_door_front", "d": "M367 132C346 158 347 274 369 307"},
+        {"id": "door_floor", "d": "M369 307L728 303Q757 302 775 265"},
+        {"id": "seam_door_rear", "d": "M775 265L856 147Q862 132 841 110"},
+        {"id": "seam_door_split", "d": "M628 121Q611 200 616 305"},
+        {"id": "belt", "d": "M178 157Q246 146 341 140L942 117L1060 113", "draw": false},
+        {"id": "character", "d": "M341 167L896 138L1001 142", "kind": "crease"},
+        {"id": "scallop", "d": "M315 308Q389 269 509 262L767 245L586 267Q402 283 370 308", "draw": false},
+        {"id": "seam_hood", "d": "M41 164Q99 137 301 113"},
+        {"id": "bumper_ledge", "d": "M1075 183L1021 180L996 196", "draw": false},
+        {"id": "seam_bumper_front", "d": "M111 196L118 222"},
+        {"id": "seam_bumper_rear", "d": "M1021 151L990 215"},
+        {"id": "fuel_cap", "d": "M938 150H962Q967 150 967 155V168Q967 173 962 173H942Q937 173 937 168V151Z", "width": 0.6},
+        {"id": "scallop_edge", "d": "M322 307Q392 272 509 264L767 246", "kind": "ledge"},
+        {"id": "arch_lip_front", "d": "M118 306C107 230 153 181 221 181C288 181 335 226 325 306", "kind": "crease"},
+        {"id": "arch_lip_rear", "d": "M790 306C779 229 826 181 892.5 181C960 181 1009 226 996 306", "kind": "crease"},
+        {"id": "sill_edge", "d": "M330 309L788 305", "kind": "crease"},
+        {"id": "ledge_side", "d": "M1052 229L1043 223L1000 190", "kind": "ledge"},
+        {"id": "lip_edge", "d": "M-4 305L112 302", "kind": "crease"}
+      ],
+      "cut": [
+        {"id": "arch_front", "d": "M126 320C115 236 159 189 221 189C280 189 326 231 316 320Z"},
+        {"id": "arch_rear", "d": "M798 320C788 235 831 189 892.5 189C955 189 1002 230 987 320Z"}
+      ],
+      "light": [
+        {"d": "M165 150Q246 138 341 133L842 112L1000 112L1000 122L896 133L341 160Q240 160 165 162Z", "v": 0.32, "blur": 7},
+        {"d": "M300 206L343 170L896 142L1000 146L990 176L896 168L343 200Z", "v": -0.2, "blur": 8},
+        {"d": "M322 298Q392 262 509 253L767 238L767 244L509 260Q392 268 322 304Z", "v": -0.2, "blur": 5},
+        {"d": "M12 219Q60 224 110 204L120 214Q70 240 10 240Z", "v": 0.32, "blur": 4},
+        {"d": "M1000 238L1094 240L1094 252L1000 252Z", "v": -0.24, "blur": 5},
+        {"d": "M330 303Q392 268 509 258L742 243L509 263Q392 274 330 306Z", "v": -0.22, "blur": 2.5},
+        {"d": "M322 307Q392 272 509 264L767 246L586 267Q410 281 372 306Z", "v": 0.26, "blur": 2.5},
+        {"d": "M538 148H596V160H538Z", "v": -0.3, "blur": 2},
+        {"d": "M773 136H831V148H773Z", "v": -0.3, "blur": 2}
+      ],
+      "front": [
+        {"id": "mirror_foot", "mat": "trim", "d": "M409 120L429 121L414 143H397Z"},
+        {"id": "mirror", "mat": "metal", "d": "M389 119Q394 89 428 94Q446 97 448 116L440 123L397 126Z"},
+        {"id": "mirror_base", "mat": "dark", "d": "M389 119L448 115L439 125L399 128Z"}
+      ]
+    },
+    "front": {
+      "tone": [[0, 164], [0.5, 152], [0.75, 140], [1, 124]],
+      "shapes": [
+        {"id": "silhouette", "mat": "paint", "d": "M0 0Q116 0 136 14Q154 24 193 111L214 143Q225 158 225 211L222 285L218 310L168 320H-168L-218 310L-222 285L-225 211Q-225 158 -214 143L-193 111Q-154 24 -136 14Q-116 0 0 0Z"},
+        {"id": "windscreen_seal", "mat": "trim", "d": "M-189 113Q-156 39 -130 22Q0 10 130 22Q156 39 189 113Q0 120 -189 113Z"},
+        {"id": "windscreen", "mat": "glass", "d": "M-179 109Q-148 45 -125 27Q0 16 125 27Q148 45 179 109Z"},
+        {"id": "grille_upper", "mat": "mesh", "d": "M-120 193Q0 198 120 193L90 212Q0 214 -90 212Z", "edge": "#0f1113"},
+        {"id": "grille_lower", "mat": "mesh", "d": "M-100 228Q-88 221 0 223Q88 221 100 228L165 285L147 304H-147L-165 285Z", "edge": "#0f1113"},
+        {"id": "grille_frame", "mat": "trim", "d": "M0 221Q88 219 104 225L172 285L152 308H0V304H147L165 285L100 228Q88 221 0 223Z"},
+        {"id": "grille_bar", "mat": "fin", "d": "M0 262H137V265H0Z"},
+        {"id": "grille_bar_light", "mat": "finlight", "d": "M0 260.6H136V262H0Z"},
+        {"id": "lip_front", "mat": "trim", "d": "M0 312H152L218 303V322H0Z"},
+        {"id": "headlight", "mat": "dark", "d": "M120 193L209 152L203 194L157 215L102 205Z", "sym": true},
+        {"id": "headlight_inner", "mat": "lens", "d": "M121 198L200 162L194 190L158 207Z", "sym": true},
+        {"id": "headlight_projector", "mat": "trim", "d": "M150 187Q150 175 162 175T174 187Q174 199 162 199T150 187Z", "sym": true},
+        {"id": "headlight_eye", "mat": "light", "d": "M156 187Q156 181 162 181T168 187Q168 193 162 193T156 187Z", "sym": true},
+        {"id": "headlight_drl", "mat": "light", "d": "M102 199L209 152L205 165L125 198Z", "sym": true},
+        {"id": "foglight", "mat": "dark", "d": "M160 282L215 272L206 294.5L149 302Z", "sym": true},
+        {"id": "foglight_drl", "mat": "light", "d": "M162 283L215 273.5L211 280.5L165 289.5Z", "sym": true}
+      ],
+      "lines": [
+        {"id": "seam_hood", "d": "M182 115L209 152M0 183L76 182L102 197", "sym": true},
+        {"id": "rib", "d": "M151 115L76 182", "sym": true, "draw": false},
+        {"id": "lip", "d": "M0 309L157 308L219 297", "sym": true, "draw": false},
+        {"id": "cheek", "d": "M108 217L175 270", "sym": true, "kind": "crease"},
+        {"id": "lip_edge", "d": "M0 310.5H152L219 301", "kind": "crease", "sym": true},
+        {"id": "foglight_brow", "d": "M158 279L216 268", "kind": "ledge", "sym": true}
+      ],
+      "light": [
+        {"d": "M-60 122H60L30 178H-30Z", "v": 0.36, "blur": 9},
+        {"d": "M151 117L76 181L88 183L168 117Z", "v": 0.45, "blur": 2, "sym": true},
+        {"d": "M150 117L74 181L58 181L128 117Z", "v": -0.21, "blur": 4, "sym": true},
+        {"d": "M-92 215.5H92V218H-92Z", "v": 0.3, "blur": 1},
+        {"d": "M108 217L160 219L206 198L222 215L180 262Z", "v": 0.26, "blur": 6, "sym": true},
+        {"d": "M106 219L172 274L160 276L100 226Z", "v": -0.34, "blur": 2.5, "sym": true},
+        {"d": "M-150 307H150L160 311H-160Z", "v": 0.45, "blur": 1.2}
+      ],
+      "behind": [
+        {"id": "tyre", "mat": "tyre", "sym": true, "d": "M165.75 265H221.75V350Q221.75 364 213.75 364H173.75Q165.75 364 165.75 350Z"}
+      ],
+      "front": [
+        {"id": "mirror_foot", "mat": "trim", "d": "M181 126L213 123L221 106L236 118L212 142H182Z", "sym": true},
+        {"id": "mirror", "mat": "metal", "d": "M208 109Q217 88 250 96L260 104L255 119L214 124Z", "sym": true}
+      ]
+    },
+    "rear": {
+      "tone": [[0, 164], [0.5, 152], [0.75, 140], [1, 124]],
+      "shapes": [
+        {"id": "silhouette", "mat": "paint", "d": "M0 0Q116 0 136 14Q154 24 193 111L214 143Q225 158 225 211L222 285L218 310L168 320H-168L-218 310L-222 285L-225 211Q-225 158 -214 143L-193 111Q-154 24 -136 14Q-116 0 0 0Z"},
+        {"id": "backlight_seal", "mat": "trim", "d": "M-158 107L-127 37Q0 26 127 37L158 107Q0 115 -158 107Z"},
+        {"id": "backlight", "mat": "glass", "d": "M-150 103L-122 43Q0 34 122 43L150 103Z"},
+        {"id": "spoiler", "mat": "paint", "d": "M-139 22Q0 11 139 22L147 34Q0 27 -147 34Z", "edge": true},
+        {"id": "stop", "mat": "red", "d": "M-57 26H57V31H-57Z"},
+        {"id": "wiper", "mat": "trim", "d": "M-112 100L20 97L27 103L-110 104Z"},
+        {"id": "taillight_panel", "mat": "dark", "d": "M-205 123L0 133L205 123L194 154H-194Z"},
+        {"id": "taillight", "mat": "red", "d": "M205 123L194 154L73 150L45 136Z", "sym": true},
+        {"id": "taillight_cells", "mat": "redcell", "d": "M154 139H156.4V150H154ZM159 139H161.4V150H159ZM164 139H166.4V150H164ZM169 139H171.4V150H169ZM174 139H176.4V150H174ZM179 139H181.4V150H179ZM184 139H186.4V150H184ZM189 139H191.4V150H189ZM92 149.5H95V152H92ZM98 149.5H101V152H98ZM104 149.5H107V152H104ZM110 149.5H113V152H110ZM116 149.5H119V152H116ZM122 149.5H125V152H122ZM128 149.5H131V152H128ZM134 149.5H137V152H134ZM140 149.5H143V152H140ZM146 149.5H149V152H146Z", "sym": true},
+        {"id": "taillight_bar", "mat": "redlight", "d": "M-205 123Q0 145 205 123L197 135Q0 151 -197 135Z"},
+        {"id": "taillight_gap", "mat": "redcell", "d": "M0 145Q110 143 196 135L195.5 136.6Q110 144.6 0 146.6Z", "sym": true},
+        {"id": "taillight_frame", "mat": "redcell", "d": "M84 139.5L153 138.5L150 150H92Z", "sym": true},
+        {"id": "reverse_light", "mat": "light", "d": "M90 146L149 141L148 147Z", "sym": true},
+        {"id": "valance", "mat": "plastic", "d": "M-211 289L-147 270H147L211 289L218 310L168 320H-168L-218 310Z"},
+        {"id": "diffuser_frame", "mat": "trim", "d": "M-160 305L-119 274H119L160 305V322H-160Z"},
+        {"id": "diffuser", "mat": "mesh", "d": "M-152 303L-115 278H115L152 303V318H-152Z"},
+        {"id": "diffuser_fins", "mat": "fin", "d": "M18 279L21 279L22 318H17ZM46 279L49 279L50 318H45ZM74 279L77 279L78 318H73ZM102 279L105 279L106 318H101Z", "sym": true},
+        {"id": "diffuser_fins_light", "mat": "finlight", "d": "M21 279H22.6L23.6 318H22ZM49 279H50.6L51.6 318H50ZM77 279H78.6L79.6 318H78ZM105 279H106.6L107.6 318H106Z", "sym": true},
+        {"id": "reflector_recess", "mat": "trim", "d": "M212 250L146 246L175 267L215 269Z", "sym": true},
+        {"id": "reflector", "mat": "red", "d": "M210 253L156 250L178 262L211 265Z", "sym": true}
+      ],
+      "lines": [
+        {"id": "seam_hatch", "d": "M158 107L162 187Q160 218 136 220H0", "sym": true},
+        {"id": "bumper_ledge", "d": "M0 234H146Q168 233 181 223L188 217", "sym": true, "kind": "ledge"},
+        {"id": "seam_bumper", "d": "M207 232L0 236", "sym": true, "draw": false},
+        {"id": "valance_edge", "d": "M0 268H148L213 287", "kind": "ledge", "sym": true},
+        {"id": "hatch_crease", "d": "M0 163H150", "kind": "ledge", "sym": true},
+        {"id": "diffuser_edge", "d": "M0 272.5H120L162 304", "kind": "crease", "sym": true, "color": "#8a8d92"}
+      ],
+      "light": [
+        {"d": "M-150 158H150V168H-150Z", "v": 0.28, "blur": 4},
+        {"d": "M-150 196H150L140 216H-140Z", "v": -0.27, "blur": 5},
+        {"d": "M-205 240H205V252H-205Z", "v": -0.19, "blur": 5},
+        {"d": "M-150 110Q0 118 150 110L190 119L0 129L-190 119Z", "v": 0.32, "blur": 2}
+      ],
+      "behind": [
+        {"id": "tyre", "mat": "tyre", "sym": true, "d": "M162 265H218V350Q218 364 210 364H170Q162 364 162 350Z"}
+      ],
+      "front": [
+        {"id": "mirror_foot", "mat": "trim", "d": "M181 126L213 123L221 106L236 118L212 142H182Z", "sym": true},
+        {"id": "mirror", "mat": "metal", "d": "M208 109Q217 88 250 96L260 104L255 119L214 124Z", "sym": true}
+      ]
+    },
+    "top": {
+      "tone": [[0, 154], [1, 154]],
+      "shapes": [
+        {"id": "silhouette", "mat": "paint", "d": "M0 0C0 -208 13 -225 221 -225Q386 -216 628 -218L892.5 -225C1085 -225 1092 -185 1092 0C1092 185 1085 225 892.5 225L628 218Q386 216 221 225C13 225 0 208 0 0Z"},
+        {"id": "windscreen_seal", "mat": "trim", "d": "M301 189Q249 0 301 -189L526 -130Q496 0 526 130Z"},
+        {"id": "windscreen", "mat": "glass", "d": "M310 179Q264 0 310 -179L516 -125Q487 0 516 125Z"},
+        {"id": "backlight_seal", "mat": "trim", "d": "M966 127Q985 0 966 -127L1060 -158Q1081 0 1060 158Z"},
+        {"id": "backlight", "mat": "glass", "d": "M974 122Q994 0 974 -122L1051 -150Q1071 0 1051 150Z"},
+        {"id": "spoiler", "mat": "paint", "d": "M946 -129L966 -147Q992 0 966 147L946 129Q966 0 946 -129Z", "edge": true},
+        {"id": "stop", "mat": "red", "d": "M981 -57Q985 0 981 57H975Q979 0 975 -57Z"},
+        {"id": "dlo", "mat": "trim", "d": "M347 198L526 139Q761 128 931 162Q871 203 628 204Z", "sym": true},
+        {"id": "glass_front", "mat": "glass", "d": "M366 194L533 145L619 142L605 197Z", "sym": true},
+        {"id": "glass_rear", "mat": "glass", "d": "M647 142L789 146L831 182L640 197Z", "sym": true},
+        {"id": "glass_quarter", "mat": "glass", "d": "M804 147L923 164L850 180Z", "sym": true},
+        {"id": "headlight", "mat": "dark", "d": "M10 120C41 153 100 184 164 209L111 203L52 157Q23 143 10 120Z", "sym": true},
+        {"id": "headlight_drl", "mat": "light", "d": "M10 120C41 153 100 184 164 209L147 206C93 182 37 154 10 120Z", "sym": true},
+        {"id": "taillight", "mat": "red", "d": "M974 205L1021 194L1078 96Q1082 201 974 205Z", "sym": true}
+      ],
+      "lines": [
+        {"id": "seam_hood", "d": "M106.5 184Q231 210 347 198M10 120Q6 67 6 0", "sym": true},
+        {"id": "rib", "d": "M23 118Q126 154 301 189", "sym": true, "kind": "crease"},
+        {"id": "seam_door_front", "d": "M347 198V221", "sym": true},
+        {"id": "seam_door_split", "d": "M638 136L628 218", "sym": true},
+        {"id": "seam_door_rear", "d": "M797 144L841 201L856 223", "sym": true},
+        {"id": "seam_hatch", "d": "M1060 158Q1074 104 1079 0", "sym": true}
+      ],
+      "light": [
+        {"d": "M30 122Q126 158 296 192L290 200Q126 170 34 132Z", "v": -0.21, "blur": 4, "sym": true},
+        {"d": "M40 -60H270V60H40Z", "v": 0.28, "blur": 16},
+        {"d": "M560 -70H920V70H560Z", "v": 0.28, "blur": 16},
+        {"d": "M8 -100H26V100H8Z", "v": -0.29, "blur": 6}
+      ],
+      "front": [
+        {"id": "mirror_foot", "mat": "trim", "d": "M397 194L446 197L425 231L405 231Z", "sym": true},
+        {"id": "mirror", "mat": "metal", "d": "M389 218Q416 208 448 251L442 260Q403 258 389 218Z", "sym": true}
+      ]
+    }
+  },
+  "parts": {
+    "headlight_front": {
+      "from": "front",
+      "box": [98, 148, 115, 70],
+      "clip": ["headlight"]
+    },
+    "headlight_side": {
+      "from": "side",
+      "box": [8, 150, 158, 67],
+      "clip": ["headlight"]
+    },
+    "taillight_rear": {
+      "from": "rear",
+      "box": [0, 120, 208, 37],
+      "clip": ["taillight_panel", "taillight", "taillight_bar"]
+    },
+    "taillight_side": {
+      "from": "side",
+      "box": [972, 121, 108, 35],
+      "clip": ["taillight"]
+    },
+    "wheel": {
+      "box": [-83.4, -83.4, 166.8, 166.8],
+      "shapes": [
+        {"id": "tyre", "mat": "tyre", "d": "M0 -81Q33.55 -81 57.28 -57.28T81 0T57.28 57.28T0 81T-57.28 57.28T-81 0T-57.28 -57.28T0 -81Z"},
+        {"id": "sidewall", "mat": "plastic", "d": "M0 -66Q27.34 -66 46.67 -46.67T66 0T46.67 46.67T0 66T-46.67 46.67T-66 0T-46.67 -46.67T0 -66Z"},
+        {"id": "rim", "mat": "metal", "d": "M0 -63Q26.09 -63 44.55 -44.55T63 0T44.55 44.55T0 63T-44.55 44.55T-63 0T-44.55 -44.55T0 -63Z"},
+        {"id": "barrel", "mat": "trim", "d": "M0 -58Q24.02 -58 41.01 -41.01T58 0T41.01 41.01T0 58T-41.01 41.01T-58 0T-41.01 -41.01T0 -58Z"},
+        {"id": "disc", "mat": "disc", "d": "M0 -46Q19.05 -46 32.53 -32.53T46 0T32.53 32.53T0 46T-32.53 32.53T-46 0T-32.53 -32.53T0 -46Z"},
+        {"id": "caliper", "mat": "red", "d": "M-44 -20L-35 -25L-29 -21V19L-37 23L-45 18Q-52 0 -44 -20Z"},
+        {"id": "spoke", "mat": "metal", "d": "M-11 -7L-8 -35Q-8 -47 -17 -58L-6 -60L4 -39L15 -58L21 -56L8 -29L8 -8Z", "repeat": 5},
+        {"id": "hub", "mat": "metal", "d": "M0 -14Q5.80 -14 9.90 -9.90T14 0T9.90 9.90T0 14T-9.90 9.90T-14 0T-9.90 -9.90T0 -14Z"},
+        {"id": "cap", "mat": "disc", "d": "M0 -6Q2.49 -6 4.24 -4.24T6 0T4.24 4.24T0 6T-4.24 4.24T-6 0T-4.24 -4.24T0 -6Z"},
+        {"id": "bolt", "mat": "trim", "d": "M-1.6 -12H1.6V-8.8H-1.6Z", "repeat": 5}
+      ]
+    }
+  },
+  "density": {"side": 128, "top": 128, "front": 192, "rear": 192}
+}

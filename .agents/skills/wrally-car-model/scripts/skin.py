@@ -1,0 +1,284 @@
+"""Smooth body skin from a few tables, then cuts that never move the surface."""
+import math
+import numpy as np
+from mathutils import Vector
+from mathutils.geometry import delaunay_2d_cdt
+
+
+def curve(table):
+    """Monotone cubic through [position, value...] rows. No overshoot, so no ripples between controls."""
+    t = np.array(table, float)
+    x, Y = t[:, 0], t[:, 1:]
+    h, d = np.diff(x), np.diff(Y, axis=0)/np.diff(x)[:, None]
+    m = np.zeros_like(Y)
+    m[0], m[-1] = d[0], d[-1]
+    for i in range(1, len(x)-1):
+        a, b = 2*h[i]+h[i-1], h[i]+2*h[i-1]
+        with np.errstate(divide='ignore', invalid='ignore'):
+            m[i] = np.where(d[i-1]*d[i] > 0, (a+b)/(a/d[i-1]+b/d[i]), 0)
+
+    def f(q):
+        q = min(max(q, x[0]), x[-1])
+        i = min(int(np.searchsorted(x, q, 'right'))-1, len(x)-2)
+        k = (q-x[i])/h[i]
+        v = (1+2*k)*(1-k)**2*Y[i]+k*(1-k)**2*h[i]*m[i]+k*k*(3-2*k)*Y[i+1]+k*k*(k-1)*h[i]*m[i+1]
+        return float(v[0]) if len(v) == 1 else v
+    return f
+
+
+class Skin:
+    """Half of the car as grids of (s, x, z). Neighbouring grids share their edge points."""
+
+    def __init__(self, F, profile):
+        self.F, self.profile = F, profile
+        self.edge, self.tail, self.nose = curve(F['edge_z']), curve(F['tail_s']), curve(F['nose_s'])
+        self.nf, self.nr = curve(F['corner_front']['n']), curve(F['corner_rear']['n'])
+        self.sec = [(s['s'], curve(s['x'])) for s in F['sections']]
+        self.NC, self.K = 10, 4         # segments per corner, and segments across the hood and the backlight
+        self.grids = {}
+        self.split = None               # share of the rear corner taken by the rear glass
+        self.lower()
+        self.upper()
+
+    def width(self, q, s):
+        return curve([[p, f(q)] for p, f in self.sec])(s)
+
+    def ring(self, q, n=400):
+        """Plan outline of one height, from the nose centre to the tail centre."""
+        F, out = self.F, []
+        a, b, sn, st = F['corner_front']['s'], F['corner_rear']['s'], self.nose(q), self.tail(q)
+
+        def corner(s0, s1, e, rear=False):
+            p = []
+            for i in range(n+1):
+                t = math.pi/2*i/n
+                s = s0+(s1-s0)*(1-math.cos(t)**(2/e))
+                p.append((s, self.width(q, s)*math.sin(t)**(2/e)))
+            p = np.array(p)
+            d = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+            at = [k/self.NC for k in range(self.NC+1)]
+            if rear:
+                if self.split is None:      # measured once, on the top edge
+                    self.split = float(np.interp(F['backlight']['corner'][1]+F['base_inset'], p[:, 1], d))/d[-1]
+                g, K = self.split, self.K
+                at = [g*k/K for k in range(K)]+[g+(1-g)*k/(self.NC-K) for k in range(self.NC-K+1)]
+            return [tuple(np.interp(d[-1]*k, d, p[:, j]) for j in (0, 1)) for k in at]
+        front, rear = corner(sn, a, self.nf(q)), corner(st, b, self.nr(q), True)
+        flank = [(s, self.width(q, s)) for s in F['flank_columns']]
+        return front+flank+rear[::-1]
+
+    def lower(self):
+        z0 = self.F['bottom']
+        self.ring(1)
+        self.grids['lower'] = [[(s, x, z0+q*(self.edge(s)-z0)) for s, x in self.ring(q)] for q in self.F['rows']]
+
+    @staticmethod
+    def patch(a, b, c, d):
+        """Coons patch. a and b run across, c and d run along, sharing corners."""
+        A, B, C, D = (np.array([p[:2] for p in e], float) for e in (a, b, c, d))
+        m, n, out = len(C)-1, len(A)-1, []
+        for i in range(m+1):
+            v, row = i/m, []
+            for j in range(n+1):
+                u = j/n
+                row.append((1-v)*A[j]+v*B[j]+(1-u)*C[i]+u*D[i]-((1-u)*(1-v)*A[0]+u*(1-v)*A[-1]+(1-u)*v*B[0]+u*v*B[-1]))
+            out.append(row)
+        return out
+
+    def upper(self):
+        F, K = self.F, self.K
+        E = self.grids['lower'][-1]
+        kE = self.NC+1                              # column where the hood meets the pillar base
+        # Hood
+        (cs, cz), (ks, kx, kz) = F['cowl']['center'], F['cowl']['corner']
+        arc = lambda c, k, x, n: [(c+(k-c)*(j/n)**2, x*j/n) for j in range(n+1)]
+        cowl = arc(cs, ks, kx, K)
+        side = [p[:2] for p in E[K:kE+1]]
+        n = len(side)-1
+        side_in = side[:-1]+[cowl[-1]]
+        s0 = E[0][0]
+        center = [(s0+(cs-s0)*(i/n)**1.15, 0) for i in range(n+1)]
+        xe = np.array([p[:2] for p in E[:kE+1]])
+        zc = self.profile
+
+        def hood_z(s, x):
+            u = min(1, x/max(1e-6, np.interp(s, xe[:, 0], xe[:, 1])))
+            e = self.edge(s)
+            return e+(max(zc(s), e)-e)*(1-u**F['hood_crown'])
+        g = self.patch([p[:2] for p in E[:K+1]], cowl, center, side_in)
+        hood = [[(s, x, hood_z(s, x)) for s, x in map(tuple, r)] for r in g]
+        hood[0] = E[:K+1]
+        for i in range(n):
+            hood[i][-1] = E[K+i]
+        for j, (s, x) in enumerate(cowl):
+            hood[-1][j] = (s, x, cz+(kz-cz)*(j/K)**2)
+        self.grids['hood'] = hood
+        # Shoulder between the body edge and the glasshouse
+        last = len(E)-1
+        kR = last-K                                 # column of the rear glass corner
+        bz, rz = F['backlight']['center'][1], F['backlight']['corner'][2]
+        xy = np.array([p[:2] for p in E])
+
+        def inset(c):
+            """Body edge moved inwards. The glasshouse stands on this line, so it can never overhang the body."""
+            t = xy[min(c+1, last)]-xy[c-1] if c < last else np.array([0, -1.])
+            t = t/np.linalg.norm(t)
+            return xy[c]+np.array([t[1], -t[0]])*F['base_inset']
+        rs, base = inset(kR)[0], []
+        for c in range(kE, kR+1):
+            s, x = inset(c)
+            w0, w1 = max(0, 1-(c-kE)/2), max(0, 1-(kR-c)/4)
+            z = self.edge(E[c][0])+F['base_lift']
+            base.append((s*(1-w0)+ks*w0, x*(1-w0)+kx*w0, z*(1-w0)*(1-w1)+kz*w0+rz*w1))
+        back = [(*inset(c), bz+(rz-bz)*((last-c)/K)**2) for c in range(kR, last+1)]
+        back = [(s, x if i < K else 0.0, z) for i, (s, x, z) in enumerate(back)]
+        inner = base[:-1]+back
+        self.grids['shoulder'] = [E[kE:], inner]
+        self.grids['fillet'] = [[E[kE-1], E[kE-1]], [E[kE], inner[0]]]
+        # Roof
+        rail, zr = curve(F['rail']), F['rail']
+        hc, (hs, hx) = F['header']['center'], F['header']['corner']
+        qc, (qs, qx) = F['rear_header']['center'], F['rear_header']['corner']
+        zc2 = curve(F['roof_z'])
+
+        def roof_z(s, x):
+            xr, z = rail(s)
+            return z+(zc2(s)-z)*(1-min(1, x/xr)**F['roof_crown'])
+        m = len(base)-1
+        rs_ = [hs+(qs-hs)*(p[0]-ks)/(rs-ks) for p in base]
+        rail_pts = [(s, rail(s)[0]) for s in rs_]
+        cen = [(hc+(qc-hc)*(s-hs)/(qs-hs), 0) for s in rs_]
+        g = self.patch(arc(hc, hs, hx, K), arc(qc, qs, qx, K), cen, rail_pts)
+        roof = [[(s, x, roof_z(s, x)) for s, x in map(tuple, r)] for r in g]
+        self.grids['roof'] = roof
+        # Glasshouse walls
+        B = F['bulge']
+        self.grids['windscreen'] = self.loft(hood[-1], roof[0], [B['windscreen']]*K+[(B['windscreen']+B['side'])/2])
+        side_b = [B['side']]*(m+1)
+        side_b[0], side_b[-1] = (B['windscreen']+B['side'])/2, (B['backlight']+B['side'])/2
+        self.grids['side'] = self.loft(base, [r[-1] for r in roof], side_b)
+        self.grids['backlight'] = self.loft(back, roof[-1][::-1], [side_b[-1]]+[B['backlight']]*K)
+        for g, j in (('windscreen', 0), ('backlight', -1)):     # the centre line stays on the centre plane
+            for r in self.grids[g]:
+                r[j] = (r[j][0], 0.0, r[j][2])
+        # One shared column on each pillar
+        for i in range(len(self.grids['side'])):
+            for a, b, ia, ib in (('windscreen', 'side', -1, 0), ('side', 'backlight', -1, 0)):
+                p = tuple((np.array(self.grids[a][i][ia])+np.array(self.grids[b][i][ib]))/2)
+                self.grids[a][i][ia] = self.grids[b][i][ib] = p
+
+    @staticmethod
+    def loft(a, b, bulge, rows=(0, .33, .67, 1)):
+        a, b, out = np.array(a, float), np.array(b, float), []
+        for t in rows:
+            row = []
+            for i in range(len(a)):
+                tan = a[min(i+1, len(a)-1)]-a[max(i-1, 0)]
+                n = np.cross(b[i]-a[i], tan)
+                n /= np.linalg.norm(n)
+                mid = (a[i]+b[i])/2-np.array([2.9, 0, .9])
+                if n @ mid < 0:
+                    n = -n
+                row.append(tuple(a[i]+(b[i]-a[i])*t+n*bulge[i]*4*t*(1-t)))
+            out.append(row)
+        return out
+
+    def triangles(self):
+        """Triangles with smooth normals. Normals join across grids of the same group."""
+        group = {'lower': 0, 'hood': 0, 'shoulder': 0, 'fillet': 0, 'roof': 1, 'side': 1, 'windscreen': 1, 'backlight': 1}
+        tris, acc = [], {}
+        key = lambda g, p: (g, *(round(c, 5) for c in p))
+        for name, g in self.grids.items():
+            for i in range(len(g)-1):
+                for j in range(len(g[0])-1):
+                    q = [np.array(p, float) for p in (g[i][j], g[i][j+1], g[i+1][j+1], g[i+1][j])]
+                    flip = np.linalg.norm(q[0]-q[2]) > np.linalg.norm(q[1]-q[3])
+                    for ids in (((0, 1, 3), (1, 2, 3)) if flip else ((0, 1, 2), (0, 2, 3))):
+                        P = [q[k] for k in ids]
+                        n = np.cross(P[1]-P[0], P[2]-P[0])
+                        if np.linalg.norm(n) < 1e-9:
+                            continue
+                        mid = sum(P)/3
+                        core = np.array([min(max(mid[0], .9), 3.5), 0, .55 if name == 'lower' else .7])
+                        if n @ (mid-core) < 0:
+                            P, n = P[::-1], -n
+                        tris.append({'P': P, 'n': n/np.linalg.norm(n), 'grid': name, 'col': j, 'tag': set()})
+                        for k, p in enumerate(P):
+                            e1, e2 = P[(k+1) % 3]-p, P[(k+2) % 3]-p
+                            ang = math.acos(np.clip(e1 @ e2/np.linalg.norm(e1)/np.linalg.norm(e2), -1, 1))
+                            kk = key(group[name], p)
+                            acc[kk] = acc.get(kk, 0)+n/np.linalg.norm(n)*ang
+        ease = lambda k: (lambda k: k*k*(3-2*k))(min(max(k, 0), 1))
+        for t in tris:
+            N = []
+            for p in t['P']:
+                own = group[t['grid']]
+                v = acc[key(own, p)].copy()
+                other = acc.get(key(1-own, p))
+                if other is not None:       # the rear pillar flows into the haunch without a crease
+                    v += other*ease((p[0]-3.3)/.4)*ease((p[1]-.5)/.1)
+                if abs(p[1]) < 1e-6:
+                    v[1] = 0            # the mirrored half continues the surface
+                N.append(v/np.linalg.norm(v))
+            t['N'] = N
+        return tris
+
+
+def inside(p, poly):
+    c, n = False, len(poly)
+    for i in range(n):
+        (x1, y1), (x2, y2) = poly[i], poly[i-1]
+        if (y1 > p[1]) != (y2 > p[1]) and p[0] < (x2-x1)*(p[1]-y1)/(y2-y1)+x1:
+            c = not c
+    return c
+
+
+def cut(tris, poly, proj, use, tag):
+    """Split the triangles accepted by use along a drawn outline and tag the inside."""
+    out, m = [], len(poly)
+    for t in tris:
+        if not use(t):
+            out.append(t)
+            continue
+        T = [proj(p) for p in t['P']]
+        area = (T[1][0]-T[0][0])*(T[2][1]-T[0][1])-(T[2][0]-T[0][0])*(T[1][1]-T[0][1])
+        if abs(area) < 1e-9:
+            out.append(t)
+            continue
+        bary = lambda p: ((lambda b, c: (1-b-c, b, c))(((p[0]-T[0][0])*(T[2][1]-T[0][1])-(T[2][0]-T[0][0])*(p[1]-T[0][1]))/area,
+                                                     ((T[1][0]-T[0][0])*(p[1]-T[0][1])-(p[0]-T[0][0])*(T[1][1]-T[0][1]))/area))
+        V, S = [Vector(p) for p in T], [(0, 1), (1, 2), (2, 0)]
+        for i in range(m):
+            a, b = bary(poly[i]), bary(poly[(i+1) % m])
+            lo, hi = 0, 1
+            for u, v in zip(a, b):
+                if u < 0 and v < 0:
+                    lo = 2
+                    break
+                if u < 0:
+                    lo = max(lo, u/(u-v))
+                elif v < 0:
+                    hi = min(hi, u/(u-v))
+            if hi-lo < 1e-5:
+                continue
+            p, q = poly[i], poly[(i+1) % m]
+            V += [Vector((p[0]+(q[0]-p[0])*k, p[1]+(q[1]-p[1])*k)) for k in (lo, hi)]
+            S.append((len(V)-2, len(V)-1))
+        if len(S) == 3:
+            c = tuple(sum(p[k] for p in T)/3 for k in (0, 1))
+            out.append({**t, 'tag': t['tag'] | {tag}} if inside(c, poly) else t)
+            continue
+        vs, _, fs, *_ = delaunay_2d_cdt(V, S, [], 0, 2e-4)
+        for f in fs:
+            w = [bary(vs[k]) for k in f]
+            P = [sum(b*p for b, p in zip(k, t['P'])) for k in w]
+            n = np.cross(P[1]-P[0], P[2]-P[0])
+            side = max(np.linalg.norm(P[k]-P[k-1]) for k in range(len(P)))
+            if np.linalg.norm(n) < side*3e-4:      # needle along an edge, its neighbours already meet there
+                continue
+            if n @ t['n'] < 0:
+                P, w = P[::-1], w[::-1]
+            N = [sum(b*p for b, p in zip(k, t['N'])) for k in w]
+            c = tuple(sum(vs[k][j] for k in f)/3 for j in (0, 1))
+            out.append({**t, 'P': P, 'N': [v/np.linalg.norm(v) for v in N], 'tag': t['tag'] | ({tag} if inside(c, poly) else set())})
+    return out
