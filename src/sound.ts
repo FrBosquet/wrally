@@ -16,6 +16,9 @@ const TRUNK = 1.6, RUSTLE = 1.1
 const DOOR = 1.3, STARTER = .4
 // Engine bus lift over the tyres and wind.
 const PRESENCE = 1
+// High-pass cutoff for the music, in Hz: below hearing on track, and high
+// enough behind a menu to take out the bass and the body.
+const OPEN = 10, THIN = 700
 // Camera direction from the car: behind is 1 from the rear, -1 from the
 // front. Side is 1 when the camera is off the car's right flank.
 export type View = {behind:number,side:number}
@@ -612,7 +615,7 @@ export function drivingAudio() {
   // The song that comes in with the engine. Streamed, because three minutes of
   // decoded audio would hold some 70 MB.
   const box = jukebox()
-  let theme:HTMLAudioElement|undefined, themeLevel:GainNode|undefined
+  let theme:HTMLAudioElement|undefined, themeLevel:GainNode|undefined, themeFilter:BiquadFilterNode|undefined, thinned = false
   // Whether the engine has caught, which is the theme's cue.
   let cued = false
   function playTheme() {
@@ -638,7 +641,10 @@ export function drivingAudio() {
       // Past the mix, so its peaks do not push the engine into the ceiling.
       themeLevel = context.createGain()
       themeLevel.gain.value = music/100
-      context.createMediaElementSource(theme).connect(themeLevel).connect(context.destination)
+      themeFilter = context.createBiquadFilter()
+      themeFilter.type = 'highpass'
+      themeFilter.frequency.value = thinned ? THIN : OPEN
+      context.createMediaElementSource(theme).connect(themeFilter).connect(themeLevel).connect(context.destination)
     }
     if(context.state!=='running') void context.resume()
     playTheme()
@@ -657,6 +663,12 @@ export function drivingAudio() {
   })
   return {
     get active() { return context?.state==='running' },
+    // Thin the music out behind a menu and bring it back on track.
+    thinMusic(value:boolean) {
+      if(thinned===value) return
+      thinned = value
+      if(context) themeFilter?.frequency.setTargetAtTime(value ? THIN : OPEN,context.currentTime,.12)
+    },
     volume(m:number,w:number,level:number) {
       motor = m
       wheels = w

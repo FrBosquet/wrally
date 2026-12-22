@@ -1,4 +1,5 @@
-- 2026-12-22 Add a jukebox that starts on a random song and plays them all in turn
+- 2026-12-22 Thin the music out with a high-pass filter behind the menus
+- 2026-12-22 `5d8896d` Add a jukebox that starts on a random song and plays them all in turn
 - 2026-12-22 `85e42bb` Detune the Impero engines to realistic 1986 figures
 - 2026-12-22 `81074d9` Stop the car skills when a body type has no template
 - 2026-12-22 `1c89d20` Add skills to design and model game cars from one drawing file

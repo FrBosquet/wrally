@@ -204,6 +204,7 @@ renderer.setAnimationLoop(time => {
   const pad = gamepad()
   for(const press of readPresses(pad,time)) pressPad(press)
   const paused = menu()
+  audio.thinMusic(!!paused)
   quality.frame(time,!!paused)
   const elapsed = Math.min(.1,advance(time)/1000)
   pending += elapsed
