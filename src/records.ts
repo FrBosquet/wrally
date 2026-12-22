@@ -28,6 +28,15 @@ export const recordMigrations:Migration[] = [
       delete best[old]
     }
     return {...value,best}
+  },
+  // 2 → 3: drop the Impero laps set before its engines were detuned to 1986 levels.
+  value=>{
+    if(!isObject(value.best)) return value
+    const best = {...value.best}
+    for(const surface of ['gravel','asphalt'] as const) {
+      for(const id of ['impero-2.0','impero-2.8','impero-rs']) delete best[recordKey(surface,id)]
+    }
+    return {...value,best}
   }
 ]
 export const recordsVersion = recordMigrations.length+1

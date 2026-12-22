@@ -43,7 +43,7 @@ test('missing or malformed data reads as no records instead of throwing',()=>{
 })
 
 test('invalid entries are dropped one by one',()=>{
-  const stored = {version:1,best:{
+  const stored = {version:recordsVersion,best:{
     'gravel/impero-2.0':{ms:62000,date,extra:true},
     'gravel/impero-2.8':{ms:'62000',date},
     'gravel/impero-rs':{ms:62000.5,date},
@@ -116,4 +116,14 @@ test('the Crusader rename preserves the best lap per surface',()=>{
   const lap = {ms:62000,date}, faster = {ms:61000,date}
   const best = {'gravel/crusader-3.2':lap,'asphalt/crusader-3.2':lap,'asphalt/crusader-rpv':faster}
   assert.deepEqual(readRecords({version:1,best}),{'gravel/crusader-rpv':lap,'asphalt/crusader-rpv':faster})
+})
+
+test('Impero laps set with the old engines are dropped, later ones are kept',()=>{
+  const lap = {ms:62000,date}
+  const best = {'gravel/impero-2.0':lap,'asphalt/impero-2.8':lap,'gravel/impero-rs':lap,'asphalt/impero-rs':lap,
+    'gravel/crusader-rpv':lap,'asphalt/scola-1.4t':lap}
+  const others = {'gravel/crusader-rpv':lap,'asphalt/scola-1.4t':lap}
+  assert.deepEqual(readRecords({version:1,best}),others)
+  assert.deepEqual(readRecords({version:2,best}),others)
+  assert.deepEqual(readRecords({version:3,best}),best)
 })

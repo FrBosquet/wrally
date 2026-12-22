@@ -7,10 +7,13 @@ export type Engine = {
   id:EngineId, name:string, cylinders:number, torque:number, peak:number, width:number,
   boost:number
 }
+// The first three are the 1986 Impero engines, sized after period cars: the BMW 320i
+// (129 PS, 164 Nm), the BMW 528i (184 PS, 240 Nm) and the Ford Sierra RS Cosworth
+// (204 PS, 276 Nm). Turbo torque is before boost.
 export const engines:Record<EngineId,Engine> = {
-  i4:{id:'i4',name:'I4 2.0',cylinders:4,torque:235,peak:4500,width:5600,boost:0},
-  i6:{id:'i6',name:'I6 2.8',cylinders:6,torque:310,peak:4000,width:6100,boost:0},
-  turbo:{id:'turbo',name:'I4 2.0 Turbo',cylinders:4,torque:215,peak:4300,width:5600,boost:.72},
+  i4:{id:'i4',name:'I4 2.0',cylinders:4,torque:170,peak:4300,width:4550,boost:0},
+  i6:{id:'i6',name:'I6 2.8',cylinders:6,torque:240,peak:4200,width:5500,boost:0},
+  turbo:{id:'turbo',name:'I4 2.0 Turbo',cylinders:4,torque:160.5,peak:4500,width:4050,boost:.72},
   v6:{id:'v6',name:'V6 3.2',cylinders:6,torque:349,peak:4700,width:6200,boost:0},
   turbo14:{id:'turbo14',name:'I4 1.4 Turbo',cylinders:4,torque:125.2,peak:3300,width:5340,boost:.6}
 }

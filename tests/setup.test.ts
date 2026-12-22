@@ -43,12 +43,12 @@ test('the same car grips best on the surface its tyres are made for',()=>{
   }
 })
 
-test('the RS wins on gravel and the road cars win on asphalt',()=>{
+test('the RS wins on gravel and the 2.8 edges it on asphalt',()=>{
   const times = (paved:boolean) => [base,six,rs].map(model => sprint(setupFor(model,paved)))
   const [gravel20,gravel28,gravelRs] = times(false)
   assert.ok(gravelRs<gravel20-2 && gravelRs<gravel28-2)
   const [road20,road28,roadRs] = times(true)
-  assert.ok(road20<roadRs && road28<roadRs)
+  assert.ok(road28<roadRs && roadRs<road20)
 })
 
 test('each surface keeps the baseline car for its matching tyre',()=>{

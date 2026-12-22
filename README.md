@@ -82,9 +82,9 @@ Choose **Ir al garaje** in the pause menu, or press **M** on track, to choose a 
 
 | Model | Engine | Peak torque | Peak power | Mass | Tyres | Exhaust | Dashboard | Looks |
 | --- | --- | ---: | ---: | ---: | --- | --- | --- | --- |
-| Impero 2.0 | 2.0 I4 | 235 Nm | 190 CV | 1,050 kg | Road | Left, 114 mm | Analog | Red, silver rims, narrow production body |
-| Impero 2.8 | 2.8 I6 | 310 Nm | 239 CV | 1,190 kg | Road | Both sides, 100 mm | Analog | Dark green, light silver rims, wheel-arch flares and sills |
-| Impero RS | 2.0 I4 Turbo | 370 Nm | 290 CV | 1,090 kg | Dirt | Left, 130 mm | Digital | Cream, flares, spoiler, red mudflaps and roll cage |
+| Impero 2.0 | 2.0 I4 | 170 Nm | 125 CV | 1,050 kg | Road | Left, 114 mm | Analog | Red, silver rims, narrow production body |
+| Impero 2.8 | 2.8 I6 | 240 Nm | 184 CV | 1,190 kg | Road | Both sides, 100 mm | Analog | Dark green, light silver rims, wheel-arch flares and sills |
+| Impero RS | 2.0 I4 Turbo | 276 Nm | 204 CV | 1,090 kg | Dirt | Left, 130 mm | Digital | Cream, flares, spoiler, red mudflaps and roll cage |
 | Crusader RPV | 3.2 V6 | 349 Nm | 300 CV | 1,500 kg | Sport | Both sides, 124 mm | White analog | Blue with silver rims |
 | Scola 1.4T | 1.4 I4 Turbo | 200 Nm | 130 CV | 1,250 kg | Road | Both sides, 90 mm | Digital | Teal with silver rims |
 
@@ -100,7 +100,7 @@ RSTD sends progressively more of the front axle torque to the outside wheel as t
 
 The Impero versions use JSON specs in [the Impero specs folder](cars/mcmillan/1986%20Impero/specs/) (`impero-2.0.json`, `impero-2.8.json`, `impero-rs.json`) with an `id` that matches the file name, the display `name`, a Spanish `description` for the garage, the `engine` it uses from the [engine catalogue](src/engines.ts), its `exhaust` (`layout` of `left`, `right` or `dual`, and `diameter` from 80 to 140 mm), its `dashboard` (`analog`, `analog-white` or `digital`), its `tyres` (`road` or `dirt`), its `chassis` and its `look`: `paint` and `rims` colours and a `kit` list with any of `flares`, `spoiler`, `mudflaps` and `cage`. All Impero versions share one GLB. The game tints it and hides the parts a model lacks; without `flares` it also narrows the bumpers and brings the wheels in to fit the narrow body. This is visual only: the simulated track is the same. [models.ts](src/models.ts) imports the files, validates them and lists them in garage order. Unknown fields are rejected, so a new trait gets a typed field there when a model first needs it. To add a model, add its spec file and its import in models.ts. `npm test` fails if the two disagree.
 
-The engine presets drive both the chart and simulation, and the sound follows the model's engine. The turbo curve assumes steady full throttle. Boost builds from 1,750 to 3,500 rpm with a 0.32 s spool time constant and decays faster on lift. All of them share the gearbox. The exhaust is fixed per model. It changes the sound and the looks, not the power. The outlet side pans the exhaust sound, and wider pipes sound louder and darker.
+The Impero engines are sized after 1986 road cars: the 2.0 after the BMW 320i, the 2.8 after the BMW 528i and the RS after the Ford Sierra RS Cosworth. The engine presets drive both the chart and simulation, and the sound follows the model's engine. The turbo curve assumes steady full throttle. Boost builds from 1,750 to 3,500 rpm with a 0.32 s spool time constant and decays faster on lift. All of them share the gearbox. The exhaust is fixed per model. It changes the sound and the looks, not the power. The outlet side pans the exhaust sound, and wider pipes sound louder and darker.
 
 `chassis` sets the mass in kg, the share of it on the front axle, the centre of gravity height in metres, and the spring and damper rates as multiples of the baseline car. The 2.0 is soft and rolls most, the 2.8 is stiff, heavy and nose-heavy, and the RS is strongly damped with more weight over the driven wheels. `setupFor` in [vehicle.ts](src/vehicle.ts) combines them with the surface. The drawn Impero axles keep the baseline weight split, so they can sit up to 8 cm from the simulated ones.
 
@@ -108,9 +108,9 @@ Tyres decide where each car is quick. Road tyres have the full 1.28 grip on asph
 
 | Model | Gravel | Asphalt |
 | --- | ---: | ---: |
-| Impero 2.0 | 9.8 s | 5.8 s |
-| Impero 2.8 | 10.6 s | 5.9 s |
-| Impero RS | 7.0 s | 6.4 s |
+| Impero 2.0 | 10.2 s | 7.8 s |
+| Impero 2.8 | 10.6 s | 6.5 s |
+| Impero RS | 7.0 s | 6.6 s |
 | Crusader RPV | 8.2 s | 5.4 s |
 | Scola 1.4T | 10.9 s | 9.5 s |
 
@@ -122,9 +122,9 @@ The figures in this section are for the baseline car that the models adjust.
 
 The 1,050 kg rear-drive prototype uses a 2.48 m wheelbase, 1.64 m track and 630 mm tyres. The visible McMillan Impero retains its authored 2.58 m wheelbase, with each axle 5 cm farther from the midpoint than its simulated counterpart.
 
-The default 2.0 I4 delivers 235 Nm at 4,500 rpm and peak power is approximately 190 metric hp at 6,564 rpm. The five-speed automatic uses a 4.15 final drive. Driven wheel speed determines engine rpm with a simplified launch floor. The shift logic limits the influence of wheelspin. Each shift opens the clutch for 150 ms by default. Set **Tiempo de cambio** from 50 to 400 ms in the pause menu. No drive torque reaches the wheels while engine speed moves to the new ratio. Reverse uses a separate force curve.
+The default 2.0 I4 delivers 170 Nm at 4,300 rpm and peak power is approximately 125 metric hp at 5,859 rpm. The five-speed automatic uses a 4.15 final drive. Driven wheel speed determines engine rpm with a simplified launch floor. The shift logic limits the influence of wheelspin. Each shift opens the clutch for 150 ms by default. Set **Tiempo de cambio** from 50 to 400 ms in the pause menu. No drive torque reaches the wheels while engine speed moves to the new ratio. Reverse uses a separate force curve.
 
-The straight gravel test in `npm test` runs without corners or track boundaries. The baseline reaches 100 km/h in 7.26 seconds and 182 km/h in fifth. The HUD shows speed, gear and rpm rounded to the nearest 50. The tachometer turns red at 6,500 rpm.
+The straight gravel test in `npm test` runs without corners or track boundaries. The baseline reaches 100 km/h in 8.62 seconds and 157 km/h in fifth. The HUD shows speed, gear and rpm rounded to the nearest 50. The tachometer turns red at 6,500 rpm.
 
 ## Braking and gamepads
 
@@ -180,7 +180,7 @@ Records share the `wrally` database (version 1) and its `preferences` object sto
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "best": {
     "gravel/impero-2.0": {"ms": 61234, "date": "2026-12-18T10:00:00.000Z"},
     "asphalt/impero-rs": {"ms": 51890, "date": "2026-12-18T10:12:41.512Z"}
@@ -188,7 +188,7 @@ Records share the `wrally` database (version 1) and its `preferences` object sto
 }
 ```
 
-Keys are `<surface>/<model>`, with `gravel` or `asphalt` and a model id from [models.ts](src/models.ts). `ms` is the lap time in whole milliseconds and `date` is when it was set, as an ISO 8601 string. [Records.ts](src/records.ts) holds the pure logic: keys, comparison, validation and migration. Invalid entries are dropped on load, and anything unreadable loads as no records. A value whose `version` is newer than the game understands is neither shown nor overwritten until the driver clears the records. To change the format, append a migration step to `recordMigrations`, which raises the version. [Record-store.ts](src/record-store.ts) reads and writes the value; each save reads and writes in one transaction, so a better time set in another tab is kept.
+Keys are `<surface>/<model>`, with `gravel` or `asphalt` and a model id from [models.ts](src/models.ts). `ms` is the lap time in whole milliseconds and `date` is when it was set, as an ISO 8601 string. [Records.ts](src/records.ts) holds the pure logic: keys, comparison, validation and migration. Invalid entries are dropped on load, and anything unreadable loads as no records. A value whose `version` is newer than the game understands is neither shown nor overwritten until the driver clears the records. To change the format, append a migration step to `recordMigrations`, which raises the version. Version 3 dropped the Impero laps set before its engines were detuned to 1986 levels. [Record-store.ts](src/record-store.ts) reads and writes the value; each save reads and writes in one transaction, so a better time set in another tab is kept.
 
 ## Regenerating the car
 

@@ -118,20 +118,24 @@ function angle(c:Vehicle) {
     c.vx*Math.sin(c.yaw)-c.vz*Math.cos(c.yaw))*180/Math.PI
 }
 
+// Slide recovery is tested with more power than the default 2.0 has, enough to
+// break the rear loose on throttle alone at 67 km/h.
+const strong:Setup = {...gravel,engine:{...gravel.engine,torque:235,peak:4500,width:5600}}
+
 test('throttle sustains a slide and opposite lock catches it in either direction', () => {
   for(const direction of [1,-1]) {
     // About 67 km/h in second gear before turning in.
-    const entry = manoeuvre(manoeuvre(stationary(),4.6,1,0),.75,0,direction)
-    const lift = manoeuvre({...entry},.6,0,0)
-    const half = manoeuvre({...entry},.6,.5,0)
-    const power = manoeuvre({...entry},.6,1,0)
-    const caught = manoeuvre({...entry},.6,1,-.45*direction)
+    const entry = manoeuvre(manoeuvre(stationary(),4.6,1,0,strong),.75,0,direction,strong)
+    const lift = manoeuvre({...entry},.6,0,0,strong)
+    const half = manoeuvre({...entry},.6,.5,0,strong)
+    const power = manoeuvre({...entry},.6,1,0,strong)
+    const caught = manoeuvre({...entry},.6,1,-.45*direction,strong)
     const drift = (c:Vehicle) => -direction*angle(c)
     assert.ok(drift(entry)>4 && drift(lift)<drift(half))
     assert.ok(drift(half)<drift(power) && drift(power)>15 && drift(power)<30)
     assert.ok(drift(caught)>0 && drift(caught)<drift(power)/2)
     assert.ok(power.leftSlip>0 && power.rightSlip>0)
-    assert.ok(Math.abs(angle(manoeuvre(lift,.5,0,0)))<2)
+    assert.ok(Math.abs(angle(manoeuvre(lift,.5,0,0,strong)))<2)
   }
 })
 
@@ -162,24 +166,24 @@ test('short corrections settle under uninterrupted full throttle', () => {
 test('late opposite lock catches an established slide under power or braking', () => {
   for(const direction of [1,-1]) {
     // About 67 km/h in second gear before turning in.
-    const entry = manoeuvre(manoeuvre(stationary(),4.6,1,0),.75,0,direction)
+    const entry = manoeuvre(manoeuvre(stationary(),4.6,1,0,strong),.75,0,direction,strong)
     const drift = (c:Vehicle) => -direction*angle(c)
     for(const degrees of [20,32,45]) {
       for(let i=0;i<360 && drift(entry)<degrees;i++) {
-        integrate(entry,{throttle:1,steer:0,slide:false})
+        integrate(entry,{throttle:1,steer:0,slide:false},undefined,strong)
       }
       assert.ok(drift(entry)>=degrees && drift(entry)<degrees+1)
       for(const throttle of [1,0,-1]) {
         const c = {...entry}
         for(let i=0;i<216;i++) {
-          integrate(c,{throttle,steer:i<72 ? -direction : 0,slide:false})
+          integrate(c,{throttle,steer:i<72 ? -direction : 0,slide:false},undefined,strong)
           assert.ok(drift(c)<degrees+6 && drift(c)>-11)
           if(i===71) assert.ok(drift(c)<degrees-3)
         }
         assert.ok(Math.abs(angle(c))<8)
         if(throttle<0) assert.ok(speed(c)<speed(entry))
       }
-      const brakeOnly = manoeuvre({...entry},1,-1,0)
+      const brakeOnly = manoeuvre({...entry},1,-1,0,strong)
       assert.ok(drift(brakeOnly)<degrees+5)
     }
   }
@@ -210,7 +214,7 @@ test('each wheel crosses the shoulder independently on both sides', () => {
   assert.ok(Math.abs(speed(left)-speed(right))<.01)
 })
 
-test('gravel sprint reaches 100 km/h in 7–7.5 s and tops out in fifth', () => {
+test('gravel sprint reaches 100 km/h in 8.4–8.9 s and tops out in fifth', () => {
   const c = stationary()
   let sprint = 0
   const gears = new Set()
@@ -221,10 +225,10 @@ test('gravel sprint reaches 100 km/h in 7–7.5 s and tops out in fifth', () => 
     assert.ok(c.rpm>=gravel.idleRpm && c.rpm<=gravel.redline)
   }
   assert.deepEqual([...gears],[1,2,3,4,5])
-  assert.ok(sprint>=7 && sprint<=7.5)
-  assert.ok(speed(c)*3.6>=175 && speed(c)*3.6<=185 && c.gear===4)
-  assert.equal(torqueAt(4500),235)
-  assert.equal(Math.round(torqueAt(6564)*6564*Math.PI/30/735.5),190)
+  assert.ok(sprint>=8.4 && sprint<=8.9)
+  assert.ok(speed(c)*3.6>=150 && speed(c)*3.6<=160 && c.gear===4)
+  assert.equal(torqueAt(4300),170)
+  assert.equal(Math.round(torqueAt(5859)*5859*Math.PI/30/735.5),125)
   assert.equal(torqueAt(gravel.redline),0)
 })
 

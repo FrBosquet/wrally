@@ -7,7 +7,7 @@ import {Group,Vector3} from 'three'
 import {defined} from './helpers.ts'
 
 test('full-load charts use the drivetrain curve and metric horsepower',()=>{
-  for(const [engine,nm,cv] of [[engines.i4,235,190],[engines.i6,310,239],[engines.turbo,370,290],[engines.v6,349,300],[engines.turbo14,200,130]] as const) {
+  for(const [engine,nm,cv] of [[engines.i4,170,125],[engines.i6,240,184],[engines.turbo,276,204],[engines.v6,349,300],[engines.turbo14,200,130]] as const) {
     const data = curve(engine)
     assert.equal(data.torque,nm)
     assert.equal(data.power,cv)
@@ -31,17 +31,17 @@ test('turbo spools progressively and loses boost on lift',()=>{
   assert.ok(car.boost<.01)
 })
 
-test('higher output reduces the time to 160 km/h on both surfaces',()=>{
+test('higher output reduces the time to 140 km/h on both surfaces',()=>{
   for(const surface of [gravel,asphalt]) {
-    // The 1.4 is left out: it tops out below 160 km/h.
+    // The 2.0 tops out just above 155 km/h.
     const times = [engines.i4,engines.i6,engines.turbo].map(engine=>{
       const car = stationary()
       const setup = {...surface,engine}
       for(let i=1;i<=25/dt;i++) {
         integrate(car,{throttle:1,steer:0,slide:false},undefined,setup)
-        if(-car.vz*3.6>=160) return i*dt
+        if(-car.vz*3.6>=140) return i*dt
       }
-      assert.fail('Did not reach 160 km/h')
+      assert.fail('Did not reach 140 km/h')
     })
     assert.ok(times[0]>times[1] && times[1]>times[2])
   }
