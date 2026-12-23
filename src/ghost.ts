@@ -1,6 +1,6 @@
 // The ghost car: a recording of the session's best lap, replayed in step with
 // the lap being driven. Pure bookkeeping, no Three.js or DOM: scene.ts draws it.
-import { dt } from './drive.ts'
+import { dt } from './simulation.ts'
 import { forwardSpeed } from './frame.ts'
 import { teleportDistance } from './interpolation.ts'
 

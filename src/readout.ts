@@ -1,4 +1,4 @@
-import { inReverse, type Car } from './drive.ts'
+import { inReverse, type Car } from './simulation.ts'
 
 // Display rules for the instrument cluster, kept free of DOM access so they can be tested.
 

@@ -1,0 +1,154 @@
+import { integrate, stationary, gravel, gravity, dt, type Input, type Ground, type WheelGrass } from './vehicle.ts'
+import type { Contact } from './contact.ts'
+export { dt, type Input } from './vehicle.ts'
+
+export type Circuit = {
+  road: readonly {x:number,z:number}[]
+  sample(index:number):{x:number,z:number}
+  heading(index:number):number
+  halfWidth:number
+  shoulder:number
+  recoveryDistance:number
+  freeRoam?:boolean
+  roadAt?(x:number,z:number):{grass:number,paved:boolean}
+  grade(x:number,z:number):number
+  groundHeight(x:number,z:number):number
+  drivingHeight(x:number,z:number,offset:number):number
+  resolve(car:Car,contact?:Contact):void
+}
+
+export type Car = ReturnType<typeof stationary> & {
+  index:number,offset:number
+}
+export type Simulation = ReturnType<typeof createSimulation>
+
+export function speed(c:{vx:number,vz:number}) {
+  return Math.hypot(c.vx,c.vz)
+}
+// Lamps and instruments follow the selected gear, even in a sideways slide.
+export function inReverse(c:Car) {
+  return c.reverse
+}
+
+// Closed circuits use roughly one metre per sample, with an unwrapped lap index.
+export function createSimulation(circuit:Circuit) {
+  const {sample,heading,drivingHeight,grade,halfWidth,shoulder,resolve,recoveryDistance} = circuit
+  function start(index = 0) {
+    const {x,z} = sample(index)
+    return {...stationary(),x,z,y:drivingHeight(x,z,0),index,yaw:heading(index),offset:0}
+  }
+  // Distance to the centreline, projected onto nearby segments to avoid a
+  // scalloped edge between metre samples.
+  function centreDistance(index:number, x:number, z:number) {
+    let nearest = Infinity
+    for(let i=index-5;i<index+5;i++) {
+      const a = sample(i), b = sample(i+1)
+      const dx = b.x-a.x, dz = b.z-a.z
+      const t = Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz)))
+      nearest = Math.min(nearest,(x-a.x-t*dx)**2+(z-a.z-t*dz)**2)
+    }
+    return Math.sqrt(nearest)
+  }
+
+  // Grass fraction under each wheel: 0 on the road, 1 beyond the shoulder.
+  function wheelGrass(c:Car, setup=gravel):WheelGrass {
+    const s = Math.sin(c.yaw), k = Math.cos(c.yaw)
+    const half = setup.track/2
+    const rear = -setup.wheelbase*setup.frontWeight
+    const front = rear+setup.wheelbase
+    const paved = circuit.roadAt ? {frontLeft:false,frontRight:false,rearLeft:false,rearRight:false} : undefined
+    function grassAt(wheel:keyof NonNullable<WheelGrass['paved']>,forward:number, side:number) {
+      const x = c.x+forward*s+side*k
+      const z = c.z-forward*k+side*s
+      if(circuit.roadAt && paved) {
+        const surface = circuit.roadAt(x,z)
+        paved[wheel] = surface.paved
+        return surface.grass
+      }
+      return Math.max(0,Math.min(1,(centreDistance(c.index,x,z)-halfWidth)/shoulder))
+    }
+    const result:WheelGrass = {frontLeft:grassAt('frontLeft',front,-half),frontRight:grassAt('frontRight',front,half),
+      rearLeft:grassAt('rearLeft',rear,-half),rearRight:grassAt('rearRight',rear,half)}
+    if(paved) result.paved = paved
+    return result
+  }
+
+  // Height, gradient and curvature along the direction of travel. The 1.5 m
+  // reach matches the terrain grid, which smooths its facets off the road.
+  // Curvature follows the smooth landform so the verge lip cannot launch the car.
+  const reach = 1.5
+  function surface(c:Car) {
+    const at = (dx:number,dz:number) => drivingHeight(c.x+dx,c.z+dz,circuit.roadAt ? 0 : centreDistance(c.index,c.x+dx,c.z+dz))
+    const height = at(0,0)
+    const slopeX = (at(reach,0)-at(-reach,0))/(2*reach)
+    const slopeZ = (at(0,reach)-at(0,-reach))/(2*reach)
+    const travel = speed(c)
+    let bend = 0
+    if(travel>1) {
+      const dx = c.vx/travel*reach, dz = c.vz/travel*reach
+      bend = (grade(c.x+dx,c.z+dz)-2*grade(c.x,c.z)+grade(c.x-dx,c.z-dz))/reach**2
+    }
+    // Vertical speed and acceleration needed to keep the tyres on the surface.
+    return {height,slopeX,slopeZ,rise:slopeX*c.vx+slopeZ*c.vz,lift:travel*travel*bend}
+  }
+
+  const flight:Ground = {slopeX:0,slopeZ:0,load:0}
+  function step(c:Car, input:Input, setup=gravel, contact?:Contact) {
+    let ground = flight
+    if(!c.airborne) {
+      const below = surface(c)
+      // A crest that drops away faster than gravity launches the car.
+      const load = 1+below.lift/gravity
+      if(load<0) {
+        c.airborne = true
+        c.load = 0
+      } else {
+        c.load += (Math.min(2.5,load)-c.load)*Math.min(1,dt*30)
+        ground = {slopeX:below.slopeX,slopeZ:below.slopeZ,load:c.load}
+      }
+    }
+    integrate(c,input,wheelGrass(c,setup),setup,ground)
+
+    resolve(c,contact)
+
+    // Unwrapped progress keeps reverse crossings and recovery from adding laps.
+    let nearest = Infinity
+    const index = c.index
+    // In free roam the car can approach any part of the track across a field.
+    const first = circuit.freeRoam ? 0 : index-2
+    const end = circuit.freeRoam ? circuit.road.length : index+3
+    for (let i=first; i<end; i++) {
+      const p = sample(i)
+      const dist = (c.x-p.x)**2 + (c.z-p.z)**2
+      if (dist < nearest) {
+        c.index = i
+        nearest = dist
+      }
+    }
+    c.offset = Math.sqrt(nearest)
+    if (c.offset > recoveryDistance) {
+      Object.assign(c,start(c.index))
+      return
+    }
+
+    const below = surface(c)
+    const last = c.y
+    c.landing = 0
+    if(c.airborne) {
+      c.vy -= gravity*dt
+      c.y += c.vy*dt
+      if(c.y>below.height) return
+      // Touchdown compresses the suspension in proportion to the closing speed.
+      const impact = Math.max(0,below.rise-c.vy)
+      c.airborne = false
+      c.landing = impact
+      c.load = Math.min(2.5,Math.max(0,1+below.lift/gravity)+.3*impact)
+      if(contact && impact>1.2) contact.normal = Math.max(contact.normal,1.6*impact)
+    }
+    // Follow the heights themselves so a launch leaves at the speed the car was rising.
+    c.vy = (below.height-last)/dt
+    c.y = below.height
+  }
+
+  return {circuit,start,step,surface,wheelGrass}
+}

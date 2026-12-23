@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {Color,Group,Vector3,Mesh,MeshBasicMaterial,MeshStandardMaterial,Points,Scene,Texture,BufferGeometry,Float32BufferAttribute} from 'three'
 import type {Object3D,WebGLProgramParametersWithUniforms,WebGLRenderer} from 'three'
 import {imperoUrl,rigCar,lookRig,axleCentre,lensMask,lampTarget,lampLevel,brakeThreshold} from '../src/impero.ts'
-import {start,step,dt,speed} from '../src/drive.ts'
+import {coast,start,step,dt,speed} from '../src/drive.ts'
 import {createTrails} from '../src/trails.ts'
 import {models} from '../src/models.ts'
 import {defined,stub} from './helpers.ts'
@@ -136,7 +136,7 @@ test('A depth-only copy of each window hides the dust behind it, but not the gro
   model.add(...panes,paint,ghost)
   rigCar(model)
   const scene = new Scene()
-  createTrails(scene)
+  createTrails(scene,coast)
   const dust = defined(scene.children.find(part=>part instanceof Points))
   for(const glass of panes) {
     assert.equal(glass.material.depthWrite,false)

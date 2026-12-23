@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { gravel } from './vehicle.ts'
-import { inReverse, type Car } from './drive.ts'
+import { inReverse, type Car } from './simulation.ts'
 import type { CarModel, KitPart } from './models.ts'
 
 export const imperoUrl = new URL('../cars/rubens/1986 Impero/models/impero.glb',import.meta.url).href

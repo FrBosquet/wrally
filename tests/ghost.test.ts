@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { dt, heading, road, sample, speed, start, step } from '../src/drive.ts'
+import { coast, dt, heading, road, sample, speed, start, step } from '../src/drive.ts'
 import { lapSession } from '../src/laps.ts'
 import { ghostPose, ghostRecorder, sampleSteps, type GhostSource } from '../src/ghost.ts'
 import { defined } from './helpers.ts'
@@ -121,7 +121,7 @@ test('a lap longer than the buffer is never the ghost',() => {
 })
 
 test('a driven lap starts and ends the ghost on the chequered line',() => {
-  const laps = lapSession(), ghost = ghostRecorder(), car = start()
+  const laps = lapSession(coast.circuit), ghost = ghostRecorder(), car = start()
   const forwardX = Math.sin(heading(0)), forwardZ = -Math.cos(heading(0))
   for(let i=0;i<150/dt && laps.number<3;i++) {
     const p = sample(car.index+9)

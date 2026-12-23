@@ -1,6 +1,5 @@
 import * as T from 'three'
-import { type Car, speed, wheelGrass, sample } from './drive.ts'
-import { drivingHeight, grade } from './terrain.ts'
+import { type Car, speed, type Simulation } from './simulation.ts'
 import { dt, gravel } from './vehicle.ts'
 
 // Four wheels on grass at 30 m/s keep about 950 puffs and 80 clods alive, so
@@ -54,7 +53,8 @@ export function puffMaterial() {
 }
 
 // Two dynamic draws, with fixed memory even over many laps.
-export function createTrails(scene:T.Scene) {
+export function createTrails(scene:T.Scene,{wheelGrass,circuit}:Simulation) {
+  const {sample,drivingHeight,grade} = circuit
   const marks = new T.BufferGeometry()
   const vertices = new T.BufferAttribute(new Float32Array(segmentCount*12),3).setUsage(T.DynamicDrawUsage)
   const colors = new T.BufferAttribute(new Float32Array(segmentCount*16),4).setUsage(T.DynamicDrawUsage)
@@ -117,7 +117,7 @@ export function createTrails(scene:T.Scene) {
     }
   }
 
-  function tick(car:Car,paved:boolean,setup=gravel) {
+  function tick(car:Car,defaultPaved:boolean,setup=gravel) {
     const velocity = speed(car)
     const grass = wheelGrass(car,setup)
     const s = Math.sin(car.yaw), k = Math.cos(car.yaw)
@@ -130,6 +130,7 @@ export function createTrails(scene:T.Scene) {
       const arm = setup.wheelbase*(setup.frontWeight-Number(wheel.front))
       const side = wheel.side*setup.track/2
       const x = car.x-s*arm+k*side, z = car.z+k*arm+s*side
+      const paved = grass.paved?.[wheel.contact] ?? defaultPaved
       const outside = grass[wheel.contact]
       const loose = paved ? outside : 1
       // The verge is never paved, so a wheel on the grass throws earth in either mode.
@@ -142,7 +143,7 @@ export function createTrails(scene:T.Scene) {
         continue
       }
       const skid = clamp(Math.max((Math.abs(wheel.front ? car.frontSlip : car.rearSlip)-.095)*3.5,(slip-.18)*2))
-      const axle = sample(car.index+(wheel.front ? 1 : -1))
+      const axle = circuit.roadAt ? car : sample(car.index+(wheel.front ? 1 : -1))
       pos.set(x,drivingHeight(x,z,Math.hypot(axle.x-x,axle.z-z))+.021,z)
       const smoke = clamp((skid-.28)/.72)
       // Grass gives way at lower slip: rolling through it already churns earth.

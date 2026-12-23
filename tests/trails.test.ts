@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,Points,Scene,type BufferGeometry} from 'three'
 import {createTrails, dustColors, dustTint} from '../src/trails.ts'
-import {start, wheelGrass} from '../src/drive.ts'
+import {coast,start, wheelGrass} from '../src/drive.ts'
 import {grade} from '../src/terrain.ts'
 import {defined} from './helpers.ts'
 
@@ -22,7 +22,7 @@ function assertTint(tints:Attribute,i:number,colour:readonly number[]) {
 
 test('dust follows loose surfaces, paired skid marks follow the grade and clear on reset',()=>{
   const scene = new Scene()
-  const trails = createTrails(scene)
+  const trails = createTrails(scene,coast)
   const [tracks,plume] = drawn(scene)
   const car = start(144)
   car.vz = -18
@@ -59,7 +59,7 @@ test('dust follows loose surfaces, paired skid marks follow the grade and clear 
 for(const key of ['frontLeftSlip','frontRightSlip','leftSlip','rightSlip'] as const) {
   test(key+' alone produces one track and smoke on asphalt',()=>{
     const scene = new Scene()
-    const trails = createTrails(scene)
+    const trails = createTrails(scene,coast)
     const [tracks,plume] = drawn(scene)
     const car = start(144)
     car.vz = -18
@@ -77,7 +77,7 @@ for(const key of ['frontLeftSlip','frontRightSlip','leftSlip','rightSlip'] as co
 
 test('a spinning wheel can emit smoke without drawing a stationary streak',()=>{
   const scene = new Scene()
-  const trails = createTrails(scene)
+  const trails = createTrails(scene,coast)
   const car = start()
   car.frontRightSlip = 4
   for(let i=0;i<12;i++) trails.tick(car,true)
@@ -91,7 +91,7 @@ test('a spinning wheel can emit smoke without drawing a stationary streak',()=>{
 // With a zero stride the car keeps its place, and the grass under it.
 function drive(offset:number,paved:boolean,slip=0,stride=.15,budget=1,steps=8) {
   const scene = new Scene()
-  const trails = createTrails(scene)
+  const trails = createTrails(scene,coast)
   trails.setBudget(budget)
   const plume = drawn(scene)[1]
   const car = start(144)

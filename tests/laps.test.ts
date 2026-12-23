@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {dt,road,sample,speed,start,step} from '../src/drive.ts'
+import {coast,dt,road,sample,speed,start,step} from '../src/drive.ts'
 import {formatTime,lapSession} from '../src/laps.ts'
 import {defined} from './helpers.ts'
 
 test('timing starts on motion and uses the physical finish line',()=>{
-  const laps = lapSession(), car = start()
+  const laps = lapSession(coast.circuit), car = start()
   for(let i=0;i<120;i++) laps.tick(car)
   assert.equal(laps.elapsed,0)
   for(let i=0;i<120/dt && laps.number===1;i++) {
@@ -23,7 +23,7 @@ test('timing starts on motion and uses the physical finish line',()=>{
 })
 
 test('recovery and reversing across the same line cannot add another lap',()=>{
-  const laps = lapSession()
+  const laps = lapSession(coast.circuit)
   const n = road.length
   laps.tick({...start(n-1),vz:-5})
   laps.tick(start(n))
@@ -35,7 +35,7 @@ test('recovery and reversing across the same line cannot add another lap',()=>{
 })
 
 test('five completed rows keep the session record until beaten',()=>{
-  const laps = lapSession()
+  const laps = lapSession(coast.circuit)
   function finish(n:number,steps:number) {
     for(let i=0;i<steps;i++) laps.tick({...start(n*road.length-1),vz:-1})
     laps.tick({...start(n*road.length+1),vz:-1})

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Wrally · Demo track</title>
+  <title>Wrally</title>
   <style>
     body { margin:0; color:#fff9ed; font: bold 14px Arial,sans-serif; background:#262321 }
     canvas { display:block; cursor:grab; touch-action:none }
@@ -11,6 +11,12 @@
     aside,section { position:fixed; background:#18191ada; padding:12px 16px; border-left:5px solid #ff4624 }
     aside { top:4%; left:3%; text-transform:uppercase; letter-spacing:2px }
     #trackStatus { position:absolute; display:flex; gap:5px; top:calc(100% + 5px); left:-5px; font:700 12px monospace; letter-spacing:1px; white-space:nowrap; pointer-events:none }
+    #valleyMap { position:fixed; right:3%; top:4%; width:min(200px,24vw,33vh); pointer-events:none }
+    #valleyMap[hidden],body:has(#garage[open]) #valleyMap,.explore #settings .lapOnly,.explore #controlsHelp .lapOnly,body:not(.explore) #controlsHelp .exploreOnly { display:none }
+    #stageInfo { position:absolute; top:calc(100% + 35px); left:-5px; background:#18191aeb; padding:9px 13px; white-space:pre; font:700 15px/1.6 monospace; letter-spacing:0; color:#ffce80; border-left:5px solid #ff542c; pointer-events:none }
+    #stageInfo::first-line { color:#fff9ed; font-size:18px }
+    #stageBanner { position:fixed; top:26%; left:50%; transform:translateX(-50%); font:italic 900 clamp(34px,8vw,100px) Arial; text-shadow:0 4px 0 #fc491c,0 6px 15px #161412ba; pointer-events:none }
+    #stageInfo:empty,#stageBanner:empty { display:none }
     #timing { position:absolute; left:-5px; top:calc(100% + 35px); background:#18191ada; pointer-events:none; font:700 14px monospace; letter-spacing:0; width:182px }
     #timing > div,#timing li { display:flex; align-items:center; justify-content:space-between; padding:6px 10px; white-space:nowrap }
     #timing > div { font-size:17px }
@@ -25,6 +31,8 @@
     #lapHistory .best,#lapHistory .best span { color:#88ebd6 }
     #lapHistory .best { background:#79f1d514; box-shadow:inset 3px 0 #88ebd6 }
     @media(max-width:620px) {
+      #stageInfo { font-size:12px; padding:5px 8px }
+      #stageInfo::first-line { font-size:14px }
       #timing { width:151px; font-size:12px }
       #timing > div,#timing li { padding:5px }
       #timing > div { font-size:14px }
@@ -144,7 +152,6 @@
       background:radial-gradient(circle at 70% 30%,#3a3330,#1b1c1d 70%); transition:opacity .45s }
     #loading.done { opacity:0; pointer-events:none }
     #loading h1 { margin:0; font-style:italic; font-size:clamp(40px,8vw,96px); letter-spacing:-3px; line-height:1; border-left:8px solid #ff4624; padding-left:18px }
-    #loading h1 span { display:block; font-size:.28em; letter-spacing:4px; text-transform:uppercase; color:#ffb98a; margin-top:6px }
     #loading p { margin:0; font:italic bold 15px Arial,sans-serif; color:#fff9ed; min-height:1.2em }
     #loading .track { width:min(360px,70vw); height:6px; background:#ffffff26; overflow:hidden }
     #loadingBar { height:100%; background:#ff752d; transform:scaleX(.1); transform-origin:left; transition:transform .4s }
@@ -161,11 +168,11 @@
 </head>
 <body>
   <div id="loading" role="status" aria-live="polite" aria-busy="true">
-    <h1>WRALLY<span>Demo track</span></h1>
+    <h1>WRALLY</h1>
     <p id="loadingStage">Cargando…</p>
     <div class="track"><div id="loadingBar"></div></div>
   </div>
-  <aside><b>WRALLY</b> Demo track · <span id="lap">Vuelta 1</span>
+  <aside><b>WRALLY</b> <span id="trackName">Costa</span> · <span id="lap">Vuelta 1</span>
     <div id="trackStatus">
       <span id="gearHold" hidden>Marcha fija</span>
       <span id="fps">— FPS</span>
@@ -216,10 +223,12 @@
           <dt>Espacio</dt><dd>Freno de mano. Acelera y suéltalo para salir a altas revoluciones.</dd>
           <dt>Q / L1 / LB</dt><dd>Mantén pulsado para conservar la marcha.</dd>
           <dt>R</dt><dd>Volver a pista</dd>
-          <dt>Intro</dt><dd>Reiniciar</dd>
+          <dt class="lapOnly">Intro</dt><dd class="lapOnly">Reiniciar</dd>
+          <dt class="exploreOnly">Intro / Start</dt><dd class="exploreOnly">Iniciar tramo en la salida</dd>
+          <dt class="exploreOnly">B</dt><dd class="exploreOnly">Mapa y límites de zonas</dd>
           <dt>Esc</dt><dd>Pausa y opciones</dd>
           <dt>M</dt><dd>Garaje</dd>
-          <dt>T</dt><dd>Tierra / asfalto</dd>
+          <dt class="lapOnly">T</dt><dd class="lapOnly">Tierra / asfalto</dd>
           <dt>Arrastrar</dt><dd>Girar la cámara</dd>
         </dl>
         <div id="pad" hidden>
@@ -230,8 +239,8 @@
       <p id="pausePad" hidden><span>Mando</span> Cruceta o stick izq. moverse y ajustar · A / ✕ aceptar · B / ○ volver</p>
     </div>
     <form id="settings" aria-label="Opciones">
-    <h3>Superficie</h3>
-    <div class="modes" role="group" aria-label="Superficie de pista">
+    <h3 class="lapOnly">Superficie</h3>
+    <div class="modes lapOnly" role="group" aria-label="Superficie de pista">
       <button type="button" id="gravel" aria-pressed="true">Tierra</button>
       <button type="button" id="asphalt" aria-pressed="false">Asfalto</button>
     </div>
@@ -261,8 +270,8 @@
       <em>Golpes, aterrizajes, roces y ABS.</em>
       <input id="vibration" type="range" value="80">
     </label>
-    <h3>Carrera</h3>
-    <label><input id="ghost" type="checkbox" checked> Coche fantasma
+    <h3 class="lapOnly">Carrera</h3>
+    <label class="lapOnly"><input id="ghost" type="checkbox" checked> Coche fantasma
       <em>Repite tu mejor vuelta de la sesión.</em>
     </label>
     <h3 id="equipmentTitle">Equipamiento</h3>

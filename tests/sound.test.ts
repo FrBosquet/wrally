@@ -1,15 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {start,halfWidth} from '../src/drive.ts'
+import {coast,start,halfWidth} from '../src/drive.ts'
 import {tyreSound} from '../src/sound.ts'
 
 test('tyres stay quiet at rest and roll without squealing on a straight',()=>{
   const car = start()
   car.frontSlip = .3
-  assert.deepEqual(tyreSound(car,true),{roll:0,loose:0,grass:0,dirt:0,squeal:0})
+  assert.deepEqual(tyreSound(car,true,coast.wheelGrass),{roll:0,loose:0,grass:0,dirt:0,squeal:0})
   car.frontSlip = 0
   car.vz = -14
-  assert.deepEqual(tyreSound(car,false),{roll:.5,loose:1,grass:0,dirt:0,squeal:0})
+  assert.deepEqual(tyreSound(car,false,coast.wheelGrass),{roll:.5,loose:1,grass:0,dirt:0,squeal:0})
 })
 
 test('all four wheels respond to spin and lock on each surface',()=>{
@@ -18,8 +18,8 @@ test('all four wheels respond to spin and lock on each surface',()=>{
     car.vz = -16
     for(const slip of [-1,1]) {
       car[key] = slip
-      assert.equal(tyreSound(car,true).squeal,.5)
-      assert.equal(tyreSound(car,false).dirt,.5)
+      assert.equal(tyreSound(car,true,coast.wheelGrass).squeal,.5)
+      assert.equal(tyreSound(car,false,coast.wheelGrass).dirt,.5)
     }
   }
 })
@@ -29,7 +29,7 @@ test('a slide over the asphalt edge mixes gravel and rubber',()=>{
   car.x += halfWidth
   car.vz = -20
   car.rearSlip = .5
-  const mix = tyreSound(car,true)
+  const mix = tyreSound(car,true,coast.wheelGrass)
   assert.equal(mix.loose,.5)
   assert.equal(mix.grass,.5)
   assert.equal(mix.squeal,.5)

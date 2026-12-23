@@ -2,7 +2,7 @@ import { Euler, Quaternion, Vector3 } from 'three'
 import { road, sample, heading } from './course.ts'
 import { drivingHeight, verge } from './terrain.ts'
 import { gravel, gravity, dt } from './vehicle.ts'
-import type { Car } from './drive.ts'
+import type { Car } from './simulation.ts'
 
 // Roadside marker posts: a white 0.24 x 1 x 0.24 post with a red cap, every
 // 16 samples on both shoulders. The car knocks them over and they fly off as

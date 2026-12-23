@@ -1,5 +1,5 @@
 import type { Contact } from './roadside.ts'
-import { speed, wheelGrass, type Car } from './drive.ts'
+import { speed, type Simulation, type Car } from './simulation.ts'
 import { engines, type Engine, type Pipes } from './engines.ts'
 import { gravel } from './vehicle.ts'
 import { engineVoice } from './engine-voice.ts'
@@ -23,12 +23,12 @@ const OPEN = 10, THIN = 700
 // front. Side is 1 when the camera is off the car's right flank.
 export type View = {behind:number,side:number}
 
-export function tyreSound(car:Car,paved:boolean) {
+export function tyreSound(car:Car,paved:boolean,wheelGrass:Simulation['wheelGrass']) {
   const velocity = speed(car)
   const grass = wheelGrass(car)
   let dirt = 0, squeal = 0, loose = 0, turf = 0
-  function tyre(angle:number,slip:number,grass:number) {
-    const fraction = paved ? grass : 1
+  function tyre(angle:number,slip:number,grass:number,asphalt=paved) {
+    const fraction = asphalt ? grass : 1
     const lateral = unit((Math.abs(angle)-.075)*4)*unit(velocity/6)
     const spin = unit((Math.abs(slip)-.16)*2)*unit(Math.max(velocity,3*Math.abs(slip))/6)
     const scrub = Math.max(lateral,spin)
@@ -37,10 +37,10 @@ export function tyreSound(car:Car,paved:boolean) {
     loose += fraction
     turf += grass
   }
-  tyre(car.frontSlip,car.frontLeftSlip,grass.frontLeft)
-  tyre(car.frontSlip,car.frontRightSlip,grass.frontRight)
-  tyre(car.rearSlip,car.leftSlip,grass.rearLeft)
-  tyre(car.rearSlip,car.rightSlip,grass.rearRight)
+  tyre(car.frontSlip,car.frontLeftSlip,grass.frontLeft,grass.paved?.frontLeft)
+  tyre(car.frontSlip,car.frontRightSlip,grass.frontRight,grass.paved?.frontRight)
+  tyre(car.rearSlip,car.leftSlip,grass.rearLeft,grass.paved?.rearLeft)
+  tyre(car.rearSlip,car.rightSlip,grass.rearRight,grass.paved?.rearRight)
   return {roll:unit(velocity/28),loose:loose/4,grass:turf/4,dirt:Math.sqrt(dirt/4),squeal:Math.sqrt(squeal/4)}
 }
 
@@ -276,7 +276,7 @@ function gearClack(ctx:BaseAudioContext) {
   return clip
 }
 
-export function createMix(ctx:BaseAudioContext) {
+export function createMix(ctx:BaseAudioContext,wheelGrass:Simulation['wheelGrass']) {
   function gain(out:AudioNode) {
     const g = ctx.createGain()
     g.gain.value = 0
@@ -610,7 +610,7 @@ export function createMix(ctx:BaseAudioContext) {
     set(pulses.gain,.6+.7*rev**1.3,.03)
     set(warmth.gain,6-3*rev,.05)
     set(exhaust.gain,.32+.33*rev+.56*load,.022)
-    const t = tyreSound(car,paved)
+    const t = tyreSound(car,paved,wheelGrass)
     set(roll.level,t.roll*(.21+.21*t.loose))
     const air = Math.min(1,(speed(car)/50)**2)
     set(wind.level,.32*air,.1)
@@ -632,7 +632,7 @@ export function createMix(ctx:BaseAudioContext) {
   return {update,volume,pipes,knock,pop,ignite,ready}
 }
 
-export function drivingAudio() {
+export function drivingAudio(wheelGrass:Simulation['wheelGrass']) {
   let context:AudioContext|undefined, mix:ReturnType<typeof createMix>|undefined
   let motor = 0, wheels = 0, music = 0, outlets:Pipes|undefined
   // The song that comes in with the engine. Streamed, because three minutes of
@@ -651,7 +651,7 @@ export function drivingAudio() {
     if(!window.AudioContext) return
     if(!context) {
       context = new AudioContext()
-      mix = createMix(context)
+      mix = createMix(context,wheelGrass)
       mix.volume(motor,wheels)
       if(outlets) mix.pipes(outlets)
       theme = new Audio(box.url)

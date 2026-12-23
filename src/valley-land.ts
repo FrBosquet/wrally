@@ -1,0 +1,204 @@
+import { foliageAssets } from './foliage.ts'
+import { valleyForest } from './valley-forest.ts'
+import { buildings, canopy, nearBuilding } from './valley-scenery.ts'
+import { roadBuilder } from './road-mesh.ts'
+import type { Network } from './road-network.ts'
+import { surfaceTexture } from './surfaces.ts'
+import * as T from 'three'
+import { arms, hit, push, type Contact, type Obstacle } from './contact.ts'
+import type { Car } from './simulation.ts'
+
+export const size = 300, radius = 2, limit = (radius+.5)*size
+export const cell = (value:number)=>Math.floor(value/size+.5)
+export const key = (i:number,j:number)=>(j+radius)*(2*radius+1)+i+radius
+export const tiles = Array.from({length:(2*radius+1)**2},(_,id)=>{
+  const i = id%(2*radius+1)-radius, j = Math.floor(id/(2*radius+1))-radius
+  return {i,j,id,x:i*size,z:j*size}
+})
+type Tile = typeof tiles[number]
+type Position = Pick<Car,'x'|'z'|'vx'|'vz'>
+
+// Use the same coordinates on both sides of every tile edge. Keep the existing
+// road profile inside the valley, then blend into broad, drivable hills.
+export function grade(x:number,z:number) {
+  const local = 3*Math.sin(z*.029)+1.4*Math.cos(x*.033)
+  const hills = 9*Math.sin(x*.013+z*.006)+6*Math.cos(z*.017)+3*Math.sin(x*.027-z*.021)
+  const d = Math.max(Math.abs(x),Math.abs(z))
+  return local + hills*T.MathUtils.smoothstep(d,125,260)+42*T.MathUtils.smoothstep(d,640,760)
+}
+
+function terrain(tile:Tile,forest:boolean) {
+  const n = 100
+  const mesh = new T.PlaneGeometry(size,size,n,n).rotateX(-Math.PI/2)
+  const p = mesh.attributes.position
+  const colors = new Float32Array(p.count*3)
+  const tint = new T.Color(), green = new T.Color(0x899858), straw = new T.Color(0xc5ac69)
+  const stone = new T.Color(0x877363)
+  for(let k=0;k<p.count;k++) {
+    const x = tile.x+p.getX(k), z = tile.z+p.getZ(k), y = grade(x,z)
+    p.setY(k,y-.045)
+    tint.copy(green).lerp(straw,.44+.24*Math.sin(x*.046+z*.031)+.18*Math.cos(z*.083))
+    if(forest) tint.multiplyScalar(1-.48*canopy(x,z))
+    tint.lerp(stone,T.MathUtils.smoothstep(y,12,39)).toArray(colors,k*3)
+  }
+  mesh.setAttribute('color',new T.BufferAttribute(colors,3))
+  return mesh
+}
+
+function scatter(tile:Tile,network?:Network,lap?:readonly {x:number,z:number}[]) {
+  let seed = tile.id+1
+  const random = ()=>((seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+  const trees:Obstacle[] = [], rocks:Obstacle[] = []
+  for(let k=0;k<135;k++) {
+    const x = tile.x+(random()-.5)*size, z = tile.z+(random()-.5)*size
+    if(Math.max(Math.abs(x),Math.abs(z))>limit-9) continue
+    if(network ? network.at(x,z).clearance<5 : Math.abs(x)<85 && Math.abs(z)<130) continue
+    const pine = random()<.79
+    const radius = pine ? .23+random()*.19 : .85+random()*1.35
+    if(network && nearBuilding(x,z)) continue
+    const list = pine ? trees : rocks
+    list.push({x,z,radius,dx:0,dz:0,length:0})
+  }
+  if(lap && tile.i===0 && tile.j===0) {
+    // The circuit used to reserve an empty rectangle. Fill its verges without
+    // changing the seed sequence for the surrounding tiles.
+    for(let i=0;i<320;i++) {
+      const x = (random()-.5)*170, z = (random()-.5)*260
+      if(lap.some(p=>(x-p.x)**2+(z-p.z)**2<10**2)) continue
+      if(trees.some(p=>(x-p.x)**2+(z-p.z)**2<16)) continue
+      trees.push({x,z,radius:.26+.16*random(),dx:0,dz:0,length:0})
+    }
+  }
+  if(network) {
+    // Stratified sampling keeps gaps between trunks, including across chunk seams.
+    const spacing = size/55
+    for(let i=0;i<55;i++) for(let j=0;j<55;j++) {
+      const x = tile.x-size/2+(i+.17+.66*random())*spacing
+      const z = tile.z-size/2+(j+.17+.66*random())*spacing
+      if(random()>=.82*canopy(x,z) || Math.max(Math.abs(x),Math.abs(z))>limit-9) continue
+      if(network.at(x,z).clearance<5 || nearBuilding(x,z)) continue
+      trees.push({x,z,radius:.23+.24*random(),dx:0,dz:0,length:0})
+    }
+  }
+  return {trees,rocks}
+}
+
+export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets(),
+  lap?:{road:readonly {x:number,z:number}[],heading(i:number):number}) {
+  const forest = valleyForest(assets,grade,size,network,lap)
+  // Shared resources live for the entire world. Each tile owns its terrain
+  // buffers, instance attributes and collision list.
+  const grass = surfaceTexture('hills')
+  grass.repeat.set(20,20)
+  const land = new T.MeshLambertMaterial({map:grass,vertexColors:true,flatShading:true})
+  const stone = new T.MeshLambertMaterial({color:0x857867,flatShading:true})
+  const boulder = new T.DodecahedronGeometry(1)
+  const buildRoads = network && roadBuilder(network,grade,size)
+  const active = new Map<number,ReturnType<typeof build>>()
+  function build(tile:Tile) {
+    const group = new T.Group()
+    group.name = 'Valley '+tile.i+','+tile.j
+    const ground = new T.Mesh(terrain(tile,!!network),land)
+    ground.position.set(tile.x,0,tile.z)
+    ground.receiveShadow = true
+    group.add(ground)
+    const {trees,rocks} = scatter(tile,network,lap?.road)
+    const grove = forest.plant(group,tile,trees)
+    const stones = new T.InstancedMesh(boulder,stone,rocks.length)
+    stones.castShadow = stones.receiveShadow = true
+    const pose = new T.Object3D()
+    rocks.forEach((o,k)=>{
+      pose.position.set(o.x,grade(o.x,o.z)+o.radius*.15,o.z)
+      pose.rotation.y = o.x
+      pose.scale.set(o.radius,o.radius*.86,o.radius)
+      pose.updateMatrix()
+      stones.setMatrixAt(k,pose.matrix)
+    })
+    group.add(stones)
+    if(network) for(const b of buildings) {
+      if(cell(b.x)===tile.i && cell(b.z)===tile.j) b.place(group,grade(b.x,b.z))
+    }
+    const releaseRoads = buildRoads?.(group,tile.i,tile.j)
+    scene.add(group)
+    return {
+      objects:[...trees,...rocks],grove,
+      remove() {
+        scene.remove(group)
+        ground.geometry.dispose()
+        releaseRoads?.()
+        grove.remove()
+        stones.dispose()
+      }
+    }
+  }
+
+  function distance(tile:Tile,x:number,z:number) {
+    return Math.hypot(Math.max(0,Math.abs(tile.x-x)-size/2),Math.max(0,Math.abs(tile.z-z)-size/2))
+  }
+  function update(car:Position) {
+    // Fog ends at 315 m. Allow for the chase camera and keep a wider unload
+    // radius so oscillating across a boundary never churns the same buffers.
+    let next:Tile|undefined, nearest = 345
+    for(const tile of tiles) {
+      const now = distance(tile,car.x,car.z)
+      const ahead = distance(tile,car.x+2*car.vx,car.z+2*car.vz)
+      const loaded = active.get(tile.id)
+      if(loaded) {
+        if(now>410 && ahead>410) {
+          loaded.remove()
+          active.delete(tile.id)
+        }
+      } else if(now<345) active.set(tile.id,build(tile))
+      else if(ahead<nearest) {
+        nearest = ahead
+        next = tile
+      }
+    }
+    // Budget one speculative build per frame, even when moving diagonally.
+    if(next) active.set(next.id,build(next))
+    for(const tile of active.values()) tile.grove.update(car)
+  }
+  function resolve(car:Car,contact?:Contact) {
+    // Constrain the finite map without teleporting the car to the circuit.
+    const edge = limit-4
+    if(Math.abs(car.x)>edge) {
+      car.x = Math.sign(car.x)*edge
+      if(car.x*car.vx>0) car.vx = 0
+    }
+    if(Math.abs(car.z)>edge) {
+      car.z = Math.sign(car.z)*edge
+      if(car.z*car.vz>0) car.vz = 0
+    }
+    // A footprint can straddle a tile boundary. Check it independently of
+    // the tile that owns the render mesh.
+    if(network) for(const b of buildings) {
+      if((car.x-b.x)**2+(car.z-b.z)**2>(b.radius+3)**2) continue
+      for(const wall of b.walls) for(const arm of arms) {
+        if(!push(car,wall,Math.sin(car.yaw)*arm,-Math.cos(car.yaw)*arm) || !contact) continue
+        contact.normal = Math.max(contact.normal,hit.closing)
+        contact.tangent = Math.max(contact.tangent,hit.slide)
+      }
+    }
+    for(let i=cell(car.x-6);i<=cell(car.x+6);i++) for(let j=cell(car.z-6);j<=cell(car.z+6);j++) {
+      if(Math.abs(i)>radius || Math.abs(j)>radius) continue
+      const tile = active.get(key(i,j))
+      if(!tile) continue
+      for(let k=0;k<tile.objects.length;k++) {
+        const o = tile.objects[k]
+        if(Math.abs(o.x-car.x)>5 || Math.abs(o.z-car.z)>5) continue
+        for(const arm of arms) {
+          if(!push(car,o,Math.sin(car.yaw)*arm,-Math.cos(car.yaw)*arm) || !contact) continue
+          if(o.radius<.5) {
+            if(hit.closing>(contact.strike ?? 0)) {
+              contact.strike = hit.closing
+              contact.tree = tile.grove.ids[k]
+            }
+          }
+          else contact.normal = Math.max(contact.normal,hit.closing)
+          contact.tangent = Math.max(contact.tangent,hit.slide)
+        }
+      }
+    }
+  }
+  return {active,update,resolve,forest}
+}

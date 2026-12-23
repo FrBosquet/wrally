@@ -1,0 +1,18 @@
+{
+  "nodes": {
+    "centro": [46,25], "norte": [46,-334], "este": [418,25],
+    "sur": [46,379], "oeste": [-332,25], "mirador": [-56,-601], "cantera": [192,605]
+  },
+  "roads": [
+    {"id":"alameda","from":"centro","to":"norte","width":8,"surface":"asphalt","via":[[46,-67],[86,-131],[70,-210],[46,-274]]},
+    {"id":"puerto","from":"norte","to":"este","width":8,"surface":"asphalt","via":[[169,-348],[270,-283],[243,-205],[376,-173],[431,-85]]},
+    {"id":"ladera","from":"este","to":"sur","width":7,"surface":"asphalt","via":[[413,126],[344,154],[293,287],[229,338],[137,375]]},
+    {"id":"pinar","from":"sur","to":"oeste","width":6,"surface":"gravel","via":[[-75,365],[-134,301],[-254,292],[-351,163]]},
+    {"id":"barranco","from":"oeste","to":"norte","width":7,"surface":"asphalt","via":[[-332,-90],[-259,-219],[-156,-246],[-88,-334]]},
+    {"id":"vado","from":"centro","to":"este","width":5,"surface":"gravel","via":[[132,25],[220,66],[307,25]]},
+    {"id":"pradera","from":"sur","to":"centro","width":8,"surface":"asphalt","via":[[45,296],[-6,200],[46,108]]},
+    {"id":"senda","from":"oeste","to":"centro","width":5,"surface":"gravel","via":[[-249,25],[-171,80],[-52,25]]},
+    {"id":"cumbre","from":"norte","to":"mirador","width":5,"surface":"gravel","via":[[40,-403],[-52,-458],[4,-541]]},
+    {"id":"mina","from":"sur","to":"cantera","width":6,"surface":"gravel","via":[[36,448],[131,490],[137,559]]}
+  ]
+}

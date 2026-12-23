@@ -5,17 +5,15 @@ import { createTrails } from './trails.ts'
 import { createAfterfire } from './afterfire.ts'
 import { createFlames } from './flames.ts'
 import { createSteam } from './steam.ts'
-import { createNeedles } from './needles.ts'
-import { grade, groundHeight } from './terrain.ts'
 import { orbitCamera } from './orbit.ts'
 import { gamepad, readControls } from './controls.ts'
 import { navigate, padPresses, type MenuPress } from './menu-pad.ts'
 import { padRumble } from './rumble.ts'
 import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
-import { body, displayCars, shadow, setLook, captureCoast, exhaustTips, openDoor, scene, poseCar, showAsphalt, drawPosts, ghost as ghostCar, poseGhost } from './scene.ts'
+import { body, displayCars, shadow, setLook, captureEnvironment, exhaustTips, openDoor, scene, poseCar, setWorld, ghost as ghostCar, poseGhost } from './scene.ts'
 import { ghostPose, ghostRecorder } from './ghost.ts'
-import { createPosts } from './posts.ts'
-import { dt, start, step, type Car } from './drive.ts'
+import { dt, type Car } from './simulation.ts'
+import { revUnloaded } from './vehicle.ts'
 import { forwardOf, forwardSpeed, lateralOf, lateralSpeed } from './frame.ts'
 import type { Contact } from './roadside.ts'
 import { blend, capture, pose } from './interpolation.ts'
@@ -27,8 +25,10 @@ import { createSettings } from './settings.ts'
 import { createRecordBook } from './record-book.ts'
 import { listenKeys } from './input.ts'
 import { renderQuality } from './render-quality.ts'
-import { setTuftDensity } from './vegetation.ts'
+import { scenarioFrom } from './scenarios.ts'
+import { loadWorld, type World } from './world.ts'
 
+let mounted:{world:World,trails:ReturnType<typeof createTrails>}|undefined
 const renderer = new WebGLRenderer({antialias:true})
 // Only static scenery casts into the sun map. The moving car has a contact shadow.
 renderer.shadowMap.enabled = true
@@ -38,17 +38,19 @@ renderer.shadowMap.needsUpdate = true
 renderer.domElement.addEventListener('webglcontextrestored',()=>{
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
-  captureCoast(renderer)
+  if(mounted) captureEnvironment(renderer)
 })
 document.body.append(renderer.domElement)
 const camera = new PerspectiveCamera(54,1,.1,500)
-const trails = createTrails(scene)
-const needles = createNeedles(scene)
 const steam = createSteam(scene)
 const afterfire = createAfterfire()
 const flames = createFlames(scene)
 const orbit = orbitCamera(renderer.domElement,camera)
-const quality = renderQuality(renderer,{dust:trails.setBudget,tufts:setTuftDensity})
+const quality = renderQuality(renderer,{
+  dust:share=>mounted?.trails.setBudget(share),
+  tufts:share=>mounted?.world.setTuftDensity?.(share),
+  longShadows:enabled=>mounted?.world.setLongShadows?.(enabled)
+})
 function resize() {
   renderer.setPixelRatio(quality.pixelRatio())
   renderer.setSize(innerWidth,innerHeight)
@@ -66,17 +68,16 @@ const garageButton = document.querySelector<HTMLButtonElement>('#toGarage')!
 const modelLabel = document.querySelector('#currentModel')!
 const garageNotice = document.querySelector<HTMLElement>('#garageNotice')!
 const hud = createHud()
-const audio = drivingAudio()
+const audio = drivingAudio(car=>world.simulation.wheelGrass(car,settings.setup))
 const rumble = padRumble()
 const settings = createSettings({
   volume: (motor,tyres,music) => audio.volume(motor,tyres,music),
   abs: (enabled,equipped) => hud.abs(enabled,equipped),
   surface(paved,changed) {
-    if(changed) trails.reset(true)
-    showAsphalt(paved)
+    if(changed) mounted?.trails.reset(true)
+    mounted?.world.showAsphalt(paved)
   },
-  model(model,changed) {
-    if(changed) car.boost = 0
+  model(model) {
     setLook(model)
     audio.pipes(model.exhaust)
     hud.dashboard(model.dashboard,model.torqueMeter,model.gearbox)
@@ -86,25 +87,8 @@ const settings = createSettings({
 })
 await settings.load()
 // Records share the database that loading the preferences opened.
-const records = createRecordBook()
-await records.load()
-// Compile every program in parallel behind the loading screen. Otherwise the
-// first frames stall the browser while the GPU links shaders.
-stage('Preparando los gráficos',.7)
-await renderer.compileAsync(scene,camera)
-// The ghost stays visible until its programs are compiled, then waits for a best lap.
-ghostCar.visible = false
-captureCoast(renderer)
-// The reflection probe gives the car an environment map, which needs new programs.
-await renderer.compileAsync(scene,camera)
-
-let car = start(), chase = car.yaw, laps = lapSession()
-const ghost = ghostRecorder(), ghostShown = ghostPose()
-const posts = createPosts(), eye = {x:0,z:0,fx:0,fz:0}
-// Draw a blend of the last two physics steps. ?interpolate=0 draws the latest step.
-const interpolate = new URLSearchParams(location.search).get('interpolate')!=='0'
-const before = capture(car,chase,pose()), after = pose(), shown = pose()
-const view:Car = {...car}
+const book = createRecordBook()
+await book.load()
 const garage = garageLoader(async () => {
   const {createGarage} = await import('./garage.ts')
   const built = createGarage(displayCars,shadow,scene.environment,model=>settings.chooseModel(model))
@@ -122,6 +106,44 @@ const garage = garageLoader(async () => {
   }
 })
 settings.loadModel()
+const readPresses = padPresses()
+const selected = scenarioFrom(new URLSearchParams(location.search))
+document.body.classList.toggle('explore',selected.mode==='free')
+document.querySelector<HTMLElement>('#clearRecords')!.hidden = selected.world!=='coast'
+document.querySelector('#trackName')!.textContent = selected.name
+stage('Cargando '+selected.name,.5)
+await painted()
+const world = await loadWorld(scene,selected.world,selected.mode)
+setWorld(world)
+renderer.shadowMap.needsUpdate = true
+const {start,step,circuit} = world.simulation
+const {grade,groundHeight} = circuit
+const trails = createTrails(scene,world.simulation)
+mounted = {world,trails}
+quality.refresh()
+world.showAsphalt(settings.paved)
+const records = world.coastRecords ? book : undefined
+if(circuit.freeRoam) {
+  document.querySelector<HTMLElement>('#timing')!.hidden = true
+  document.querySelector('#lap')!.textContent = 'Exploración libre'
+}
+// Compile every program in parallel behind the loading screen. Otherwise the
+// first frames stall the browser while the GPU links shaders.
+stage('Preparando los gráficos',.7)
+await renderer.compileAsync(scene,camera)
+// The ghost stays visible until its programs are compiled, then waits for a best lap.
+ghostCar.visible = false
+captureEnvironment(renderer)
+// The reflection probe gives the car an environment map, which needs new programs.
+await renderer.compileAsync(scene,camera)
+
+let car = start(), chase = car.yaw, laps = lapSession(circuit)
+const ghost = ghostRecorder(), ghostShown = ghostPose()
+const eye = {x:0,z:0,fx:0,fz:0}
+// Draw a blend of the last two physics steps. ?interpolate=0 draws the latest step.
+const interpolate = new URLSearchParams(location.search).get('interpolate')!=='0'
+const before = capture(car,chase,pose()), after = pose(), shown = pose()
+const view:Car = {...car}
 // The model on track. Choosing another one restarts with the start sequence.
 let driven = settings.model
 const idle = start()
@@ -138,11 +160,11 @@ export const padPressed = () => !!gamepad()?.buttons.some(button => button.press
 // Put the car back on the road where it is, or on the grid for a new session.
 function place(restart:boolean) {
   if(restart) {
-    laps = lapSession()
+    laps = lapSession(circuit)
     ghost.reset()
-    posts.reset()
+    world.reset?.()
   }
-  car = start(restart ? 0 : car.index)
+  car = start(restart ? 0 : world.stage?.recover() ?? car.index)
   chase = car.yaw
   capture(car,chase,before)
   orbit.reset()
@@ -179,10 +201,13 @@ const keys = listenKeys(menu, action => {
   if(phase!=='driving') return
   if(action==='pause') togglePause()
   else if(action==='garage') toggleGarage()
-  else if(action==='surface') settings.toggleSurface()
+  else if(action==='map') world.toggleMap?.()
+  else if(action==='surface') {
+    if(!circuit.roadAt) settings.toggleSurface()
+  }
+  else if(action==='restart' && world.stage?.begin(car)) place(false)
   else place(action==='restart')
 })
-const readPresses = padPresses()
 // The button that accepts in a menu is the handbrake on track. It stays off
 // until it is released.
 let accepting = false
@@ -190,7 +215,8 @@ function pressPad(press:MenuPress) {
   if(phase!=='driving') return
   const open = menu()
   if(press==='start') {
-    if(open==='garage') toggleGarage()
+    if(!open && world.stage?.begin(car)) place(false)
+    else if(open==='garage') toggleGarage()
     else togglePause()
   } else if(open) {
     const dialog = open==='garage' ? garageDialog : pauseDialog
@@ -226,8 +252,9 @@ renderer.setAnimationLoop(time => {
     else {
       // The track stands still behind the menu, with any new surface.
       hud.hints(!!pad,audio.active)
-      hud.update(car,setup,phase==='driving',laps)
-      records.show(isPaved,settings.model.id,time)
+      hud.update(car,setup,phase==='driving',circuit.freeRoam ? undefined : laps)
+      records?.show(isPaved,settings.model.id,time)
+      if(world.refreshShadows?.()) renderer.shadowMap.needsUpdate = true
       renderer.render(scene,camera)
     }
     return
@@ -257,12 +284,23 @@ renderer.setAnimationLoop(time => {
   let landing = 0, knock = 0, pop = 0
   while(pending >= dt) {
     capture(car,chase,before)
-    step(car,input,setup,contact)
+    const held = world.stage?.phase==='countdown'
+    if(held) {
+      car.gearHeld = !!input.holdGear
+      revUnloaded(car,input.slide ? input.throttle : 0,setup)
+    } else step(car,input,setup,contact)
     pop = Math.max(pop,afterfire.tick(car,input.throttle,setup,driven.exhaust.afterfire))
-    knock = Math.max(knock,posts.tick(car))
+    world.stage?.tick(car)
+    if(held) {
+      pending -= dt
+      continue
+    }
+    knock = Math.max(knock,world.tick?.(car) ?? 0)
     trails.tick(car,isPaved,setup)
-    laps.tick(car)
-    ghost.tick(laps,car)
+    if(!circuit.freeRoam) {
+      laps.tick(car)
+      ghost.tick(laps,car)
+    }
     landing = Math.max(landing,car.landing)
     // Bias the view toward travel during a slide without flipping in reverse.
     const forward = forwardSpeed(car), sideways = lateralSpeed(car)
@@ -272,8 +310,7 @@ renderer.setAnimationLoop(time => {
   }
   rumble.update(pad,{impact:Math.max(contact.normal,contact.strike ?? 0,.3*knock),scrape:contact.tangent,landing,abs:car.absActive},settings.vibration,time)
   trails.update(elapsed,renderer.domElement.height)
-  needles.hit(contact,car)
-  needles.update(elapsed,renderer.domElement.height)
+  world.effects?.(contact,car,elapsed,renderer.domElement.height)
   // Where the camera sits around the car, from the previous frame.
   const ox = camera.position.x-car.x, oz = camera.position.z-car.z
   const reach = Math.hypot(ox,oz) || 1
@@ -298,7 +335,7 @@ renderer.setAnimationLoop(time => {
   flames.update(elapsed,renderer.domElement.height,pop,tips,body,drawn.pitch)
   // The ghost replays at the lap time of the drawn car, which trails the latest step.
   const replay = laps.clock-(interpolate ? dt-pending : 0)
-  poseGhost(settings.ghost && ghost.pose(replay,ghostShown) ? ghostShown : undefined,drawn,elapsed)
+  poseGhost(!circuit.freeRoam && settings.ghost && ghost.pose(replay,ghostShown) ? ghostShown : undefined,drawn,elapsed)
   orbit.update({x:drawn.x,z:drawn.z,chase:drawnChase,height:ground},elapsed,{pad,floor:groundHeight,grade})
   camera.updateMatrixWorld()
   const look = camera.matrixWorld.elements
@@ -306,10 +343,10 @@ renderer.setAnimationLoop(time => {
   eye.z = camera.position.z
   eye.fx = -look[8]
   eye.fz = -look[10]
-  posts.respawn(car,eye)
-  drawPosts(posts,interpolate ? pending/dt : 1)
-  records.update(laps,isPaved,settings.model.id,time)
-  hud.update(car,setup,phase==='driving',laps)
+  world.draw?.(car,eye,interpolate ? pending/dt : 1,phase==='driving')
+  if(world.refreshShadows?.()) renderer.shadowMap.needsUpdate = true
+  records?.update(laps,isPaved,settings.model.id,time)
+  hud.update(car,setup,phase==='driving',circuit.freeRoam ? undefined : laps)
   renderer.render(scene,camera)
 })
 // Fetch the garage once the first frames are on screen, so its first open is instant.

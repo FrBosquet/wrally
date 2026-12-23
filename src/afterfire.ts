@@ -1,5 +1,5 @@
 import { dt, type Setup } from './vehicle.ts'
-import type { Car } from './drive.ts'
+import type { Car } from './simulation.ts'
 
 // One trigger for both the audible report and the visible jet. Run at physics
 // rate so a long frame cannot miss a shift or change the odds on the limiter.

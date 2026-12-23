@@ -11,7 +11,17 @@ npm ci
 npm run dev
 ```
 
-Open the URL Vite prints and press a key or click to start the engine. The car starts at the checkered line. The first bend turns left after the straight. Lift off the throttle before turning and tap Space while steering to swing the rear out. Release Space and straighten up to regain grip.
+Open the URL Vite prints and press a key or click to start the engine. Choose the scenario with the URL:
+
+| Scenario | URL preset | Driving |
+| --- | --- | --- |
+| Costa · Circuito | `?world=coast` (default) | Timed laps, session ghost and saved records |
+| Valle · Exploración libre | `?world=valley` | Explore connected roads or press Enter at the start of La Cantera. B cycles the map and tile boundaries. |
+| Valle · Circuito | `?world=valley&mode=lap` | Timed laps with a session ghost |
+
+Both circuits offer gravel and asphalt. In free exploration each wheel follows the surface under it. The surface and ghost settings are hidden in that mode.
+
+On Costa the car starts at the checkered line. The first bend turns left after the straight. Lift off the throttle before turning and tap Space while steering to swing the rear out. Release Space and straighten up to regain grip.
 
 | Key | Action |
 | --- | --- |
@@ -28,6 +38,18 @@ Open the URL Vite prints and press a key or click to start the engine. The car s
 | Left mouse drag or right stick | Orbit the car. Release to return to the chase camera. |
 
 Cross the line to continue into the next lap. The 42 cm shoulder blends gravel and grass under each wheel. Each tyre has independent longitudinal slip and braking. Lateral slip angles are shared per axle. Grass retains 82% of gravel grip and adds rolling resistance in proportion to the number of wheels off the road. Going more than 13 m from the centerline automatically resets the car to the road. Stone walls, the first row of inland boulders and the steel start-line posts use approximate collision shapes. The roadside marker posts can be knocked over: a struck post flies off as a light rigid box with gravity, air drag, ground bounce and friction, barely slowing the car, and returns upright once the car is more than 60 m away and the spot is out of view. Restarting puts every post back. Pine trunks within reach of the road are rigid discs: striking one shakes needles, twigs and bark loose from the tree and plays a woody knock with a rustle of branches.
+
+## Valley
+
+In exploration you start on Alameda at the central crossroads. Drive north on asphalt or turn east onto Vado for gravel. The outer loop follows Puerto, Ladera, Pinar and Barranco. Cumbre and Mina are dead ends. The map shows asphalt in solid white and gravel in dashed amber. Press **B** for tile boundaries, again to hide both overlays and once more to restore the map. Green tiles are loaded and orange marks the car's tile. **R** returns to the nearest road sample and **Enter** to the start when outside the launch area. The outer barrier marks the map limit. Timing, ghost recording, the global surface switch and automatic recovery are off in exploration.
+
+For **La Cantera**, press **Enter** or gamepad **Start** within 14 m of the Alameda start line. The spawn is in range. The car lines up for a three-second countdown, then the clock starts. Follow the arrows and highlighted route through Puerto and Ladera to Mina. Temporary barriers close other branches. **R** returns to the last cleared gate without resetting time. **Enter** abandons the run and **Start** pauses it. The finish restores free exploration and displays the time for seven seconds.
+
+[Valley roads](src/valley-roads.json) defines seven nodes and ten bidirectional roads totalling 4.8 km. Coordinates are metres on the XZ plane, with north along negative Z. Each road has a stable ID, two endpoints, intermediate control points, full width and surface. The graph stays in memory. [Road network](src/road-network.ts) indexes the individual segments in 25 m bins for tyre contact and scenery clearance. Asphalt takes priority at mixed junctions. Each wheel uses its own surface and tyre fit for grip. [Road meshes](src/road-mesh.ts) build separate asphalt, gravel, shoulder and marking geometry per active tile. Adjacent tiles share boundary positions. Each junction replaces the ends of its connecting roads with a single triangulated surface split by material. Crossings at different heights are unsupported.
+
+[World](src/world.ts) selects a scenario at startup. [Valley land](src/valley-land.ts) generates terrain, pine trees, boulders and collisions per 300 m tile. The same seed restores the same obstacles on return. A 345 m radius covers the fog range and chase camera. The loader looks two seconds ahead, builds at most one speculative tile per frame and releases tiles beyond 410 m from both positions. Mesh generation is synchronous. The lap mode retains its separate closed circuit.
+
+[Editing Valley in Blender](scenery/README.md) covers buildings, woodland markers and the export command.
 
 ## Checks
 
@@ -133,7 +155,7 @@ Pause to see the selected car’s front/rear brake split and shift time. Each mo
 
 The Impero's red tail lenses light up when service brake pressure passes 5%. The handbrake leaves them dark. The white reverse lens lights up in reverse. Lamps rise in about 25 ms and fade in about 70 ms. The red, amber and white lenses share one baked texture, so [impero.ts](src/impero.ts) derives a mask from its colours at load time: red lenses in one channel, the reverse lens in another. Only the driven car gets the lamp material. The garage preview keeps the original. A small additive halo on each lit lens stands in for bloom. Lamps change uniforms only, so they never compile a shader mid-drive.
 
-Press a button on a standard-mapped gamepad with the game tab focused. Use the left stick to steer, RT/R2 for throttle, LT/L2 for proportional braking and reverse, and A/cross for the handbrake. Hold A/cross and use RT/R2 to rev with the clutch open. Release A/cross to launch. Hold L1/LB to prevent automatic upshifts and downshifts. After stopping, release LT/L2 fully and squeeze again to reverse. Keyboard controls remain available. Trigger input skips the keyboard ramp and respects the same corner pressure ceiling.
+Press a button on a standard-mapped gamepad with the game tab focused. Use the left stick to steer, RT/R2 for throttle, LT/L2 for proportional braking and reverse, and A/cross for the handbrake. Hold A/cross and use RT/R2 to rev with the clutch open, including during a stage countdown. Release A/cross to launch. Hold L1/LB to prevent automatic upshifts and downshifts. After stopping, release LT/L2 fully and squeeze again to reverse. Keyboard controls remain available. Trigger input skips the keyboard ramp and respects the same corner pressure ceiling.
 
 The optional `assists` object accepts `abs` and `brakeAssist` booleans and `tractionControl` and `stabilityControl` strengths from 0 to 1. Missing or zero values mean the system is absent. All Impero versions have no electronic aids. The Crusader RPV and Scola let the driver toggle their fitted systems independently. Switches are saved per model across surfaces. **Restablecer ajustes** restores all factory settings.
 

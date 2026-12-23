@@ -1,6 +1,5 @@
-import { dt, heading, road, speed, type Car } from './drive.ts'
+import { dt, speed, type Car, type Circuit } from './simulation.ts'
 
-const forwardX = Math.sin(heading(0)), forwardZ = -Math.cos(heading(0))
 type Lap = {number:number,ms:number}
 
 export function formatTime(ms:number) {
@@ -9,7 +8,9 @@ export function formatTime(ms:number) {
   return minutes+':'+seconds+'.'+String(ms%1000).padStart(3,'0')
 }
 
-export function lapSession() {
+export function lapSession({road,heading,sample}:Circuit) {
+  const origin = sample(0)
+  const forwardX = Math.sin(heading(0)), forwardZ = -Math.cos(heading(0))
   let ticks = 0, completed = 0, startedAt = 0, previous = 0
   let best:Lap|undefined
   const times:Lap[] = []
@@ -17,7 +18,7 @@ export function lapSession() {
     if(!ticks && speed(car)<.01) return
     ticks++
     // Match the chequered line exactly, including the fraction of a physics step.
-    const distance = car.x*forwardX+car.z*forwardZ
+    const distance = (car.x-origin.x)*forwardX+(car.z-origin.z)*forwardZ
     const target = (completed+1)*road.length
     if(Math.abs(car.index-target)<=2 && previous<=0 && distance>0 && speed(car)>0) {
       const crossing = ticks-distance/(distance-previous)

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {source} from '../src/tyre-voice.ts'
-import {start} from '../src/drive.ts'
+import {coast,start} from '../src/drive.ts'
 import {tyreSound} from '../src/sound.ts'
 import {defined} from './helpers.ts'
 
@@ -58,7 +58,7 @@ test('the tyre mix reports the grass fraction in either surface mode',()=>{
   car.z += 8*Math.sin(car.yaw)
   car.vz = -14
   for(const paved of [false,true]) {
-    const mix = tyreSound(car,paved)
+    const mix = tyreSound(car,paved,coast.wheelGrass)
     assert.equal(mix.grass,1)
     assert.equal(mix.loose,1)
   }

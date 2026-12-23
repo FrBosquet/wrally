@@ -1,5 +1,5 @@
 import { road } from './course.ts'
-import type { Car } from './drive.ts'
+import type { Car } from './simulation.ts'
 import { arms, hit, push, type Contact, type Obstacle } from './roadside.ts'
 import { placePines, pinePoint, trunk, type Pine } from './pines.ts'
 

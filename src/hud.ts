@@ -1,7 +1,7 @@
 import { lapDisplay, type lapSession } from './laps.ts'
 import type { Dashboard, Gearbox } from './models.ts'
 import { updateGauges, updateShifter, updateTransmission } from './instruments.ts'
-import { speed, type Car } from './drive.ts'
+import { speed, type Car } from './simulation.ts'
 import type { Setup } from './vehicle.ts'
 import { barColour, gearLabel, rpmLabel } from './readout.ts'
 

@@ -1,0 +1,250 @@
+import * as T from 'three'
+import { surfaceTexture } from './surfaces.ts'
+import type { Network } from './road-network.ts'
+
+type Edge = Network['edges'][number]
+type Point = {x:number,z:number}
+type Height = (x:number,z:number)=>number
+const apron = 10 // samples reserved at each junction
+const shoulder = .5
+
+function mix(a:Point,b:Point,t:number) {
+  return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t}
+}
+function cross(a:Point,b:Point) {
+  return a.x*b.z-a.z*b.x
+}
+function sub(a:Point,b:Point) {
+  return {x:a.x-b.x,z:a.z-b.z}
+}
+
+// A batch owns its buffers. The textures and materials belong to the world.
+class Batch {
+  positions:number[] = []
+  uv:number[] = []
+  indices:number[] = []
+  height:Height
+  constructor(height:Height) { this.height = height }
+  vertex(p:Point,lift=0,u=p.x/8,v=p.z/8) {
+    this.uv.push(u,v)
+    this.positions.push(p.x,this.height(p.x,p.z)+lift,p.z)
+    return this.uv.length/2-1
+  }
+  face(a:number,b:number,c:number) {
+    const p = this.positions
+    const area = (p[3*b]-p[3*a])*(p[3*c+2]-p[3*a+2])-(p[3*c]-p[3*a])*(p[3*b+2]-p[3*a+2])
+    if(Math.abs(area)>1e-10) this.indices.push(a,area<0 ? b : c,area<0 ? c : b)
+  }
+  quad(a:number,b:number,c:number,d:number) {
+    this.face(a,b,c)
+    this.face(c,b,d)
+  }
+  geometry() {
+    const geo = new T.BufferGeometry()
+    geo.setAttribute('position',new T.Float32BufferAttribute(this.positions,3))
+    geo.setAttribute('uv',new T.Float32BufferAttribute(this.uv,2))
+    geo.setIndex(this.indices)
+    geo.computeVertexNormals()
+    return geo
+  }
+}
+
+function section(net:Network,edge:Edge,i:number,reverse=false) {
+  const centre = edge.points[i], yaw = net.heading(edge.offset+i)
+  const side = reverse ? -1 : 1
+  const dx = side*Math.cos(yaw), dz = side*Math.sin(yaw)
+  return (s:number)=>({x:centre.x+dx*s,z:centre.z+dz*s})
+}
+
+type Batches = Record<'asphalt'|'gravel'|'shoulder'|'markings',Batch>
+function ribbon(net:Network,edge:Edge,first:number,end:number,b:Batches) {
+  const road = edge.paved ? b.asphalt : b.gravel
+  const w = edge.width/2, columns = Math.ceil(edge.width)
+  for(let i=first;i<=end;i++) {
+    const at = section(net,edge,i)
+    const v = i*edge.length/(edge.points.length-1)/10
+    for(let k=0;k<=columns;k++) {
+      const u = k/columns
+      const n = road.vertex(at((u-.5)*edge.width),0,u,v)
+      if(i>first && k>0) road.quad(n-columns-2,n-columns-1,n-1,n)
+    }
+    for(const side of [-1,1]) {
+      const n = b.shoulder.vertex(at(side*w),0,0,v)
+      b.shoulder.vertex(at(side*(w+shoulder)),-.12,1,v)
+      if(i>first) b.shoulder.quad(n-4,n-3,n,n+1)
+    }
+    if(!edge.paved || i===end) continue
+    const next = section(net,edge,i+1)
+    function stripe(a:number,c:number) {
+      const m = b.markings
+      m.quad(m.vertex(at(a),.009),m.vertex(at(c),.009),
+        m.vertex(next(a),.009),m.vertex(next(c),.009))
+    }
+    stripe(-w+.16,-w+.28)
+    stripe(w-.28,w-.16)
+    if(i%8<3) stripe(-.09,.09)
+  }
+}
+
+type Rim = {inner:Point,outer?:Point}
+type Corner = Required<Rim>
+// Construct a single outline in angular order. Opposite arms at a T meet
+// behind the node. At a dead end the outline follows the round end cap.
+function outline(net:Network,node:string) {
+  const arms = net.edges.filter(e=>e.from===node || e.to===node).map(edge=>{
+    const reverse = edge.to===node
+    const index = reverse ? edge.points.length-1 : 0
+    const centre = edge.points[index]
+    const mouth = section(net,edge,index+(reverse ? -apron : apron),reverse)
+    const d = sub(mouth(0),centre)
+    return {centre,mouth,d,angle:Math.atan2(d.z,d.x),w:edge.width/2,edge}
+  }).sort((a,b)=>a.angle-b.angle)
+  const centre = arms[0].centre, rim:Rim[] = []
+  for(let i=0;i<arms.length;i++) {
+    const a = arms[i], b = arms[(i+1)%arms.length]
+    const columns = Math.ceil(a.edge.width)
+    for(let k=0;k<=columns;k++) {
+      const s = (k/columns-.5)*2*a.w
+      const outer = k===0 || k===columns ? a.mouth(s+Math.sign(s)*shoulder) : undefined
+      rim.push({inner:a.mouth(s),outer})
+    }
+    // Intersect the inward extensions of adjacent road edges for the kerb.
+    const tip = (arm:typeof a,s:number)=> {
+      const length = Math.hypot(arm.d.x,arm.d.z)
+      return {x:centre.x-arm.d.z*s/length,z:centre.z+arm.d.x*s/length}
+    }
+    const corners:Corner[] = []
+    if(arms.length===1) {
+      for(let k=0;k<=18;k++) {
+        const angle = a.angle+Math.PI*(.5+k/18)
+        const cap = (r:number)=>({x:centre.x+r*Math.cos(angle),z:centre.z+r*Math.sin(angle)})
+        corners.push({inner:cap(a.w),outer:cap(a.w+shoulder)})
+      }
+    } else {
+      function corner(extra:number) {
+        const p = tip(a,a.w+extra), q = tip(b,-b.w-extra)
+        const u = sub(a.mouth(a.w+extra),p), v = sub(b.mouth(-b.w-extra),q)
+        if(Math.abs(cross(u,v))<30) return mix(p,q,.5)
+        return mix(p,a.mouth(a.w+extra),cross(sub(q,p),v)/cross(u,v))
+      }
+      corners.push({inner:corner(0),outer:corner(shoulder)})
+    }
+    const last = {inner:b.mouth(-b.w),outer:b.mouth(-b.w-shoulder)}
+    for(const finish of [...corners,last]) {
+      const start = rim[rim.length-1]
+      const delta = sub(start.inner,finish.inner)
+      const steps = Math.ceil(Math.hypot(delta.x,delta.z))
+      for(let k=1;k<=steps;k++) {
+        if(finish===last && k===steps) break
+        rim.push({inner:mix(start.inner,finish.inner,k/steps),outer:mix(start.outer!,finish.outer,k/steps)})
+      }
+    }
+  }
+  return {centre,rim}
+}
+
+// Split mixed triangles on the asphalt boundary used by the tyre queries.
+function junction(net:Network,node:string,b:Batches) {
+  const {centre,rim} = outline(net,node)
+  function point(p:Point) { return {...p,d:net.at(p.x,p.z).asphalt} }
+  type Vertex = ReturnType<typeof point>
+  function triangle(a:Vertex,c:Vertex,d:Vertex) {
+    const vertices = [a,c,d]
+    const road:Point[] = [], dirt:Point[] = []
+    for(let i=0;i<3;i++) {
+      const p = vertices[i], q = vertices[(i+1)%3]
+      if(p.d<=0) road.push(p)
+      if(p.d>=0) dirt.push(p)
+      if(p.d*q.d<0) {
+        const cut = mix(p,q,p.d/(p.d-q.d))
+        road.push(cut)
+        dirt.push(cut)
+      }
+    }
+    function fill(batch:Batch,poly:Point[]) {
+      if(poly.length<3) return
+      const ids = poly.map(p=>batch.vertex(p))
+      batch.face(ids[0],ids[1],ids[2])
+      if(ids.length===4) batch.face(ids[0],ids[2],ids[3])
+    }
+    fill(b.asphalt,road)
+    if(vertices.some(v=>v.d>0)) fill(b.gravel,dirt)
+  }
+  const origin = point(centre)
+  let previous = rim.map(()=>origin)
+  for(let ring=1;ring<=apron;ring++) {
+    const row = rim.map(p=>point(ring===apron ? p.inner : mix(centre,p.inner,ring/apron)))
+    // Snap the material break to an existing perimeter vertex. Otherwise
+    // splitting a triangle here creates a T-junction against the next ribbon.
+    if(ring===apron) for(let k=0;k<row.length;k++) {
+      const a = row[k], c = row[(k+1)%row.length]
+      if(a.d*c.d<0) {
+        if(Math.abs(a.d)<Math.abs(c.d)) a.d = 0
+        else c.d = 0
+      }
+    }
+    for(let k=0;k<rim.length;k++) {
+      const j = (k+1)%rim.length
+      if(ring>1) triangle(previous[k],previous[j],row[k])
+      triangle(row[k],previous[j],row[j])
+    }
+    previous = row
+  }
+  for(let k=0;k<rim.length;k++) {
+    const a = rim[k], c = rim[(k+1)%rim.length]
+    const s = b.shoulder
+    if(a.outer && c.outer) s.quad(s.vertex(a.inner),s.vertex(a.outer,-.12),
+      s.vertex(c.inner),s.vertex(c.outer,-.12))
+  }
+}
+
+export function roadBuilder(net:Network,height:Height,size:number) {
+  const materials = {
+    asphalt:new T.MeshLambertMaterial({color:0x55545a,map:surfaceTexture('asphalt')}),
+    gravel:new T.MeshLambertMaterial({color:0xbe8957,map:surfaceTexture('earth')}),
+    shoulder:new T.MeshLambertMaterial({color:0xc0a074}),
+    markings:new T.MeshLambertMaterial({color:0xfff2ce})
+  }
+  // Assign whole metre sections by midpoint. Both chunks reconstruct exactly
+  // the same terminal row, including its longitudinal texture coordinate.
+  const owner = (x:number,z:number)=>Math.floor(x/size+.5)+','+Math.floor(z/size+.5)
+  const jobs = new Map<string,((b:Batches)=>void)[]>()
+  function add(id:string,job:(b:Batches)=>void) {
+    if(!jobs.has(id)) jobs.set(id,[])
+    jobs.get(id)!.push(job)
+  }
+  for(const edge of net.edges) {
+    const points = edge.points
+    const id = (i:number)=>owner((points[i].x+points[i+1].x)/2,(points[i].z+points[i+1].z)/2)
+    const end = points.length-1-apron
+    for(let i=apron;i<end;) {
+      const first = i, tile = id(i)
+      do { i++ } while(i<end && id(i)===tile)
+      const last = i
+      add(tile,b=>ribbon(net,edge,first,last,b))
+    }
+  }
+  for(const node of net.links.keys()) {
+    const edge = net.edges.find(e=>e.from===node || e.to===node)!
+    const p = edge.points[edge.from===node ? 0 : edge.points.length-1]
+    add(owner(p.x,p.z),b=>junction(net,node,b))
+  }
+  return (group:T.Group,i:number,j:number)=>{
+    const pieces = jobs.get(i+','+j)
+    if(!pieces) return
+    const batches = {asphalt:new Batch(height),gravel:new Batch(height),
+      shoulder:new Batch(height),markings:new Batch(height)}
+    for(const build of pieces) build(batches)
+    const buffers:T.BufferGeometry[] = []
+    for(const key of Object.keys(batches) as (keyof Batches)[]) {
+      if(!batches[key].indices.length) continue
+      const geo = batches[key].geometry()
+      const mesh = new T.Mesh(geo,materials[key])
+      mesh.name = 'Road '+key
+      mesh.receiveShadow = true
+      group.add(mesh)
+      buffers.push(geo)
+    }
+    return ()=>buffers.forEach(geo=>geo.dispose())
+  }
+}

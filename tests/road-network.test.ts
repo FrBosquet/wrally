@@ -1,0 +1,100 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Scene } from 'three'
+import { createNetwork } from '../src/road-network.ts'
+import { createLand, tiles } from '../src/valley-land.ts'
+import { mount } from '../src/valley.ts'
+import { models } from '../src/models.ts'
+import { setupFor, integrate } from '../src/vehicle.ts'
+import { tyreSound } from '../src/sound.ts'
+
+const network = createNetwork()
+const {simulation} = mount(new Scene())
+
+test('all roads join the same graph with two dead ends and an outer loop',()=>{
+  const {edges,links} = network
+  const reached = new Set(['centro'])
+  for(const node of reached) for(const edge of edges) {
+    if(edge.from===node) reached.add(edge.to)
+    if(edge.to===node) reached.add(edge.from)
+  }
+  assert.equal(reached.size,links.size)
+  assert.equal(edges.length,10)
+  assert.equal([...links.values()].filter(list=>list.length===1).length,2)
+  const length = edges.reduce((total,e)=>total+e.length,0)
+  assert.ok(length>4000 && length<5000)
+  for(const edge of edges) {
+    assert.ok(links.get(edge.from)?.includes(edge.id))
+    assert.ok(links.get(edge.to)?.includes(edge.id))
+    for(const point of edge.points) {
+      assert.equal(network.at(point.x,point.z).grass,0,edge.id)
+    }
+    const mid = edge.points[Math.floor(edge.points.length/2)]
+    assert.equal(network.at(mid.x,mid.z).paved,edge.paved,edge.id)
+  }
+  let node = 'norte'
+  for(const id of ['puerto','ladera','pinar','barranco']) {
+    const edge = edges.find(e=>e.id===id)!
+    assert.equal(edge.from,node)
+    node = edge.to
+  }
+  assert.equal(node,'norte')
+})
+
+test('there are no phantom connections between unrelated sample ranges',()=>{
+  const two = createNetwork({nodes:{a:[0,0],b:[0,100],c:[100,100],d:[100,0]},roads:[
+    {id:'one',from:'a',to:'b',width:8,surface:'asphalt',via:[]},
+    {id:'two',from:'c',to:'d',width:5,surface:'gravel',via:[]}
+  ]})
+  assert.equal(two.at(50,100).grass,1)
+  assert.equal(two.at(4.25,60).grass,.5)
+  assert.equal(two.at(103,60).grass,1)
+})
+
+test('the central intersection puts the left tyres on asphalt and the right tyres on dirt',()=>{
+  const car = {...simulation.start(),x:50,z:25,yaw:0,vz:-12,pressure:1}
+  const ground = simulation.wheelGrass(car)
+  assert.deepEqual(ground,{frontLeft:0,frontRight:0,rearLeft:0,rearRight:0,
+    paved:{frontLeft:true,frontRight:false,rearLeft:true,rearRight:false}})
+  assert.equal(tyreSound(car,true,simulation.wheelGrass).loose,.5)
+  assert.equal(tyreSound(car,false,simulation.wheelGrass).loose,.5)
+  const input = {throttle:-1,steer:0,slide:false}
+  for(const model of models) {
+    const a = {...car}, b = {...car}
+    integrate(a,input,ground,setupFor(model,false))
+    integrate(b,input,ground,setupFor(model,true))
+    assert.deepEqual(a,b)
+    assert.notEqual(a.turn,0)
+  }
+})
+
+test('all generated trees and boulders clear the entire network, including tile seams',()=>{
+  const land = createLand(new Scene(),network)
+  for(const tile of tiles) {
+    land.update({...tile,vx:0,vz:0})
+    for(const o of land.active.get(tile.id)!.objects) {
+      assert.ok(network.at(o.x,o.z).clearance>=5)
+    }
+  }
+})
+
+test('each road can be driven end to end using the streamed terrain',()=>{
+  const world = mount(new Scene())
+  const {start,step} = world.simulation
+  const eye = {x:0,z:0,fx:0,fz:-1}
+  for(const edge of network.edges) {
+    const car = start(edge.offset)
+    let i = 0
+    for(let tick=0;tick<120*edge.length/5 && i<edge.points.length-3;tick++) {
+      if(tick%8===0) world.draw!(car,eye,1)
+      const target = edge.points[Math.min(i+8,edge.points.length-1)]
+      const angle = Math.atan2(target.x-car.x,car.z-target.z)-car.yaw
+      const steer = Math.max(-1,Math.min(1,3*Math.sin(angle)))
+      step(car,{throttle:Number(Math.hypot(car.vx,car.vz)<11),steer,slide:false})
+      const distance = (k:number)=>Math.hypot(edge.points[k].x-car.x,edge.points[k].z-car.z)
+      while(i+1<edge.points.length && distance(i+1)<distance(i)) i++
+      assert.ok(distance(i)<edge.width/2,edge.id+' at sample '+i)
+    }
+    assert.ok(i>=edge.points.length-3,edge.id)
+  }
+})

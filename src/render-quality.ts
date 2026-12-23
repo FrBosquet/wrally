@@ -4,9 +4,8 @@ import { qualityController } from './quality.ts'
 // What each quality level draws, lowest first. Profiling on an M4 (see the PR
 // that added this) put the per-frame GPU cost in the number of pixels and the
 // blended dust over them, then the grass tufts. None of these levers needs a
-// new shader, so a level change never stalls a frame on a compile. The sun's
-// shadow map is drawn once and its receivers would need new shaders, so
-// shadows stay on at every level.
+// new shader, so a level change never stalls a frame on a compile. Shadows
+// stay enabled at every level to avoid recompiling receivers.
 export const qualityLevels = [
   {name:'Baja',scale:.5,dust:.4,tufts:.5},
   {name:'Media',scale:.65,dust:.6,tufts:.5},
@@ -24,6 +23,7 @@ const storageKey = 'wrally.quality'
 export type QualityHooks = {
   dust(share:number):void
   tufts(share:number):void
+  longShadows(enabled:boolean):void
 }
 
 // Applies quality levels to the renderer and the scene, and drives the
@@ -50,14 +50,18 @@ export function renderQuality(renderer:WebGLRenderer, hooks:QualityHooks) {
     const name = qualityLevels[level].name
     fps.dataset.quality = mode==='auto' ? 'Auto '+name : name
   }
+  function refresh() {
+    const {dust,tufts} = qualityLevels[level]
+    hooks.dust(dust)
+    hooks.tufts(tufts)
+    hooks.longShadows(level===modes.high && renderer.capabilities.maxTextureSize>=4096)
+  }
   function apply(next:number) {
     if(next===level) return
     level = next
-    const {dust,tufts} = qualityLevels[level]
     // Below a pixel ratio of 1 the canvas keeps its CSS size and is upscaled.
     renderer.setPixelRatio(pixelRatio())
-    hooks.dust(dust)
-    hooks.tufts(tufts)
+    refresh()
     show()
   }
   function choose(next:Mode, store:boolean) {
@@ -84,6 +88,8 @@ export function renderQuality(renderer:WebGLRenderer, hooks:QualityHooks) {
 
   return {
     pixelRatio,
+    // Apply the menu selection to the freshly loaded world.
+    refresh,
     // Call once per animation frame. `paused` frames (the garage) are not judged.
     frame(time:number, paused:boolean) {
       const interval = prev ? time-prev : 0

@@ -4,7 +4,7 @@ import { driver, fail, finish, painted, stage } from './loading.ts'
 // then load the game as a separate chunk.
 try {
   await painted()
-  stage('Cargando la costa y el coche',.35)
+  stage('Preparando los coches',.35)
   const game = await import('./main.ts')
   // The game loop has started. Offer the start once its first frames are drawn.
   await painted()
