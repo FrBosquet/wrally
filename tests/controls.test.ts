@@ -8,8 +8,8 @@ const keys = (...codes:string[]) => new Set(codes)
 const HANDBRAKE = 0, BRAKE = 6, GAS = 7
 
 test('nothing held reads as a neutral input',()=>{
-  assert.deepEqual(readControls(keys()),{throttle:0,analogBrake:false,steer:0,slide:false})
-  assert.deepEqual(readControls(keys(),fakeGamepad()),{throttle:0,analogBrake:false,steer:0,slide:false})
+  assert.deepEqual(readControls(keys()),{throttle:0,analogBrake:false,steer:0,slide:false,holdGear:false})
+  assert.deepEqual(readControls(keys(),fakeGamepad()),{throttle:0,analogBrake:false,steer:0,slide:false,holdGear:false})
 })
 
 test('WASD and the arrows drive, steer and brake at full travel',()=>{
@@ -90,5 +90,16 @@ test('the bottom face button pulls the handbrake once pressed past halfway',()=>
 
 test('a pad with fewer buttons or axes reads as released',()=>{
   const bare = fakeGamepad({axes:[],length:0})
-  assert.deepEqual(readControls(keys(),bare),{throttle:0,analogBrake:false,steer:0,slide:false})
+  assert.deepEqual(readControls(keys(),bare),{throttle:0,analogBrake:false,steer:0,slide:false,holdGear:false})
+})
+
+test('Q and the left bumper hold the gear only while pressed, including during launch',()=>{
+  const keyboard = readControls(keys('KeyQ','KeyW','Space'))
+  const pad = readControls(keys(),fakeGamepad({buttons:{4:1,[GAS]:1,[HANDBRAKE]:1}}))
+  for(const input of [keyboard,pad]) {
+    assert.equal(input.holdGear,true)
+    assert.equal(input.throttle,1)
+    assert.equal(input.slide,true)
+  }
+  assert.equal(readControls(keys(),fakeGamepad({buttons:{5:1}})).holdGear,false)
 })

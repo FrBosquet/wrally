@@ -6,7 +6,7 @@ import { setupFor } from './vehicle.ts'
 // What the settings change outside the form.
 export type SettingsHooks = {
   volume(motor:number, tyres:number, music:number):void
-  abs(enabled:boolean):void
+  abs(enabled:boolean, equipped:boolean):void
   surface(paved:boolean, changed:boolean):void
   model(model:CarModel, changed:boolean):void
 }
@@ -17,17 +17,21 @@ export function createSettings(hooks:SettingsHooks) {
   const settings = document.querySelector<HTMLFormElement>('#settings')!
   const dirtButton = document.querySelector<HTMLButtonElement>('#gravel')!
   const pavedButton = document.querySelector<HTMLButtonElement>('#asphalt')!
-  const bias = document.querySelector<HTMLInputElement>('#bias')!
-  const abs = document.querySelector<HTMLInputElement>('#abs')!
-  const assist = document.querySelector<HTMLInputElement>('#assist')!
+  const equipmentTitle = settings.querySelector('#equipmentTitle')!
+  const specs = settings.querySelector('#carSpecs')!
+  const assistPanel = settings.querySelector('#carAssists')!
   const motorVolume = document.querySelector<HTMLInputElement>('#motorVolume')!
   const tyreVolume = document.querySelector<HTMLInputElement>('#tyreVolume')!
   const musicVolume = document.querySelector<HTMLInputElement>('#musicVolume')!
   const vibration = document.querySelector<HTMLInputElement>('#vibration')!
   const ghost = document.querySelector<HTMLInputElement>('#ghost')!
-  const shiftTime = document.querySelector<HTMLInputElement>('#shiftTime')!
-  const split = document.querySelector('#split')!
-  const assists = ['steeringAssist','stabilityAssist','tractionAssist'] as const
+  const assistLabels = {
+    abs:'ABS', tractionAssist:'Control de tracción',
+    stabilityAssist:'Control de estabilidad', brakeAssist:'Asistencia de frenado en curva'
+  }
+  type Aid = keyof typeof assistLabels
+  let choices:Record<string,boolean> = {}
+  // Capture only the permanent controls. Equipment switches belong to a model.
   const fields = Array.from(settings.querySelectorAll('input'))
   let model = defaultModel
   let isPaved = false
@@ -38,26 +42,50 @@ export function createSettings(hooks:SettingsHooks) {
     const controls = Object.fromEntries(fields.map(field => [
       field.id, field.type==='checkbox' ? field.checked : field.valueAsNumber
     ]))
-    savePreferences({model:model.id,paved:isPaved,controls})
+    savePreferences({model:model.id,paved:isPaved,controls:{...controls,...choices}})
+  }
+  function showEquipment() {
+    const stock = setupFor(model,isPaved)
+    const front = Math.round(stock.brakeBias*100)
+    equipmentTitle.textContent = model.name
+    specs.textContent = `Frenada ${front}/${100-front} · Cambio ${Math.round(stock.shiftTime*1000)} ms`
+    assistPanel.replaceChildren()
+    for(const key of Object.keys(assistLabels) as Aid[]) {
+      const value = stock[key]
+      if(!value) continue
+      const label = document.createElement('label')
+      const input = document.createElement('input')
+      input.type = 'checkbox'
+      input.id = 'aid.'+model.id+'.'+key
+      input.checked = choices[input.id] ?? true
+      input.addEventListener('input',()=>{ choices[input.id] = input.checked })
+      label.append(input,' '+assistLabels[key])
+      if(typeof value==='number') {
+        const strength = document.createElement('small')
+        strength.textContent = Math.round(value*100)+' %'
+        label.append(strength)
+      }
+      assistPanel.append(label)
+    }
+    if(!assistPanel.childElementCount) {
+      const empty = document.createElement('p')
+      empty.textContent = 'Sin ayudas electrónicas'
+      assistPanel.append(empty)
+    }
   }
   function updateSettings() {
-    for(const key of assists) {
-      const slider = settings.querySelector<HTMLInputElement>('#'+key)!
-      setup[key] = slider.valueAsNumber/100
-      settings.querySelector('output[for="'+key+'"]')!.textContent = slider.value+' %'
+    setup = setupFor(model,isPaved)
+    const equipped = setup.abs
+    for(const key of Object.keys(assistLabels) as Aid[]) {
+      if(choices['aid.'+model.id+'.'+key]!==false) continue
+      if(key==='abs' || key==='brakeAssist') setup[key] = false
+      else setup[key] = 0
     }
-    setup.shiftTime = shiftTime.valueAsNumber/1000
-    settings.querySelector('output[for="shiftTime"]')!.textContent = shiftTime.value+' ms'
     for(const slider of [motorVolume,tyreVolume,musicVolume,vibration]) {
       settings.querySelector('output[for="'+slider.id+'"]')!.textContent = slider.value+' %'
     }
     hooks.volume(motorVolume.valueAsNumber,tyreVolume.valueAsNumber,musicVolume.valueAsNumber)
-    const front = bias.valueAsNumber
-    split.textContent = front+'/'+(100-front)
-    setup.brakeBias = front/100
-    setup.abs = abs.checked
-    setup.brakeAssist = assist.checked
-    hooks.abs(setup.abs)
+    hooks.abs(setup.abs,equipped)
   }
   // Enter on a slider would submit the form and reload the page.
   settings.addEventListener('submit',e => e.preventDefault())
@@ -68,6 +96,7 @@ export function createSettings(hooks:SettingsHooks) {
   })
   settings.querySelector('#restore')!.addEventListener('click',e => {
     settings.reset()
+    choices = {}
     applyModel(defaultModel)
     save()
     if((e as MouseEvent).detail) (e.currentTarget as HTMLElement).blur()
@@ -75,7 +104,6 @@ export function createSettings(hooks:SettingsHooks) {
   function selectSurface(paved:boolean) {
     const changed = isPaved!==paved
     isPaved = paved
-    setup = setupFor(model,paved)
     updateSettings()
     hooks.surface(paved,changed)
     dirtButton.setAttribute('aria-pressed',String(!paved))
@@ -92,7 +120,7 @@ export function createSettings(hooks:SettingsHooks) {
   function applyModel(next:CarModel) {
     const changed = next!==model
     model = next
-    setup = setupFor(next,isPaved)
+    showEquipment()
     updateSettings()
     hooks.model(next,changed)
   }
@@ -108,6 +136,9 @@ export function createSettings(hooks:SettingsHooks) {
     // Restore the saved controls and surface.
     async load() {
       saved = await loadPreferences() ?? defaultPreferences
+      for(const [key,value] of Object.entries(saved.controls)) {
+        if(key.startsWith('aid.') && typeof value==='boolean') choices[key] = value
+      }
       for(const field of fields) {
         const value = saved.controls[field.id]
         if(field.type==='checkbox' && typeof value==='boolean') field.checked = value

@@ -84,13 +84,17 @@ function rolling(speed:number) {
   return {...stationary(),vz:-speed,leftOmega:omega,rightOmega:omega,gear}
 }
 
+// Slides are tested with more power than the default 2.0 has, enough to
+// hold the slide on throttle.
+const strong:Setup = {...gravel,engine:{...gravel.engine,torque:235,peak:4500,width:5600}}
+
 test('rotating under power still sends the car wider than lifting', () => {
   const approach = rolling(18)
-  const power = manoeuvre({...approach},1,1,1)
-  const lift = manoeuvre({...approach},1,0,1)
+  const power = manoeuvre({...approach},1,1,1,strong)
+  const lift = manoeuvre({...approach},1,0,1,strong)
   assert.ok(Math.abs(power.frontSlip)>Math.abs(power.rearSlip))
   assert.ok(power.yaw>lift.yaw && power.x/-power.z<lift.x/-lift.z)
-  const slower = manoeuvre(rolling(11),1,0,1)
+  const slower = manoeuvre(rolling(11),1,0,1,strong)
   assert.ok(slower.x/-slower.z > lift.x/-lift.z*1.35)
 })
 
@@ -118,14 +122,16 @@ function angle(c:Vehicle) {
     c.vx*Math.sin(c.yaw)-c.vz*Math.cos(c.yaw))*180/Math.PI
 }
 
-// Slide recovery is tested with more power than the default 2.0 has, enough to
-// break the rear loose on throttle alone at 67 km/h.
-const strong:Setup = {...gravel,engine:{...gravel.engine,torque:235,peak:4500,width:5600}}
+// With the added grip, initiate the drift with a short handbrake tap.
+function slideEntry(direction:number) {
+  const c = manoeuvre(stationary(),4.6,1,0,strong)
+  for(let i=0;i<90;i++) integrate(c,{throttle:0,steer:direction,slide:i>=85},undefined,strong)
+  return c
+}
 
 test('throttle sustains a slide and opposite lock catches it in either direction', () => {
   for(const direction of [1,-1]) {
-    // About 67 km/h in second gear before turning in.
-    const entry = manoeuvre(manoeuvre(stationary(),4.6,1,0,strong),.75,0,direction,strong)
+    const entry = slideEntry(direction)
     const lift = manoeuvre({...entry},.6,0,0,strong)
     const half = manoeuvre({...entry},.6,.5,0,strong)
     const power = manoeuvre({...entry},.6,1,0,strong)
@@ -165,8 +171,7 @@ test('short corrections settle under uninterrupted full throttle', () => {
 
 test('late opposite lock catches an established slide under power or braking', () => {
   for(const direction of [1,-1]) {
-    // About 67 km/h in second gear before turning in.
-    const entry = manoeuvre(manoeuvre(stationary(),4.6,1,0,strong),.75,0,direction,strong)
+    const entry = slideEntry(direction)
     const drift = (c:Vehicle) => -direction*angle(c)
     for(const degrees of [20,32,45]) {
       for(let i=0;i<360 && drift(entry)<degrees;i++) {
@@ -234,7 +239,7 @@ test('gravel sprint reaches 100 km/h in 8.4–8.9 s and tops out in fifth', () =
 
 test('asphalt reduces lateral travel through a bend and after a handbrake tap', () => {
   function travel(setup:Setup,slide:boolean) {
-    const c = rolling(18)
+    const c = rolling(100/3.6)
     let distance = 0
     for(let i=0;i<2/dt;i++) {
       const turning = i*dt < (slide ? .35 : .75)

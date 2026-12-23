@@ -227,6 +227,24 @@ function postKnock(ctx:BaseAudioContext) {
   return clip
 }
 
+// A sharp pressure front, followed by a low, rapidly falling pipe resonance.
+function exhaustCrack(ctx:BaseAudioContext) {
+  const rate = ctx.sampleRate
+  const clip = ctx.createBuffer(1,Math.ceil(rate*.19),rate)
+  const pcm = clip.getChannelData(0)
+  let low = 0
+  for(let i=0;i<pcm.length;i++) {
+    const t = i/rate
+    const noise = Math.random()*2-1
+    low += .24*(noise-low)
+    const snap = 2.8*noise*Math.exp(-210*t)+1.7*low*Math.exp(-55*t)
+    const phase = 2*Math.PI*(96*t+1.5*(1-Math.exp(-95*t)))
+    const bark = (Math.sin(phase)+.42*Math.sin(2.6*phase))*Math.exp(-34*t)
+    pcm[i] = Math.min(1,t*9000)*Math.tanh(1.6*(snap+bark))
+  }
+  return clip
+}
+
 // Dog rings slamming into the next gear, then the driveline taking up its
 // lash: two heavy steel knocks with a falling low thump and dull grit.
 function gearClack(ctx:BaseAudioContext) {
@@ -379,9 +397,9 @@ export function createMix(ctx:BaseAudioContext) {
   grind.start()
   const thumps = [treeKnock(ctx),treeKnock(ctx)]
   const rustles = [canopyRustle(ctx),canopyRustle(ctx)]
-  function play(clip:AudioBuffer,volume:number,rate:number,cutoff:number) {
+  function play(clip:AudioBuffer,volume:number,rate:number,cutoff:number,bus:AudioNode=tyres) {
     const source = ctx.createBufferSource()
-    const level = gain(tyres)
+    const level = gain(bus)
     const tone = ctx.createBiquadFilter()
     tone.type = 'lowpass'
     tone.frequency.value = cutoff
@@ -392,6 +410,12 @@ export function createMix(ctx:BaseAudioContext) {
     source.connect(tone)
     source.onended = ()=>level.disconnect()
     source.start()
+  }
+  // Share the exhaust pan, camera response, bore and motor volume.
+  const cracks = [exhaustCrack(ctx),exhaustCrack(ctx),exhaustCrack(ctx)]
+  function pop(strength:number) {
+    const clip = cracks[Math.floor(Math.random()*cracks.length)]
+    play(clip,.72*strength,(1.15-.3*strength+.15*Math.random())*tone,1500+5500*strength,outlet)
   }
   // Trunk strikes report apart from stone, so a tree never sounds like a wall.
   let nextTree = 0
@@ -571,7 +595,6 @@ export function createMix(ctx:BaseAudioContext) {
       set(p.get('load')!,load,.02)
       p.get('cylinders')!.value = spec.cylinders
       p.get('redline')!.value = gravel.redline
-      p.get('antilag')!.value = spec.boost ? 1 : 0
       set(airbox.frequency,280+620*rev,.05)
       set(inductionLevel.gain,(.04+.3*load*(.3+.7*rev))*(1+.7*Math.max(0,-behind)),.03)
       set(tailpipe.frequency,(750+rev*2800+load*1700)*tone*(.75+.25*rear))
@@ -606,7 +629,7 @@ export function createMix(ctx:BaseAudioContext) {
     set(tyres.gain,wheels/100)
     set(master.gain,.56)
   }
-  return {update,volume,pipes,knock,ignite,ready}
+  return {update,volume,pipes,knock,pop,ignite,ready}
 }
 
 export function drivingAudio() {
@@ -711,6 +734,9 @@ export function drivingAudio() {
     get heard() {
       if(ignited===undefined || context?.state!=='running') return
       return context.currentTime-ignited-context.baseLatency-(context.outputLatency || 0)
+    },
+    pop(strength:number) {
+      if(context?.state==='running') mix?.pop(strength)
     },
     knock(closing:number) {
       if(context?.state==='running') mix?.knock(closing)

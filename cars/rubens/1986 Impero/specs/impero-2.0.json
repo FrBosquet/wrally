@@ -3,8 +3,10 @@
   "name": "Impero 2.0",
   "description": "La versión de serie. Cuatro cilindros atmosférico, ligero y fácil de llevar al límite.",
   "engine": "i4",
-  "exhaust": {"layout": "left", "diameter": 114},
+  "exhaust": {"layout": "left", "diameter": 114, "afterfire": 0.25},
   "dashboard": "analog",
+  "brakeBias": 0.63,
+  "shiftTime": 0.22,
   "tyres": "road",
   "chassis": {"mass": 1050, "frontWeight": 0.54, "cgHeight": 0.49, "stiffness": 0.8, "damping": 0.8},
   "look": {"paint": "#a8141a", "rims": "#b9bcc0", "kit": []}

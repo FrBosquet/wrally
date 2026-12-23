@@ -1,2 +1,6 @@
-- **Watch the gear lever work.** Drive the **Scola 1.4T** or any **Impero** and look to the left of the rev counter. The lever starts in neutral, drops into first once the engine is running and then moves through the H on every shift.
-- **Estrena el jukebox.** Cada vez que cargas el juego suena una de las cuatro canciones al azar, y al terminar siguen las demás en orden. Ajusta el volumen con **Música** en **Opciones**.
+- **Watch the gear lever work.** Drive the **Scola 1.4T** or any **Impero** and look to the left of the rev counter. The lever starts in neutral, drops into first once the engine is running and then moves through the H on every shift, faster in the **Impero RS** than in the **Impero 2.0**. Hold **Q** or **L1/LB** to keep the gear and see a hand open and let go of the knob.
+- **Try the jukebox.** Each time you load the game, one of four tracks plays at random. The rest follow in sequence. Adjust the volume under **Opciones → Música**.
+- **Try three drivetrains on the same corner.** Take it in the front-wheel-drive **Scola 1.4T**, then the rear-wheel-drive **Impero RS**. Switch to the **Crusader RPV** to feel it send power to the rear wheels as the fronts start to slip.
+- **Launch at high revs.** From a standstill, hold **Space** and apply the throttle. Release **Space** to drop the handbrake and launch at your chosen RPM.
+- **Hold a gear through a corner.** Hold **Q** on the keyboard or **L1/LB** on your controller to stay in gear. Release it to resume automatic shifting.
+- **Listen for exhaust pops.** Go full throttle in the **Impero RS**, then lift off at high revs. The loudest pops can send flames out of the exhaust. Try the same in the **Scola 1.4T** to hear the difference.

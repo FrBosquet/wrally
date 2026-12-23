@@ -10,7 +10,7 @@
     canvas:active { cursor:grabbing }
     aside,section { position:fixed; background:#18191ada; padding:12px 16px; border-left:5px solid #ff4624 }
     aside { top:4%; left:3%; text-transform:uppercase; letter-spacing:2px }
-    #fps { position:absolute; top:calc(100% + 5px); left:-5px; background:#18191ada; padding:5px 9px; font:700 12px monospace; letter-spacing:1px; white-space:nowrap; pointer-events:none }
+    #trackStatus { position:absolute; display:flex; gap:5px; top:calc(100% + 5px); left:-5px; font:700 12px monospace; letter-spacing:1px; white-space:nowrap; pointer-events:none }
     #timing { position:absolute; left:-5px; top:calc(100% + 35px); background:#18191ada; pointer-events:none; font:700 14px monospace; letter-spacing:0; width:182px }
     #timing > div,#timing li { display:flex; align-items:center; justify-content:space-between; padding:6px 10px; white-space:nowrap }
     #timing > div { font-size:17px }
@@ -78,6 +78,8 @@
       #settings { border-left:0; border-top:1px solid #ffffff30 }
     }
     #settings label { display:block; margin:10px 15px; cursor:pointer }
+    #carSpecs,#carAssists p { margin:8px 15px; line-height:1.55; color:#ded9cd }
+    #carAssists small { float:right; color:#ffb98a; font-size:12px }
     #settings output { float:right; color:#ffb98a; font-variant-numeric:tabular-nums }
     #settings em { display:block; color:#ded9cd; font:12px/1.3 Arial,sans-serif; margin-top:3px }
     #settings h3 { margin:13px 15px 6px; color:#ffba86; font-size:11px; text-transform:uppercase; letter-spacing:2px }
@@ -96,10 +98,14 @@
     #settings select { display:block; width:100%; margin:6px 0 2px; padding:6px 8px; font:bold 13px Arial,sans-serif; color:#fff9ed; background:#0f1111; border:1px solid #ffffff30; cursor:pointer }
     #fps[data-quality]::after { content:' · ' attr(data-quality); color:#ffb98a }
     #storageWarning { display:block; margin:10px 15px }
+    #trackStatus > #gearHold { background:#ffb98a; color:#141718 }
+    #trackStatus > span { background:#18191ada; padding:5px 9px }
+    @media(max-width:420px) { #trackStatus { font-size:11px; letter-spacing:0 } }
     #storageWarning[hidden] { display:none }
     section { --face:#18191ada; --ink:#fff9ed; --units:#ffb98a; --ring:#bdb9b4; --needle:#ffce85 }
     section.analog { --face:#141718; --ink:#fff3d8; --units:#ffe1ad; --ring:#a99f89; --redline:#ff633e; --needle:#ff4925 }
     section.analog-white { --face:#fff; --ink:#15191e; --units:#303944; --ring:#a3aab1; --redline:#b50e22; --needle:#e31a24 }
+    section:not(.torque-meter) #transmission { display:none }
     #transmission { position:fixed; left:3%; bottom:4%; width:clamp(72px,9vw,114px); max-height:clamp(68px,92vh - 236px,33vh); font:700 14px Arial,sans-serif; font-variant-numeric:tabular-nums; text-anchor:middle; filter:drop-shadow(0 3px 4px #0006); pointer-events:none }
     #transmission .shaft { fill:none; stroke:var(--ink); stroke-width:4 }
     #transmission .diff { fill:var(--ring); stroke:var(--ink); stroke-width:2 }
@@ -109,7 +115,16 @@
     #transmission[data-drive="rwd"] .integral { display:none }
     #transmission[data-drive="fwd"] .rear-axle { display:none }
     section:not(.manual) #shifter { display:none }
-    #shifter { position:absolute; right:calc(100% + 10px); bottom:0; width:clamp(72px,9vw,114px); max-height:clamp(68px,92vh - 236px,33vh); font:700 14px Arial,sans-serif; text-anchor:middle; dominant-baseline:central; filter:drop-shadow(0 3px 4px #0006); pointer-events:none }
+    #shifter { --hand:#fff3d8; position:absolute; right:calc(100% + 10px); bottom:0; width:clamp(72px,9vw,114px); max-height:clamp(68px,92vh - 236px,33vh); font:700 14px Arial,sans-serif; text-anchor:middle; dominant-baseline:central; filter:drop-shadow(0 3px 4px #0006); pointer-events:none }
+    #shifter { overflow:visible }
+    #shifter .hand { fill:var(--hand); opacity:0; transform:translateY(20px) scale(.8); transition:transform .22s ease-out,opacity .22s ease-out }
+    #shifter .finger { fill:none; stroke:var(--hand); stroke-width:7; stroke-linecap:round; transform:rotate(0deg) scaleY(.4); transition:transform .2s ease-out }
+    #shifter.held .finger { transform:rotate(var(--open)) scaleY(1) }
+    #shifter .rim { transition:transform .35s ease-out,opacity .35s ease-out }
+    #shifter.held .rim { opacity:0; transform:scale(1.5) }
+    #shifter .outline { fill:#0b0c0c; stroke:#0b0c0c; stroke-width:4.5; stroke-linejoin:round }
+    #shifter .outline .finger { stroke:#0b0c0c; stroke-width:11.5 }
+    #shifter.held .hand { opacity:1; transform:translateY(44px) scale(.92); transition:transform .22s ease-out .08s,opacity .1s ease-out }
     #shifter .gate { fill:none; stroke-linecap:round; stroke-linejoin:round }
     #shifter g rect { fill:none }
     #shifter g text { fill:var(--ink) }
@@ -150,7 +165,11 @@
     <p id="loadingStage">Cargando…</p>
     <div class="track"><div id="loadingBar"></div></div>
   </div>
-  <aside><b>WRALLY</b> Demo track · <span id="lap">Vuelta 1</span><span id="fps">— FPS</span>
+  <aside><b>WRALLY</b> Demo track · <span id="lap">Vuelta 1</span>
+    <div id="trackStatus">
+      <span id="gearHold" hidden>Marcha fija</span>
+      <span id="fps">— FPS</span>
+    </div>
     <div id="timing">
       <div><span>Actual</span><div id="lapTime" role="timer">0:00.000</div></div>
       <div id="record" hidden><span>Récord</span><div id="recordTime">—</div></div>
@@ -194,7 +213,8 @@
         <dl>
           <dt>WASD / Flechas</dt><dd>Conducir</dd>
           <dt>S / ↓</dt><dd>Frenar. Pulsa de nuevo en parado para retroceder.</dd>
-          <dt>Espacio</dt><dd>Freno de mano</dd>
+          <dt>Espacio</dt><dd>Freno de mano. Acelera y suéltalo para salir a altas revoluciones.</dd>
+          <dt>Q / L1 / LB</dt><dd>Mantén pulsado para conservar la marcha.</dd>
           <dt>R</dt><dd>Volver a pista</dd>
           <dt>Intro</dt><dd>Reiniciar</dd>
           <dt>Esc</dt><dd>Pausa y opciones</dd>
@@ -203,7 +223,7 @@
           <dt>Arrastrar</dt><dd>Girar la cámara</dd>
         </dl>
         <div id="pad" hidden>
-          <p><span>Mando</span> Stick izq. para girar · Stick der. para la cámara · RT acelerar · LT frenar · A / ✕ freno de mano · Start pausa</p>
+          <p><span>Mando</span> Stick izq. para girar · Stick der. para la cámara · RT acelerar · LT frenar · A / ✕ freno de mano · L1 / LB mantener marcha · Start pausa</p>
           <p id="audioHint">Haz clic para activar el sonido</p>
         </div>
       </div>
@@ -245,29 +265,9 @@
     <label><input id="ghost" type="checkbox" checked> Coche fantasma
       <em>Repite tu mejor vuelta de la sesión.</em>
     </label>
-    <h3>Conducción</h3>
-    <label for="steeringAssist">Contravolante <output for="steeringAssist">100 %</output>
-      <em>Amplía y acelera el giro al corregir.</em>
-      <input id="steeringAssist" type="range" value="100">
-    </label>
-    <label for="stabilityAssist">Recuperación <output for="stabilityAssist">100 %</output>
-      <em>Modera el giro y el par al recuperar la línea.</em>
-      <input id="stabilityAssist" type="range" value="100">
-    </label>
-    <label for="tractionAssist">Control de tracción <output for="tractionAssist">100 %</output>
-      <em>Limita el patinaje al acelerar.</em>
-      <input id="tractionAssist" type="range" value="100">
-    </label>
-    <label for="shiftTime">Tiempo de cambio <output for="shiftTime">150 ms</output>
-      <em>Sin tracción mientras engrana cada marcha.</em>
-      <input id="shiftTime" type="range" min="50" max="400" step="10" value="150">
-    </label>
-    <h3>Frenos</h3>
-    <label for="bias">Delante / detrás <output id="split" for="bias">60/40</output>
-      <input type="range" min="50" max="80" step="1" value="60" id="bias">
-    </label>
-    <label><input id="abs" type="checkbox" checked> ABS</label>
-    <label><input id="assist" type="checkbox" checked> Asistencia en curva</label>
+    <h3 id="equipmentTitle">Equipamiento</h3>
+    <div id="carSpecs"></div>
+    <div id="carAssists" role="group" aria-labelledby="equipmentTitle"></div>
     <button id="restore" type="button">Restablecer ajustes</button>
     <button id="clearRecords" type="button">Borrar récords</button>
     </form>
@@ -286,14 +286,30 @@
       <rect x="26" y="68" width="56" height="22" rx="5" fill="var(--face)" stroke="var(--ring)"/>
       <text id="driveLabel" x="54" y="84" fill="var(--units)" font-size="13" letter-spacing="1"></text>
     </svg>
-    <svg id="shifter" viewBox="-54 -70 108 140" role="img" aria-label="Palanca de cambios">
-      <rect x="-53" y="-69" width="106" height="138" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
+    <svg id="shifter" viewBox="-54 -78 108 156" role="img" aria-label="Palanca de cambios">
+      <defs>
+        <radialGradient id="knobShade" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#a3a8a8"/><stop offset=".35" stop-color="#5d6363"/><stop offset="1" stop-color="#2b2f30"/></radialGradient>
+      </defs>
+      <rect x="-53" y="-77" width="106" height="154" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
       <path class="gate" d="M-28 -30V30M0 -30V30M28 -30V30M-28 0H28" stroke="var(--ring)" stroke-width="9"/>
       <path class="gate" d="M-28 -30V30M0 -30V30M28 -30V30M-28 0H28" stroke="#0b0c0c" stroke-width="6"/>
-      <g class="knob">
-        <circle r="10" fill="#292c2c" stroke="var(--ink)" stroke-width="2"/>
-        <circle cx="-3" cy="-3.5" r="2.5" fill="#fff" fill-opacity=".55"/>
-      </g>
+      <g class="knob"><circle r="17" fill="url(#knobShade)"/><circle class="rim" r="17" fill="none" stroke="var(--ink)" stroke-width="2.5"/></g>
+      <g class="grip"><g class="hand">
+        <g class="outline">
+          <path d="M-14 -12Q-16 -34 -12 -37H12Q16 -34 14 -14Q13 -6 10 -2V14H-10V-2Q-13 -6 -14 -12Z"/>
+          <g transform="translate(-11 -34)"><path class="finger" style="--open:-18deg" d="M0 0V-23"/></g>
+          <g transform="translate(-3.7 -35)"><path class="finger" style="--open:-6deg" d="M0 0V-29"/></g>
+          <g transform="translate(3.9 -35)"><path class="finger" style="--open:6deg" d="M0 0V-28"/></g>
+          <g transform="translate(11 -34)"><path class="finger" style="--open:19deg" d="M0 0V-21"/></g>
+          <g transform="translate(-10 -13)"><path class="finger" style="--open:-46deg" d="M0 0V-25"/></g>
+        </g>
+        <path d="M-14 -12Q-16 -34 -12 -37H12Q16 -34 14 -14Q13 -6 10 -2V14H-10V-2Q-13 -6 -14 -12Z"/>
+        <g transform="translate(-11 -34)"><path class="finger" style="--open:-18deg" d="M0 0V-23"/></g>
+        <g transform="translate(-3.7 -35)"><path class="finger" style="--open:-6deg" d="M0 0V-29"/></g>
+        <g transform="translate(3.9 -35)"><path class="finger" style="--open:6deg" d="M0 0V-28"/></g>
+        <g transform="translate(11 -34)"><path class="finger" style="--open:19deg" d="M0 0V-21"/></g>
+        <g transform="translate(-10 -13)"><path class="finger" style="--open:-46deg" d="M0 0V-25"/></g>
+      </g></g>
     </svg>
     <div id="gauges"><output id="analogGear" aria-label="Marcha">1</output></div>
     <div id="digital">

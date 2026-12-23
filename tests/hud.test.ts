@@ -16,18 +16,35 @@ test('gear shows the selected gear while driving forward',()=>{
   assert.equal(gearLabel(car(-.1,0,0)),'1')
 })
 
-test('gear shows R when rolling backwards or reversing from a stop',()=>{
-  assert.equal(gearLabel(car(-.2,0,0)),'R')
-  assert.equal(gearLabel(car(0,-1,0)),'R')
-  assert.equal(gearLabel(car(.15,-1,0)),'R')
-  // Braking while still moving forward is not reverse.
-  assert.equal(gearLabel(car(.2,-1,0)),'1')
+test('rolling or sliding backwards cannot select reverse or brake under power',()=>{
+  for(const paved of [false,true]) {
+    const setup = setupFor(defaultModel,paved)
+    const c = {...car(-.2,0,0),vx:6}
+    assert.equal(gearLabel(c),'1')
+    integrate(c,{throttle:1,steer:1,slide:false},undefined,setup)
+    assert.equal(gearLabel(c),'1')
+    assert.equal(c.pressure,0)
+    assert.ok(c.driveTorque>0)
+    integrate(c,{throttle:-1,steer:0,slide:false},undefined,setup)
+    assert.equal(gearLabel(c),'1')
+    assert.ok(c.pressure>0)
+  }
 })
 
-test('forward speed follows the heading',()=>{
-  const turned = {...start(),vx:5,vz:0,yaw:Math.PI/2,gas:0,gear:0}
-  assert.equal(gearLabel(turned),'1')
-  assert.equal(gearLabel({...turned,vx:-5}),'R')
+test('R stays selected while coasting in reverse, until braking back to a stop',()=>{
+  const c = start()
+  const pedal = (throttle:number)=>integrate(c,{throttle,steer:0,slide:false})
+  for(let i=0;i<120;i++) pedal(-1)
+  assert.equal(gearLabel(c),'R')
+  assert.ok(c.driveTorque<0)
+  pedal(0)
+  assert.equal(gearLabel(c),'R')
+  pedal(1)
+  assert.ok(c.pressure>0)
+  assert.equal(c.driveTorque,0)
+  for(let i=0;i<240;i++) pedal(1)
+  assert.equal(gearLabel(c),'1')
+  assert.ok(c.driveTorque>0 && c.vz<0)
 })
 
 test('rpm rounds to 50 and the bar turns red near the shift point',()=>{

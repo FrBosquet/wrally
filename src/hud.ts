@@ -10,6 +10,7 @@ import { barColour, gearLabel, rpmLabel } from './readout.ts'
 export function createHud() {
   const cluster = document.querySelector('section')!
   const readout = document.querySelector('#speed')!
+  const gearHold = document.querySelector<HTMLElement>('#gearHold')!
   const gear = document.querySelector('#gear')!
   const analogGear = document.querySelector('#analogGear')!
   const rpm = document.querySelector('#rpm')!
@@ -21,19 +22,23 @@ export function createHud() {
   const padHint = document.querySelector<HTMLElement>('#pad')!
   const pausePadHint = document.querySelector<HTMLElement>('#pausePad')!
   const showLaps = lapDisplay()
+  let showTorque = false
   let analog = false
   let manual = false
   let frames = 0, sampleStart = 0
   document.addEventListener('visibilitychange',()=>{ sampleStart = 0 })
   return {
-    dashboard(style:Dashboard, gearbox:Gearbox='manual') {
+    dashboard(style:Dashboard, torqueMeter=false, gearbox:Gearbox='manual') {
+      showTorque = torqueMeter
+      cluster.classList.toggle('torque-meter',showTorque)
       manual = gearbox==='manual'
       cluster.classList.toggle('manual',manual)
       analog = style!=='digital'
       cluster.classList.toggle('analog',analog)
       cluster.classList.toggle('analog-white',style==='analog-white')
     },
-    abs(enabled:boolean) {
+    abs(enabled:boolean, equipped:boolean) {
+      absLight.hidden = !equipped
       absLight.textContent = enabled ? 'ABS' : 'ABS OFF'
     },
     // Count rendered frames independently of the fixed simulation step.
@@ -53,21 +58,22 @@ export function createHud() {
       audioHint.hidden = audioActive
     },
     // A manual waits in neutral until the engine has started.
-    update(car:Car, setup:Setup, started:boolean, laps:ReturnType<typeof lapSession>) {
+    update(car:Car, setup:Setup, started:boolean, laps?:ReturnType<typeof lapSession>) {
       pressure.style.transform = 'scaleX('+car.pressure+')'
       absLight.classList.toggle('active',car.absActive)
       const kmh = speed(car)*3.6
-      updateTransmission(car,setup.drive)
+      if(showTorque) updateTransmission(car,setup.drive)
       if(analog) updateGauges(car.rpm,kmh)
       readout.textContent = String(Math.round(kmh))
+      gearHold.hidden = !car.gearHeld
       const selected = manual && !started ? 'N' : gearLabel(car)
       gear.textContent = selected
       analogGear.textContent = selected
-      if(manual) updateShifter(selected,car.shift,setup.shiftTime)
+      if(manual) updateShifter(selected,car.shift,setup.shiftTime,car.gearHeld)
       rpm.textContent = rpmLabel(car.rpm)
       bar.style.transform = 'scaleX('+Math.min(1,car.rpm/setup.redline)+')'
       bar.style.backgroundColor = barColour(car.rpm,setup.shiftRpm)
-      showLaps(laps)
+      if(laps) showLaps(laps)
     }
   }
 }

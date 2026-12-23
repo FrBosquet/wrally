@@ -34,7 +34,7 @@ test('M toggles the garage from the track and both menus, but not on repeat or w
 })
 
 test('menus swallow the driving keys, and the garage handles its own Escape',()=>{
-  for(const code of ['KeyW','KeyR','Enter','Space','KeyT']) {
+  for(const code of ['KeyW','KeyR','Enter','Space','KeyT','KeyQ']) {
     assert.deepEqual(keyDown(key(code),'pause'),{hold:false})
     assert.deepEqual(keyDown(key(code),'garage'),{hold:false})
   }

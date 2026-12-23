@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {readFileSync, readdirSync} from 'node:fs'
 import {brands, familyOf, defaultModel, modelById, modelForEngine, models, parseModel, parseModels} from '../src/models.ts'
 import {engines} from '../src/engines.ts'
+import {Group} from 'three'
+import {outfit} from '../src/car-assets.ts'
 
 test('the catalogue covers both model folders and every version exactly once',()=>{
   const files:string[] = []
@@ -44,14 +46,23 @@ test('only the Crusader has white analog dials and the RS and the Scola are digi
   ])
 })
 
-test('only the Crusader is automatic',()=>{
+test('only the Crusader RPV opts into the wheel torque meter',()=>{
+  assert.deepEqual(models.filter(model=>model.torqueMeter).map(model=>model.id),['crusader-rpv'])
   assert.deepEqual(models.filter(model=>model.gearbox==='automatic').map(model=>model.id),['crusader-rpv'])
 })
 
 test('each model has its own fixed exhaust',()=>{
-  assert.deepEqual(models.map(model => model.exhaust),[
-    {layout:'left',diameter:114},{layout:'dual',diameter:100},{layout:'left',diameter:130},{layout:'dual',diameter:124},{layout:'dual',diameter:90}
+  assert.deepEqual(models.map(({exhaust:{layout,diameter}}) => ({layout,diameter})),[
+    {layout:'left',diameter:114},{layout:'dual',diameter:100},{layout:'left',diameter:130},{layout:'dual',diameter:124},{layout:'left',diameter:90}
   ])
+})
+
+test('the Scola vents only on the left behind the bumper and the Crusader keeps both tips',()=>{
+  const body = new Group()
+  const tips = outfit('scola',body).tips()
+  assert.equal(tips.length,1)
+  assert.ok(tips[0].x<0 && tips[0].z>0)
+  assert.equal(outfit('crusader',body).tips().length,2)
 })
 
 test('only the RS has dirt tyres',()=>{
@@ -61,10 +72,16 @@ test('only the RS has dirt tyres',()=>{
 test('a spec with a missing, unknown or misspelt field is rejected',()=>{
   const good = {id:'impero-x',name:'Impero X',description:'Prueba.',engine:'i4',exhaust:{layout:'left',diameter:114},dashboard:'analog',tyres:'road',
     chassis:{mass:1050,frontWeight:.54,cgHeight:.49,stiffness:1,damping:1},look:{paint:'#a8141a',rims:'#b9bcc0',kit:['flares']}}
-  assert.equal(parseModel(good,'x.json').gearbox,'manual')
-  assert.throws(()=>parseModel({...good,gearbox:'cvt'},'x.json'),/"gearbox"/)
   assert.throws(()=>parseModel({...good,drive:'4wd'},'x.json'),/"drive"/)
   assert.throws(()=>parseModel({...good,handling:{wheelbase:20}},'x.json'),/"handling.wheelbase"/)
+  assert.equal(parseModel({...good,drive:'rstd',torqueMeter:undefined},'x.json').torqueMeter,false)
+  assert.throws(()=>parseModel({...good,torqueMeter:'true'},'x.json'),/"torqueMeter"/)
+  assert.equal(parseModel({...good,gearbox:undefined},'x.json').gearbox,'manual')
+  assert.throws(()=>parseModel({...good,gearbox:'cvt'},'x.json'),/"gearbox"/)
+  for(const patch of [{brakeBias:.9},{shiftTime:150},{assists:{abs:1}},{assists:{tractionControl:1.2}},
+    {assists:{stabilityControl:-1}},{assists:{brakeAssist:'false'}},{assists:{autopilot:true}}]) {
+    assert.throws(()=>parseModel({...good,...patch},'x.json'),/brakeBias|shiftTime|assists/)
+  }
   assert.equal(parseModel(good,'x.json').engine,engines.i4)
   assert.throws(() => parseModel({...good,engine:'v8'},'x.json'),/"engine" must be one of i4, i6, turbo/)
   assert.throws(() => parseModel({...good,dashboard:'dials'},'x.json'),/"dashboard" must be one of analog, digital/)
@@ -72,6 +89,9 @@ test('a spec with a missing, unknown or misspelt field is rejected',()=>{
   assert.throws(() => parseModel({...good,exhaust:{layout:'center',diameter:100}},'x.json'),/"exhaust.layout" must be one of left, right, dual/)
   assert.throws(() => parseModel({...good,exhaust:{layout:'left',diameter:400}},'x.json'),/"exhaust.diameter" must be a number from 80 to 140/)
   assert.throws(() => parseModel({...good,exhaust:{...good.exhaust,bore:1}},'x.json'),/unknown field "exhaust.bore"/)
+  for(const afterfire of [-.1,1.1,'1']) {
+    assert.throws(() => parseModel({...good,exhaust:{...good.exhaust,afterfire}},'x.json'),/exhaust.afterfire/)
+  }
   assert.throws(() => parseModel({...good,tyres:'snow'},'x.json'),/"tyres" must be one of road, dirt/)
   assert.throws(() => parseModel({...good,chassis:undefined},'x.json'),/"chassis" must be an object/)
   assert.throws(() => parseModel({...good,chassis:{...good.chassis,mass:'1050'}},'x.json'),/"chassis.mass" must be a number from 600 to 2000/)

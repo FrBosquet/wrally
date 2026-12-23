@@ -43,8 +43,14 @@ test('the same car grips best on the surface its tyres are made for',()=>{
   }
 })
 
-test('the RS wins on gravel and the 2.8 edges it on asphalt',()=>{
-  const times = (paved:boolean) => [base,six,rs].map(model => sprint(setupFor(model,paved)))
+// Preserve the pre-equipment reference runs with the original global controls.
+function assisted(model:typeof base,paved:boolean):Setup {
+  return {...setupFor(model,paved),abs:true,brakeAssist:true,steeringAssist:1,
+    tractionAssist:1,stabilityAssist:1,shiftTime:.15,brakeBias:.60}
+}
+
+test('with equal full assists and shift times the RS wins on gravel and the 2.8 edges it on asphalt',()=>{
+  const times = (paved:boolean) => [base,six,rs].map(model => sprint(assisted(model,paved)))
   const [gravel20,gravel28,gravelRs] = times(false)
   assert.ok(gravelRs<gravel20-2 && gravelRs<gravel28-2)
   const [road20,road28,roadRs] = times(true)
@@ -76,9 +82,9 @@ test('the chassis sets weight and body motion',()=>{
   assert.deepEqual([base,six,rs].map(model => setupFor(model,false).mass),[1050,1190,1090])
 })
 
-test('every model can be caught in a slide on both surfaces',()=>{
+test('with full assists every model can be caught in a slide on both surfaces',()=>{
   for(const model of models) for(const paved of [false,true]) for(const degrees of [20,32,45]) {
-    const setup = setupFor(model,paved), name = `${model.id} ${paved ? 'asphalt' : 'gravel'} ${degrees}`
+    const setup = assisted(model,paved), name = `${model.id} ${paved ? 'asphalt' : 'gravel'} ${degrees}`
     const entry = drive(drive(stationary(),4.6,1,0,setup),.2,0,1,setup)
     // Power pulls a front-wheel drive car straight, so it needs the handbrake all the way.
     for(let i=0;i<360 && -angle(entry)<degrees;i++) integrate(entry,{throttle:1,steer:1,slide:i<120 || model.drive==='fwd'},undefined,setup)
@@ -130,4 +136,171 @@ test('Crusader turns in quicker than each Impero at the same asphalt entry speed
     const other = turn(impero)
     assert.ok(car.turn>other.turn && car.vx>other.vx)
   }
+})
+
+// Hold speed with the throttle so tyre scrub cannot fake a tighter circle.
+function steadyCircle(setup:Setup, kmh:number, steer:number) {
+  const target = kmh/3.6, omega = target/setup.wheelRadius
+  const c = {...stationary(),vz:-target,leftOmega:omega,rightOmega:omega,
+    frontLeftOmega:omega,frontRightOmega:omega}
+  let gas = .05
+  const pedal = (value:number) => Math.min(1,Math.max(0,value))
+  for(let i=0;i<10/dt;i++) {
+    const error = target-speed(c)
+    gas = pedal(gas+.5*error*dt)
+    integrate(c,{steer,throttle:pedal(gas+.6*error),slide:false},undefined,setup)
+  }
+  assert.ok(Math.abs(speed(c)-target)<.05)
+  return c
+}
+
+test('full lock keeps a tight turning circle at walking speed',()=>{
+  for(const model of models) for(const paved of [false,true]) {
+    const c = steadyCircle(setupFor(model,paved),10,1)
+    const radius = speed(c)/c.turn
+    assert.ok(radius>3 && radius<4,model.id+' radius '+radius)
+  }
+})
+
+test('the starter car holds a gravel bend at 40 km/h without spinning',()=>{
+  const c = steadyCircle(setupFor(base,false),40,.8)
+  assert.ok(speed(c)*c.turn/9.81>.67)
+  assert.ok(Math.abs(angle(c))<8)
+})
+
+test('a fast turn changes trajectory without excessive sideslip at 100 km/h',()=>{
+  function turn(setup:Setup) {
+    const v = 100/3.6, omega = v/setup.wheelRadius
+    const c = drive({...stationary(),vz:-v,leftOmega:omega,rightOmega:omega,
+      frontLeftOmega:omega,frontRightOmega:omega},1,0,1,setup)
+    return {heading:Math.atan2(c.vx,-c.vz), slip:Math.abs(angle(c))}
+  }
+  for(const model of models) for(const paved of [false,true]) {
+    const result = turn(setupFor(model,paved))
+    assert.ok(result.heading>(paved ? .34 : .27),model.id)
+    assert.ok(result.slip<(paved ? 4 : 8),model.id)
+  }
+})
+
+test('factory equipment is independent of surface',()=>{
+  const expected = [
+    [false,0,0,false,.63,.22],
+    [false,0,0,false,.64,.20],
+    [false,0,0,false,.62,.15],
+    [true,.4,.25,true,.61,.12],
+    [true,.7,.6,true,.65,.16]
+  ]
+  for(const paved of [false,true]) {
+    assert.deepEqual(models.map(model=>{
+      const p = setupFor(model,paved)
+      assert.equal(p.steeringAssist,0)
+      return [p.abs,p.tractionAssist,p.stabilityAssist,p.brakeAssist,p.brakeBias,p.shiftTime]
+    }),expected)
+  }
+})
+
+test('the unassisted 2.0 can corner under power on gravel without losing the rear',()=>{
+  const p = setupFor(base,false), c = stationary()
+  for(let i=0;i<10/dt && -c.vz<60/3.6;i++) drive(c,dt,1,0,p)
+  assert.ok(-c.vz>=60/3.6)
+  for(let i=0;i<1/dt;i++) {
+    drive(c,dt,1,.6,p)
+    assert.ok(Math.abs(angle(c))<15)
+  }
+  assert.ok(Math.atan2(c.vx,-c.vz)>.25 && speed(c)>60/3.6)
+})
+
+test('factory cars can recover with manual countersteering after a handbrake slide',()=>{
+  for(const model of models) for(const paved of [false,true]) {
+    const p = setupFor(model,paved), c = stationary()
+    for(let i=0;i<10/dt && -c.vz<60/3.6;i++) drive(c,dt,1,0,p)
+    for(let i=0;i<1/dt && -angle(c)<20;i++) drive(c,dt,0,1,p,true)
+    assert.ok(-angle(c)>10,model.id)
+    for(let i=0;i<2.5/dt;i++) {
+      const steer = Math.max(-1,Math.min(1,angle(c)*Math.PI/90-c.turn*.6))
+      drive(c,dt,0,steer,p)
+      assert.ok(Math.abs(angle(c))<50,model.id)
+    }
+    assert.ok(Math.abs(angle(c))<3,model.id)
+  }
+})
+
+test('the Impero sustains a tight powered slide and can regain grip on lift',()=>{
+  for(const model of [base,six,rs]) for(const paved of [false,true]) for(const direction of [-1,1]) {
+    const setup = setupFor(model,paved)
+    const c = stationary()
+    const label = model.id+' '+(paved ? 'asphalt' : 'gravel')+' '+direction
+    for(let i=0;i<8/dt;i++) {
+      drive(c,dt,1,direction,setup)
+      assert.equal(c.pressure,0,label)
+      assert.equal(c.reverse,false,label)
+      if(i>4/dt) {
+        assert.ok(direction*c.turn>1,label)
+        assert.ok(speed(c)>1,label)
+        assert.ok(-direction*angle(c)>15,label)
+      }
+    }
+    assert.ok(direction*c.yaw>4*Math.PI,label)
+    // Ease the pedal while holding lock, then try exiting with manual opposite lock.
+    const eased = drive({...c},1.5,.15,direction,setup)
+    assert.ok(Math.abs(eased.turn)<Math.abs(c.turn)/2,label)
+    drive(c,.4,0,-.6*direction,setup)
+    drive(c,.4,0,0,setup)
+    drive(c,.7,.22,0,setup)
+    assert.ok(Math.abs(c.turn)<.1 && Math.abs(angle(c))<5 && speed(c)>1,label)
+  }
+})
+
+test('revving on the handbrake holds every car on a slope and transfers torque on release',()=>{
+  for(const model of models) {
+    const p = setupFor(model,true)
+    const c = stationary()
+    for(let i=0;i<1/dt;i++) {
+      integrate(c,{throttle:1,steer:0,slide:true},undefined,p,{slopeX:.03,slopeZ:.12,load:1})
+      assert.equal(c.driveTorque,0)
+      assert.equal(speed(c),0)
+      assert.equal(c.gear,0)
+    }
+    assert.ok(c.rpm>p.shiftRpm && c.rpm<=p.redline)
+    if(p.engine.boost) assert.ok(c.boost>.7)
+    const cancel = drive({...c},.5,0,0,p)
+    assert.equal(cancel.driveTorque,0)
+    assert.equal(speed(cancel),0)
+    const cold = drive(stationary(),dt,1,0,p)
+    drive(c,dt,1,0,p)
+    assert.ok(c.rpm>p.shiftRpm && c.driveTorque>cold.driveTorque)
+    const capacity = p.engine.torque*(1+p.engine.boost)*p.clutchCapacity
+    assert.ok(c.driveTorque<=capacity*p.gears[0]*p.finalDrive)
+    assert.ok(speed(drive(c,.1,1,0,p))>speed(drive(cold,.1,1,0,p)),model.id)
+  }
+})
+
+test('handbrake revs respond to partial throttle and fall when released',()=>{
+  const p = setupFor(base,false)
+  const c = drive(stationary(),1,.5,0,p,true)
+  assert.ok(Math.abs(c.rpm-(p.idleRpm+p.redline)/2)<50)
+  drive(c,1,0,0,p,true)
+  assert.ok(c.rpm<p.idleRpm+100)
+  assert.equal(speed(c),0)
+})
+
+test('holding a gear prevents both shift directions and keeps the limiter active',()=>{
+  const p = setupFor(base,true), c = stationary()
+  const tick = (throttle:number,holdGear:boolean)=>integrate(c,{throttle,holdGear,steer:0,slide:false},undefined,p)
+  for(let i=0;i<6/dt;i++) {
+    tick(1,true)
+    assert.equal(c.gear,0)
+    assert.ok(c.rpm<=p.redline)
+  }
+  assert.ok(c.gearHeld && c.rpm>=p.shiftRpm)
+  tick(1,false)
+  assert.equal(c.gear,1)
+  assert.ok(!c.gearHeld && c.shift>0)
+  // Holding during a shift lets the clutch finish engaging the selected gear.
+  for(let i=0;i<4/dt;i++) tick(-1,true)
+  assert.equal(c.shift,0)
+  assert.equal(speed(c),0)
+  assert.equal(c.gear,1)
+  tick(0,false)
+  assert.equal(c.gear,0)
 })

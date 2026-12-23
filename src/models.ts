@@ -1,6 +1,6 @@
 import { engines, layouts, type Engine, type EngineId, type Layout, type Pipes } from './engines.ts'
 import { transmissions, type Drive } from './transmissions.ts'
-import { tyres, type Chassis, type Handling, type TyreId } from './vehicle.ts'
+import { tyres, type Equipment, type Chassis, type Handling, type TyreId } from './vehicle.ts'
 import impero20 from '../cars/rubens/1986 Impero/specs/impero-2.0.json' with { type: 'json' }
 import impero28 from '../cars/rubens/1986 Impero/specs/impero-2.8.json' with { type: 'json' }
 import imperoRs from '../cars/rubens/1986 Impero/specs/impero-rs.json' with { type: 'json' }
@@ -26,7 +26,7 @@ export type Look = {
 
 // A model spec as written in cars/<make>/<YYYY> <Model>/specs/<id>.json.
 // Everything else about how a model drives comes from the baseline car in vehicle.ts.
-export type ModelSpec = {
+export type ModelSpec = Equipment & {
   // Stable key for saved preferences. Matches the file name.
   id:string
   // Shown in the garage and the HUD.
@@ -39,6 +39,7 @@ export type ModelSpec = {
   exhaust:Pipes
   // The instrument cluster in the HUD: dials or the digital readout.
   dashboard:Dashboard
+  torqueMeter?:boolean
   // A manual shows its H-pattern lever in the HUD. Both kinds shift by themselves.
   gearbox?:Gearbox
   // Compound for both surfaces.
@@ -54,7 +55,7 @@ export type ModelSpec = {
 // A model with its engine resolved.
 export type CarModel = Omit<ModelSpec,'engine'|'gearbox'> & {engine:Engine, gearbox:Gearbox}
 
-const fields = ['id','name','description','engine','exhaust','dashboard','gearbox','tyres','chassis','look','drive','handling'] as const
+const fields = ['id','name','description','engine','exhaust','dashboard','torqueMeter','gearbox','tyres','chassis','look','drive','handling','brakeBias','shiftTime','assists'] as const
 // Accepted ranges, wide enough for any road car but not for a slipped decimal point.
 const chassisRanges:Record<keyof Chassis,readonly [min:number,max:number]> = {
   mass:[600,2000], frontWeight:[.35,.65], cgHeight:[.3,.8], stiffness:[.4,2.5], damping:[.4,2.5]
@@ -65,13 +66,16 @@ const diameters = {min:80, max:140}
 
 function parseExhaust(raw:unknown, fail:(problem:string)=>never):Pipes {
   if(typeof raw!=='object' || raw===null || Array.isArray(raw)) return fail('"exhaust" must be an object')
-  const {layout, diameter, ...rest} = raw as Record<string,unknown>
+  const {layout, diameter, afterfire, ...rest} = raw as Record<string,unknown>
   for(const key of Object.keys(rest)) fail(`unknown field "exhaust.${key}"`)
   if(!layouts.includes(layout as Layout)) return fail(`"exhaust.layout" must be one of ${layouts.join(', ')}`)
   if(typeof diameter!=='number' || !(diameter>=diameters.min && diameter<=diameters.max)) {
     return fail(`"exhaust.diameter" must be a number from ${diameters.min} to ${diameters.max}`)
   }
-  return {layout:layout as Layout, diameter}
+  if(afterfire!==undefined && !(typeof afterfire==='number' && afterfire>=0 && afterfire<=1)) {
+    return fail('"exhaust.afterfire" must be a number from 0 to 1')
+  }
+  return {layout:layout as Layout, diameter, afterfire}
 }
 
 const handlingRanges:Record<keyof Handling,readonly [number,number]> = {
@@ -106,6 +110,31 @@ function parseLook(raw:unknown, fail:(problem:string)=>never):Look {
   return {paint:colour('paint'),rims:colour('rims'),kit}
 }
 
+function parseEquipment(spec:Record<string,unknown>, fail:(problem:string)=>never):Equipment {
+  function number(value:unknown, key:string, min:number, max:number) {
+    if(value===undefined) return
+    if(typeof value!=='number' || !(value>=min && value<=max)) return fail(`"${key}" must be a number from ${min} to ${max}`)
+    return value
+  }
+  const equipment:Equipment = {
+    brakeBias:number(spec.brakeBias,'brakeBias',.5,.8),
+    shiftTime:number(spec.shiftTime,'shiftTime',.05,.4)
+  }
+  const raw = spec.assists
+  if(raw===undefined) return equipment
+  if(!raw || typeof raw!=='object' || Array.isArray(raw)) return fail('"assists" must be an object')
+  const assists:NonNullable<Equipment['assists']> = {}
+  for(const [key,value] of Object.entries(raw)) {
+    if(key==='abs' || key==='brakeAssist') {
+      if(typeof value!=='boolean') return fail(`"assists.${key}" must be boolean`)
+      assists[key] = value
+    } else if(key==='tractionControl' || key==='stabilityControl') {
+      assists[key] = number(value,'assists.'+key,0,1)
+    } else fail(`unknown field "assists.${key}"`)
+  }
+  return {...equipment,assists}
+}
+
 // Checks one spec file. Unknown fields are rejected so that a misspelt future
 // field fails loudly instead of being ignored.
 export function parseModel(raw:unknown, source:string):CarModel {
@@ -128,6 +157,7 @@ export function parseModel(raw:unknown, source:string):CarModel {
   }
   const dashboard = dashboards.find(name => name===spec.dashboard)
   if(!dashboard) return fail(`"dashboard" must be one of ${dashboards.join(', ')}`)
+  if(spec.torqueMeter!==undefined && typeof spec.torqueMeter!=='boolean') fail('"torqueMeter" must be a boolean')
   const gearbox = spec.gearbox===undefined ? 'manual' : gearboxes.find(name => name===spec.gearbox)
   if(!gearbox) return fail(`"gearbox" must be one of ${gearboxes.join(', ')}`)
   const compound = spec.tyres
@@ -135,12 +165,14 @@ export function parseModel(raw:unknown, source:string):CarModel {
     return fail(`"tyres" must be one of ${Object.keys(tyres).join(', ')}`)
   }
   return {
+    ...parseEquipment(spec,fail),
     id:spec.id as string,
     name:spec.name as string,
     description:spec.description as string,
     engine:engines[engine as EngineId],
     exhaust:parseExhaust(spec.exhaust,fail),
     dashboard,
+    torqueMeter:spec.torqueMeter===true,
     gearbox,
     tyres:compound as TyreId,
     drive:drive as Drive,

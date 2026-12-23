@@ -140,10 +140,11 @@ test('dust tint follows the grass fraction across the shoulder',()=>{
   const fractions = new Set<number>()
   for(let offset=4.6;offset<6.4;offset+=.05) {
     const {puffs,grass} = drive(offset,false,0,0)
-    const expected = Object.values(grass).map(g=>dustTint(1,g))
+    const wheels = [grass.frontLeft,grass.frontRight,grass.rearLeft,grass.rearRight]
+    const expected = wheels.map(g=>dustTint(1,g))
     for(const puff of puffs) {
       assert.ok(expected.some(colour=>colour.every((c,i)=>Math.abs(c-puff.tint[i])<1e-5)))
-      const g = defined(Object.values(grass).find((g,i)=>expected[i].every((c,j)=>Math.abs(c-puff.tint[j])<1e-5)))
+      const g = defined(wheels.find((g,i)=>expected[i].every((c,j)=>Math.abs(c-puff.tint[j])<1e-5)))
       fractions.add(+g.toFixed(2))
     }
   }

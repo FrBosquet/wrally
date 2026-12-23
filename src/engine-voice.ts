@@ -1,7 +1,6 @@
 // Combustion-pulse engine voice. Each firing excites a short pressure pulse
 // that rings through a header pipe and a muffler chamber. Cycle-to-cycle
-// variation, cylinder imbalance and overrun pops come from the pulse train
-// itself, so they follow rpm and load without extra layers. The second output
+// variation and cylinder imbalance follow rpm and load. The second output
 // channel carries the induction pulses for a separate intake resonance.
 const source = `
 // Reflection strength of the header and the muffler chamber. Strong
@@ -16,8 +15,7 @@ class EngineVoice extends AudioWorkletProcessor {
       {name:'rpm',defaultValue:950,minValue:0,maxValue:12000},
       {name:'load',defaultValue:0,minValue:0,maxValue:1},
       {name:'cylinders',defaultValue:4,minValue:1,maxValue:12,automationRate:'k-rate'},
-      {name:'redline',defaultValue:7600,minValue:1000,maxValue:12000,automationRate:'k-rate'},
-      {name:'antilag',defaultValue:0,minValue:0,maxValue:1,automationRate:'k-rate'}
+      {name:'redline',defaultValue:7600,minValue:1000,maxValue:12000,automationRate:'k-rate'}
     ]
   }
   constructor() {
@@ -32,7 +30,6 @@ class EngineVoice extends AudioWorkletProcessor {
     this.intakeDcIn = 0
     this.intakeDcOut = 0
     this.drift = 0
-    this.heat = 0
     this.pipe = new Float32Array(2048)
     this.box = new Float32Array(512)
     this.at = 0
@@ -45,17 +42,15 @@ class EngineVoice extends AudioWorkletProcessor {
     this.balance = [1,.8,.93,.74,.9,.83]
     // Ignition cut during an upshift, in samples.
     this.cut = 0
-    this.afterCut = false
     this.echoIn = 0
     this.echoAmp = 0
     this.port.onmessage = e=>{
       if(e.data && e.data.cut) {
         this.cut = Math.round(e.data.cut*sampleRate)
-        this.afterCut = true
       }
     }
   }
-  fire(k,cyl,rpm,load,redline,antilag) {
+  fire(k,cyl,rpm,load,redline) {
     const rev = Math.min(1,rpm/redline)
     const smooth = cyl>4 ? .6 : 1
     let amp = .38+.62*load
@@ -70,22 +65,10 @@ class EngineVoice extends AudioWorkletProcessor {
     }
     // Hard cut on the limiter skips most firings.
     if(rpm>redline-140 && Math.random()<.75) amp *= .04
-    let pop = 0
     if(this.cut>0) amp *= .03
-    else if(this.afterCut) {
-      // Unburnt fuel from the cut ignites as the spark returns.
-      this.afterCut = false
-      if(rpm>3000 && Math.random()<.55) pop = .6+1.2*Math.random()
-    }
-    // Anti-lag retards the spark and burns fuel in the manifold on a lift.
-    if(!pop && antilag && load<.08 && rpm>2800 && Math.random()<.2) pop = .35+.9*Math.random()
-    if(!pop && load<.08 && rpm>2600 && Math.random()<.09*this.heat) {
-      pop = .8+1.6*Math.random()
-      this.heat *= .8
-    }
-    this.slow += amp+pop
-    this.fast += amp+pop*.4
-    this.hiss += .2*amp+1.3*pop
+    this.slow += amp
+    this.fast += amp
+    this.hiss += .2*amp
     this.tick += .6+.4*rev
     this.suck += .15+.85*load
   }
@@ -93,7 +76,6 @@ class EngineVoice extends AudioWorkletProcessor {
     const out = outputs[0] && outputs[0][0]
     if(!out) return true
     const intake = outputs[0][1]
-    const antilag = params.antilag[0]>.5
     const cyl = Math.max(1,Math.round(params.cylinders[0]))
     const redline = params.redline[0]
     const rpm0 = Math.max(300,params.rpm[0])
@@ -110,8 +92,6 @@ class EngineVoice extends AudioWorkletProcessor {
     const pipeDelay = Math.round(sr*2*pipeLength/343)
     const boxDelay = Math.round(sr*2*.42/343)
     const rev0 = Math.min(1,rpm0/redline)
-    // Heat builds under load at high rpm and feeds pops after a lift.
-    this.heat += ((load0>.6 && rev0>.45 ? 1 : 0)-this.heat)*(load0>.6 ? .02 : .002)
     const wander = .004+.016*(1-load0)*(1-rev0)
     for(let i=0;i<out.length;i++) {
       const rpm = Math.max(300,params.rpm.length>1 ? params.rpm[i] : rpm0)
@@ -123,7 +103,7 @@ class EngineVoice extends AudioWorkletProcessor {
       const slot = Math.floor(this.phase*cyl)
       if(slot!==this.slot) {
         this.slot = slot
-        this.fire(slot,cyl,rpm,load,redline,antilag)
+        this.fire(slot,cyl,rpm,load,redline)
       }
       const noise = Math.random()*2-1
       const bright = noise-this.lastNoise

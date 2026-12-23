@@ -3,7 +3,6 @@ import { integrate, stationary, gravel, gravity, dt, type Input, type Ground, ty
 import { resolveRoadside, type Contact } from './roadside.ts'
 import { resolveTrunks } from './trunks.ts'
 import { drivingHeight, grade } from './terrain.ts'
-import { forwardSpeed } from './frame.ts'
 export { road, halfWidth, shoulder, heading, sample } from './course.ts'
 export { dt, type Input } from './vehicle.ts'
 
@@ -15,10 +14,9 @@ export type Car = ReturnType<typeof start>
 export function speed(c:{vx:number,vz:number}) {
   return Math.hypot(c.vx,c.vz)
 }
-// Reverse is engaged while rolling backwards or while reverse throttle is held.
+// Lamps and instruments follow the selected gear, even in a sideways slide.
 export function inReverse(c:Car) {
-  const forward = forwardSpeed(c)
-  return forward < -.15 || (c.gas<0 && forward<=.15)
+  return c.reverse
 }
 
 // Distance to the centreline, projected onto nearby segments to avoid a

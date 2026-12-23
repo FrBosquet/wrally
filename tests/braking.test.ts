@@ -32,11 +32,13 @@ test('keyboard ramps up in 180 ms, releases immediately and respects analog inpu
 
 test('ABS modulates rear lock independently of corner assist',()=>{
   const c = approach()
+  // Shift bias rearward to provoke lock even with aerodynamic load.
+  const setup = {...gravel,brakeBias:.55}
   const off = {...c}
   let active = false
   for(let i=0;i<120;i++) {
-    integrate(c,brake)
-    integrate(off,brake,undefined,{...gravel,abs:false})
+    integrate(c,brake,undefined,setup)
+    integrate(off,brake,undefined,{...setup,abs:false})
     active ||= c.absActive
     assert.ok(!off.absActive)
   }

@@ -2,6 +2,8 @@ import { lapSession } from './laps.ts'
 import { garageLoader } from './garage-loader.ts'
 import { drivingAudio } from './sound.ts'
 import { createTrails } from './trails.ts'
+import { createAfterfire } from './afterfire.ts'
+import { createFlames } from './flames.ts'
 import { createSteam } from './steam.ts'
 import { createNeedles } from './needles.ts'
 import { grade, groundHeight } from './terrain.ts'
@@ -10,7 +12,7 @@ import { gamepad, readControls } from './controls.ts'
 import { navigate, padPresses, type MenuPress } from './menu-pad.ts'
 import { padRumble } from './rumble.ts'
 import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
-import { displayCars, shadow, setLook, captureCoast, exhaustTips, openDoor, scene, poseCar, showAsphalt, drawPosts, ghost as ghostCar, poseGhost } from './scene.ts'
+import { body, displayCars, shadow, setLook, captureCoast, exhaustTips, openDoor, scene, poseCar, showAsphalt, drawPosts, ghost as ghostCar, poseGhost } from './scene.ts'
 import { ghostPose, ghostRecorder } from './ghost.ts'
 import { createPosts } from './posts.ts'
 import { dt, start, step, type Car } from './drive.ts'
@@ -43,6 +45,8 @@ const camera = new PerspectiveCamera(54,1,.1,500)
 const trails = createTrails(scene)
 const needles = createNeedles(scene)
 const steam = createSteam(scene)
+const afterfire = createAfterfire()
+const flames = createFlames(scene)
 const orbit = orbitCamera(renderer.domElement,camera)
 const quality = renderQuality(renderer,{dust:trails.setBudget,tufts:setTuftDensity})
 function resize() {
@@ -66,7 +70,7 @@ const audio = drivingAudio()
 const rumble = padRumble()
 const settings = createSettings({
   volume: (motor,tyres,music) => audio.volume(motor,tyres,music),
-  abs: enabled => hud.abs(enabled),
+  abs: (enabled,equipped) => hud.abs(enabled,equipped),
   surface(paved,changed) {
     if(changed) trails.reset(true)
     showAsphalt(paved)
@@ -75,7 +79,7 @@ const settings = createSettings({
     if(changed) car.boost = 0
     setLook(model)
     audio.pipes(model.exhaust)
-    hud.dashboard(model.dashboard,model.gearbox)
+    hud.dashboard(model.dashboard,model.torqueMeter,model.gearbox)
     modelLabel.textContent = model.name
     garage.select(model)
   }
@@ -143,6 +147,8 @@ function place(restart:boolean) {
   capture(car,chase,before)
   orbit.reset()
   trails.reset(restart)
+  afterfire.reset()
+  flames.reset()
 }
 function togglePause() {
   if(pauseDialog.open) pauseDialog.close()
@@ -211,6 +217,8 @@ renderer.setAnimationLoop(time => {
   const setup = settings.setup, isPaved = settings.paved
   if(paused) {
     keys.clear()
+    afterfire.reset()
+    flames.reset()
     rumble.stop()
     pending = 0
     audio.update(idle,isPaved,undefined,setup.engine)
@@ -246,10 +254,11 @@ renderer.setAnimationLoop(time => {
   if(!pad?.buttons[0]?.pressed) accepting = false
   if(accepting) input.slide = keys.has('Space')
   const contact:Contact = {normal:0,tangent:0}
-  let landing = 0, knock = 0
+  let landing = 0, knock = 0, pop = 0
   while(pending >= dt) {
     capture(car,chase,before)
     step(car,input,setup,contact)
+    pop = Math.max(pop,afterfire.tick(car,input.throttle,setup,driven.exhaust.afterfire))
     knock = Math.max(knock,posts.tick(car))
     trails.tick(car,isPaved,setup)
     laps.tick(car)
@@ -274,6 +283,7 @@ renderer.setAnimationLoop(time => {
     side:lateralOf(ox,oz,car.yaw)/reach
   })
   audio.knock(knock)
+  if(pop) audio.pop(pop)
   // Only the drawn car and camera use the blend. Sound, laps, trails and HUD read the simulation.
   let drawn = car, drawnChase = chase
   if(interpolate) {
@@ -283,7 +293,9 @@ renderer.setAnimationLoop(time => {
   }
   // Follow the ground, not the car, so a jump lifts the car in the frame.
   const ground = poseCar(drawn,elapsed)
-  steam.update(elapsed,renderer.domElement.height,ignition-catchAt,car,exhaustTips())
+  const tips = exhaustTips()
+  steam.update(elapsed,renderer.domElement.height,ignition-catchAt,car,tips)
+  flames.update(elapsed,renderer.domElement.height,pop,tips,body,drawn.pitch)
   // The ghost replays at the lap time of the drawn car, which trails the latest step.
   const replay = laps.clock-(interpolate ? dt-pending : 0)
   poseGhost(settings.ghost && ghost.pose(replay,ghostShown) ? ghostShown : undefined,drawn,elapsed)

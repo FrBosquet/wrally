@@ -12,7 +12,8 @@ export function readControls(keys:Set<string>, pad?:Gamepad):Input {
     throttle: down ? -1 : brake ? -brake : held('KeyW','ArrowUp') || gas,
     analogBrake: !down && brake>0,
     steer: held('KeyD','ArrowRight')-held('KeyA','ArrowLeft') || stick,
-    slide: keys.has('Space') || value(0)>.5
+    slide: keys.has('Space') || value(0)>.5,
+    holdGear: keys.has('KeyQ') || value(4)>.5
   }
 }
 

@@ -2,7 +2,11 @@ export type EngineId = 'i4'|'i6'|'turbo'|'v6'|'turbo14'
 // Which side the tailpipe exits, and its diameter in millimetres. Each model sets its own.
 export const layouts = ['left','right','dual'] as const
 export type Layout = typeof layouts[number]
-export type Pipes = {layout:Layout,diameter:number}
+export type Pipes = {
+  layout:Layout,diameter:number
+  // Overrun tune, from silent (0) to a competition exhaust (1).
+  afterfire?:number
+}
 export type Engine = {
   id:EngineId, name:string, cylinders:number, torque:number, peak:number, width:number,
   boost:number

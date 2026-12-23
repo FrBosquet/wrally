@@ -40,7 +40,10 @@ export function doorControl(model:T.Group) {
 // outlets baked into the export. Only the Impero has interchangeable parts.
 export function outfit(body:Family['body'],group:T.Group) {
   if(body!=='impero') {
-    const ends = (body==='crusader' ? [[-.509,.309,2.211],[.509,.309,2.211]] : [[-.36,.25,2.05],[.36,.25,2.05]]).map(p=>new T.Vector3(...p))
+    // The Scola vents just below the left side of the rear bumper, out of sight.
+    const ends = body==='crusader'
+      ? [new T.Vector3(-.509,.309,2.211),new T.Vector3(.509,.309,2.211)]
+      : [new T.Vector3(-.36,.16,2.05)]
     return {apply(_model:CarModel){},tips:()=>ends.map(end=>group.localToWorld(end.clone()))}
   }
   const exhaust = exhaustRig(group), dress = lookRig(group)

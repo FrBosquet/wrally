@@ -70,9 +70,10 @@ export function updateTransmission(car:Car,drive:Drive) {
 
 const shifter = document.querySelector<SVGSVGElement>('#shifter')!
 const knob = shifter.querySelector('.knob')!
+const grip = shifter.querySelector('.grip')!
 const gearMarks = new Map(Object.entries(gate).filter(([gear])=>gear!=='N').map(([gear,{x,y}])=>{
   const mark = document.createElementNS('http://www.w3.org/2000/svg','g')
-  mark.setAttribute('transform',`translate(${x} ${y+Math.sign(y)*21})`)
+  mark.setAttribute('transform',`translate(${x} ${y+Math.sign(y)*32})`)
   mark.innerHTML = `<rect x="-10" y="-9" width="20" height="18" rx="4"/><text>${gear}</text>`
   knob.before(mark)
   return [gear,mark]
@@ -81,9 +82,11 @@ const lever = createLever()
 let engagedMark:Element|undefined
 
 // Only an engaged gear lights up, so none does in neutral or while the lever is moving.
-export function updateShifter(gear:string,shift:number,shiftTime:number) {
+export function updateShifter(gear:string,shift:number,shiftTime:number,held:boolean) {
+  // The knob's white rim means it is gripped. An open hand opens over the knob and eases back while the driver holds the gear.
+  shifter.classList.toggle('held',held)
   const {x,y,engaged} = lever(gear,shift,shiftTime,performance.now()/1000)
-  knob.setAttribute('transform',`translate(${x} ${y})`)
+  for(const part of [knob,grip]) part.setAttribute('transform',`translate(${x} ${y})`)
   const mark = engaged ? gearMarks.get(gear) : undefined
   if(mark===engagedMark) return
   engagedMark?.classList.remove('engaged')
