@@ -4,3 +4,4 @@ dist/
 *.blend[0-9]*
 
 /.design-backup/
+__pycache__/

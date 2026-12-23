@@ -1,4 +1,5 @@
-- 2026-12-23 Make Fjordal a Swedish brand and make its logo legible on the garage cards
+- 2026-12-23 Ignore Python bytecode caches
+- 2026-12-23 `38ae606` Make Fjordal a Swedish brand and make its logo legible on the garage cards
 - 2026-12-23 `9fc87b4` Split the car render skill, measure drawings from the renders and add the two-door coupe template with moving part checks
 - 2026-12-23 `ef8d094` Add the Fjordal 77 and 77S with their paints, inclined doors, an active spoiler and per-car brake force and axle balance
 - 2026-12-23 `f16f92f` Add a paint picker with solid, metallic and matte finishes tinted at runtime from neutral textures
