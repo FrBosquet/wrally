@@ -1,5 +1,5 @@
 // Export a car's saved Blender scene to the GLB beside it:
-//   npm run export-car "mcmillan/1986 Impero"
+//   npm run export-car "rubens/1986 Impero"
 import {spawnSync} from 'node:child_process'
 import {copyFileSync,existsSync,globSync,mkdtempSync,readdirSync,rmSync,statSync} from 'node:fs'
 import {tmpdir} from 'node:os'

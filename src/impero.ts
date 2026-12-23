@@ -4,7 +4,7 @@ import { gravel } from './vehicle.ts'
 import { inReverse, type Car } from './drive.ts'
 import type { CarModel, KitPart } from './models.ts'
 
-export const imperoUrl = new URL('../cars/mcmillan/1986 Impero/models/impero.glb',import.meta.url).href
+export const imperoUrl = new URL('../cars/rubens/1986 Impero/models/impero.glb',import.meta.url).href
 export const axleCentre = gravel.wheelbase*(gravel.frontWeight-.5)
 
 // Lamps switch on like a filament: they rise in about 25 ms and fade in

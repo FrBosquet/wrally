@@ -9,6 +9,13 @@ const element = (id:string)=>document.getElementById(id)!
 const rpm = (n:number)=>n.toLocaleString('es-ES').replace(/^(\d)(\d{3})$/,'$1.$2')+' rpm'
 const figures = new Map(models.map(model=>[model.engine,curve(model.engine)]))
 
+function emblem(src:string) {
+  const image = new Image()
+  image.src = src
+  image.alt = ''
+  return image
+}
+
 function plot(engine:Engine) {
   const data = figures.get(engine)!
   element('nm').textContent = data.torque+' Nm'
@@ -123,10 +130,7 @@ export function createGarage(cars:Bodies,ground:T.Mesh<T.BufferGeometry,T.Materi
     const current = familyOf(active)
     if(!make) {
       for(const entry of brands) {
-        const logo = document.createElement('i')
-        logo.textContent = entry.logo
-        logo.setAttribute('aria-hidden','true')
-        card(entry.name,entry.country,logo,entry.cars.some(car=>car===current),()=>browse(entry))
+        card(entry.name,entry.country,emblem(entry.logo),entry.cars.some(car=>car===current),()=>browse(entry))
       }
     } else for(const family of make.cars) {
       const image = displays.find(d=>d.family===family)!.image

@@ -2,7 +2,7 @@ import * as T from 'three'
 import { driverDoor, exhaustRig, lookRig } from './impero.ts'
 import type { CarModel, Family } from './models.ts'
 
-export const crusaderUrl = new URL('../cars/mcmillan/2010 Crusader/models/model.glb',import.meta.url).href
+export const crusaderUrl = new URL('../cars/rubens/2010 Crusader/models/model.glb',import.meta.url).href
 export const scolaUrl = new URL('../cars/andretti/2022 Scola/models/model.glb',import.meta.url).href
 export type Bodies = Record<Family['body'],T.Group>
 

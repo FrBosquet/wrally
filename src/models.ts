@@ -1,11 +1,11 @@
 import { engines, layouts, type Engine, type EngineId, type Layout, type Pipes } from './engines.ts'
 import { transmissions, type Drive } from './transmissions.ts'
 import { tyres, type Chassis, type Handling, type TyreId } from './vehicle.ts'
-import impero20 from '../cars/mcmillan/1986 Impero/specs/impero-2.0.json' with { type: 'json' }
-import impero28 from '../cars/mcmillan/1986 Impero/specs/impero-2.8.json' with { type: 'json' }
-import imperoRs from '../cars/mcmillan/1986 Impero/specs/impero-rs.json' with { type: 'json' }
+import impero20 from '../cars/rubens/1986 Impero/specs/impero-2.0.json' with { type: 'json' }
+import impero28 from '../cars/rubens/1986 Impero/specs/impero-2.8.json' with { type: 'json' }
+import imperoRs from '../cars/rubens/1986 Impero/specs/impero-rs.json' with { type: 'json' }
 
-import crusaderRpv from '../cars/mcmillan/2010 Crusader/specs/crusader-rpv.json' with { type: 'json' }
+import crusaderRpv from '../cars/rubens/2010 Crusader/specs/crusader-rpv.json' with { type: 'json' }
 import scola from '../cars/andretti/2022 Scola/specs/scola-1.4t.json' with { type: 'json' }
 
 const dashboards = ['analog','digital','analog-white'] as const
@@ -175,13 +175,13 @@ export const models = parseModels([
 export type Family = {body:'impero'|'crusader'|'scola',name:string,year:number,versions:readonly CarModel[]}
 type Brand = {name:string,country:string,logo:string,cars:readonly Family[]}
 export const brands:readonly Brand[] = [{
-  name:'McMillan', country:'Reino Unido', logo:'M',
+  name:'Rubens', country:'Reino Unido', logo:new URL('../brands/rubens/logo.webp',import.meta.url).href,
   cars:[
     {body:'impero',name:'Impero',year:1986,versions:models.filter(m=>m.id.startsWith('impero-'))},
     {body:'crusader',name:'Crusader',year:2010,versions:models.filter(m=>m.id.startsWith('crusader-'))}
   ]
 },{
-  name:'Andretti', country:'Italia', logo:'A',
+  name:'Andretti', country:'Italia', logo:new URL('../brands/andretti/logo.webp',import.meta.url).href,
   cars:[{body:'scola',name:'Scola',year:2022,versions:models.filter(m=>m.id.startsWith('scola-'))}]
 }]
 export function familyOf(model:CarModel) {

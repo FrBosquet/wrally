@@ -88,7 +88,7 @@ Choose **Ir al garaje** in the pause menu, or press **M** on track, to choose a 
 | Crusader RPV | 3.2 V6 | 349 Nm | 300 CV | 1,500 kg | Sport | Both sides, 124 mm | White analog | Blue with silver rims |
 | Scola 1.4T | 1.4 I4 Turbo | 200 Nm | 130 CV | 1,250 kg | Road | Both sides, 90 mm | Digital | Teal with silver rims |
 
-The [2010 Crusader RPV](cars/mcmillan/2010%20Crusader/specs/crusader-rpv.json) uses its own GLB. Its on-demand AWD starts with all torque at the front. The rear clutch progressively engages from 6% to 18% front wheel slip, up to half of the total drive torque. The optional `handling` block sets axle geometry, wheel radius and inertia, yaw inertia and steering rates. Sports tyres use 1.41 grip on asphalt and 0.78 on gravel.
+The [2010 Crusader RPV](cars/rubens/2010%20Crusader/specs/crusader-rpv.json) uses its own GLB. Its on-demand AWD starts with all torque at the front. The rear clutch progressively engages from 6% to 18% front wheel slip, up to half of the total drive torque. The optional `handling` block sets axle geometry, wheel radius and inertia, yaw inertia and steering rates. Sports tyres use 1.41 grip on asphalt and 0.78 on gravel.
 
 The [2022 Andretti Scola](cars/andretti/2022%20Scola/specs/scola-1.4t.json) also has its own GLB. It is front-wheel drive: power pulls it straight, so it needs the handbrake to hold a slide.
 
@@ -98,7 +98,7 @@ Set `drive` in the version JSON to select a [transmission profile](src/transmiss
 
 RSTD sends progressively more of the front axle torque to the outside wheel as the steering approaches its speed-dependent limit. At full right lock the left front receives all the front torque. If the rear clutch takes 50%, that leaves 50% of total torque for the left front and zero for the right front. Reverse and countersteering use an even front split. Traction assist limits total torque to preserve lateral grip at the outside wheel.
 
-The Impero versions use JSON specs in [the Impero specs folder](cars/mcmillan/1986%20Impero/specs/) (`impero-2.0.json`, `impero-2.8.json`, `impero-rs.json`) with an `id` that matches the file name, the display `name`, a Spanish `description` for the garage, the `engine` it uses from the [engine catalogue](src/engines.ts), its `exhaust` (`layout` of `left`, `right` or `dual`, and `diameter` from 80 to 140 mm), its `dashboard` (`analog`, `analog-white` or `digital`), its `tyres` (`road` or `dirt`), its `chassis` and its `look`: `paint` and `rims` colours and a `kit` list with any of `flares`, `spoiler`, `mudflaps` and `cage`. All Impero versions share one GLB. The game tints it and hides the parts a model lacks; without `flares` it also narrows the bumpers and brings the wheels in to fit the narrow body. This is visual only: the simulated track is the same. [models.ts](src/models.ts) imports the files, validates them and lists them in garage order. Unknown fields are rejected, so a new trait gets a typed field there when a model first needs it. To add a model, add its spec file and its import in models.ts. `npm test` fails if the two disagree.
+The Impero versions use JSON specs in [the Impero specs folder](cars/rubens/1986%20Impero/specs/) (`impero-2.0.json`, `impero-2.8.json`, `impero-rs.json`) with an `id` that matches the file name, the display `name`, a Spanish `description` for the garage, the `engine` it uses from the [engine catalogue](src/engines.ts), its `exhaust` (`layout` of `left`, `right` or `dual`, and `diameter` from 80 to 140 mm), its `dashboard` (`analog`, `analog-white` or `digital`), its `tyres` (`road` or `dirt`), its `chassis` and its `look`: `paint` and `rims` colours and a `kit` list with any of `flares`, `spoiler`, `mudflaps` and `cage`. All Impero versions share one GLB. The game tints it and hides the parts a model lacks; without `flares` it also narrows the bumpers and brings the wheels in to fit the narrow body. This is visual only: the simulated track is the same. [models.ts](src/models.ts) imports the files, validates them and lists them in garage order. Unknown fields are rejected, so a new trait gets a typed field there when a model first needs it. To add a model, add its spec file and its import in models.ts. `npm test` fails if the two disagree.
 
 The Impero engines are sized after 1986 road cars: the 2.0 after the BMW 320i, the 2.8 after the BMW 528i and the RS after the Ford Sierra RS Cosworth. The engine presets drive both the chart and simulation, and the sound follows the model's engine. The turbo curve assumes steady full throttle. Boost builds from 1,750 to 3,500 rpm with a 0.32 s spool time constant and decays faster on lift. All of them share the gearbox. The exhaust is fixed per model. It changes the sound and the looks, not the power. The outlet side pans the exhaust sound, and wider pipes sound louder and darker.
 
@@ -120,7 +120,7 @@ Preferences saved when the garage picked engines (format version 1) load as the 
 
 The figures in this section are for the baseline car that the models adjust.
 
-The 1,050 kg rear-drive prototype uses a 2.48 m wheelbase, 1.64 m track and 630 mm tyres. The visible McMillan Impero retains its authored 2.58 m wheelbase, with each axle 5 cm farther from the midpoint than its simulated counterpart.
+The 1,050 kg rear-drive prototype uses a 2.48 m wheelbase, 1.64 m track and 630 mm tyres. The visible Rubens Impero retains its authored 2.58 m wheelbase, with each axle 5 cm farther from the midpoint than its simulated counterpart.
 
 The default 2.0 I4 delivers 170 Nm at 4,300 rpm and peak power is approximately 125 metric hp at 5,859 rpm. The five-speed automatic uses a 4.15 final drive. Driven wheel speed determines engine rpm with a simplified launch floor. The shift logic limits the influence of wheelspin. Each shift opens the clutch for 150 ms by default. Set **Tiempo de cambio** from 50 to 400 ms in the pause menu. No drive torque reaches the wheels while engine speed moves to the new ratio. Reverse uses a separate force curve.
 
@@ -192,12 +192,12 @@ Keys are `<surface>/<model>`, with `gravel` or `asphalt` and a model id from [mo
 
 ## Regenerating the car
 
-Vite bundles the current [McMillan Impero export](cars/mcmillan/1986%20Impero/models/impero.glb) directly. Follow the [model workflow](cars/mcmillan/1986%20Impero/models/README.md) to regenerate it. Reload the development page after exporting and rebuild for production.
+Vite bundles the current [Rubens Impero export](cars/rubens/1986%20Impero/models/impero.glb) directly. Follow the [model workflow](cars/rubens/1986%20Impero/models/README.md) to regenerate it. Reload the development page after exporting and rebuild for production.
 
 To export manual edits, save the Blender scene and run this from the repository root. It overwrites the GLB beside the scene. Set `BLENDER` if the executable is neither in `/Applications` nor on the path.
 
 ```sh
-npm run export-car "mcmillan/1986 Impero"
+npm run export-car "rubens/1986 Impero"
 ```
 
 The model uses metres, Y up and the nose towards negative Z. Keep the four hub-centred nodes named Wheel_FL, Wheel_FR, Wheel_RL and Wheel_RR at the scene root. The game animates each wheel separately and applies pitch and roll to the remaining parts as a group.

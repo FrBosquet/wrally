@@ -1,4 +1,4 @@
-# McMillan 2010 Crusader
+# Rubens 2010 Crusader
 
 Open `models/index.html` to inspect the current car, master lines and measurements. The GLB and Blender scene use the same generator. The rear quarter uses two longitudinal bands and an integrated deck lip. The front lamp has recessed optics and an adjacent inlet. The rear lamps use a wrapped texture.
 

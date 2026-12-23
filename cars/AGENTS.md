@@ -1,6 +1,6 @@
 # Car assets
 
-Use `cars/<make>/<YYYY> <Model>/` with a lowercase make and the model's proper spelling, e.g. `cars/mcmillan/2010 Crusader/`. Quote paths containing spaces.
+Use `cars/<make>/<YYYY> <Model>/` with a lowercase make and the model's proper spelling, e.g. `cars/rubens/2010 Crusader/`. Quote paths containing spaces.
 
 - `design/` contains the reference sheet, crop metadata, design notes, landmarks and verification page.
 - `specs/` contains model configuration, calibration, measurements and their source manifest.
