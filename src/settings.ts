@@ -1,4 +1,5 @@
-import { defaultModel, modelById, type CarModel } from './models.ts'
+import { defaultModel, modelById, paintOf, type CarModel } from './models.ts'
+import type { Paint } from './paint.ts'
 import { defaultPreferences, type DriverPreferences } from './preference-schema.ts'
 import { loadPreferences, savePreferences } from './preferences.ts'
 import { setupFor } from './vehicle.ts'
@@ -9,6 +10,8 @@ export type SettingsHooks = {
   abs(enabled:boolean, equipped:boolean):void
   surface(paved:boolean, changed:boolean):void
   model(model:CarModel, changed:boolean):void
+  // A new paint for the current model. The session goes on.
+  paint(model:CarModel, paint:Paint):void
 }
 
 // The settings in the pause menu (#settings) and the saved driver preferences.
@@ -31,6 +34,7 @@ export function createSettings(hooks:SettingsHooks) {
   }
   type Aid = keyof typeof assistLabels
   let choices:Record<string,boolean> = {}
+  let paints:DriverPreferences['paints'] = {}
   // Capture only the permanent controls. Equipment switches belong to a model.
   const fields = Array.from(settings.querySelectorAll('input'))
   let model = defaultModel
@@ -42,7 +46,7 @@ export function createSettings(hooks:SettingsHooks) {
     const controls = Object.fromEntries(fields.map(field => [
       field.id, field.type==='checkbox' ? field.checked : field.valueAsNumber
     ]))
-    savePreferences({model:model.id,paved:isPaved,controls:{...controls,...choices}})
+    savePreferences({model:model.id,paved:isPaved,paints,controls:{...controls,...choices}})
   }
   function showEquipment() {
     const stock = setupFor(model,isPaved)
@@ -97,6 +101,7 @@ export function createSettings(hooks:SettingsHooks) {
   settings.querySelector('#restore')!.addEventListener('click',e => {
     settings.reset()
     choices = {}
+    paints = {}
     applyModel(defaultModel)
     save()
     if((e as MouseEvent).detail) (e.currentTarget as HTMLElement).blur()
@@ -129,6 +134,8 @@ export function createSettings(hooks:SettingsHooks) {
     get setup() { return setup },
     get paved() { return isPaved },
     get model() { return model },
+    // The paint a model wears: the driver's choice or the factory one.
+    paintFor(model:CarModel) { return paintOf(model,paints[model.id]) },
     // Gamepad vibration strength, 0 to 1.
     get vibration() { return vibration.valueAsNumber/100 },
     // Show the ghost car replaying the session's best lap.
@@ -144,6 +151,7 @@ export function createSettings(hooks:SettingsHooks) {
         if(field.type==='checkbox' && typeof value==='boolean') field.checked = value
         if(field.type==='range' && typeof value==='number') field.valueAsNumber = value
       }
+      paints = {...saved.paints}
       selectSurface(saved.paved)
     },
     // Restore the saved model. The model hook needs the garage loader, which main creates later.
@@ -153,6 +161,12 @@ export function createSettings(hooks:SettingsHooks) {
     // The garage picked a model.
     chooseModel(next:CarModel) {
       applyModel(next)
+      save()
+    },
+    // The garage picked a paint for the current model.
+    choosePaint(paint:Paint) {
+      paints = {...paints,[model.id]:paint.id}
+      hooks.paint(model,paint)
       save()
     },
     toggleSurface() {

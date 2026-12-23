@@ -1,4 +1,4 @@
-import { defaultModel, modelById, modelForEngine } from './models.ts'
+import { defaultModel, modelById, modelForEngine, paintsOf } from './models.ts'
 
 // The saved driver preferences after migration and validation: every field is
 // present and of the right type, so the settings can apply it as is.
@@ -6,6 +6,8 @@ export type DriverPreferences = {
   // A model id from models.ts.
   model:string
   paved:boolean
+  // The paint picked for each model, by model id. A model without one wears its factory paint.
+  paints:Record<string,string>
   // Settings form values by input id: numbers for sliders, booleans for checkboxes.
   controls:Record<string,number|boolean>
 }
@@ -25,14 +27,16 @@ export const migrations:readonly Migration[] = [
   // 2 → 3: the model sets the dashboard and the exhaust.
   dropModelTraits,
   // 3 → 4: keep the selected Crusader under its production name.
-  record=>record.model==='crusader-3.2' ? {...record,model:'crusader-rpv'} : record
+  record=>record.model==='crusader-3.2' ? {...record,model:'crusader-rpv'} : record,
+  // 4 → 5: each model remembers its paint.
+  record=>({...record,paints:{}})
 ]
 
 export const preferencesVersion = migrations.length+1
 
 // Frozen because it is shared: copy controls before changing them.
 export const defaultPreferences:DriverPreferences = Object.freeze({
-  model:defaultModel.id, paved:false, controls:Object.freeze({})
+  model:defaultModel.id, paved:false, paints:Object.freeze({}), controls:Object.freeze({})
 })
 
 const isRecord = (value:unknown):value is StoredRecord =>
@@ -73,9 +77,17 @@ export function validate(record:StoredRecord):DriverPreferences {
       if(typeof value==='boolean' || (typeof value==='number' && Number.isFinite(value))) controls[id] = value
     }
   }
+  const paints:DriverPreferences['paints'] = {}
+  if(isRecord(record.paints)) {
+    for(const [id,paint] of Object.entries(record.paints)) {
+      const model = modelById(id)
+      if(model && typeof paint==='string' && paintsOf(model).some(entry=>entry.id===paint)) paints[id] = paint
+    }
+  }
   return {
     model:isModelId(record.model) ? record.model : defaultPreferences.model,
     paved:typeof record.paved==='boolean' ? record.paved : defaultPreferences.paved,
+    paints,
     controls
   }
 }

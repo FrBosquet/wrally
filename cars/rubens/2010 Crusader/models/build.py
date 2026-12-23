@@ -284,3 +284,9 @@ for mat in doc['materials']:
 blob=json.dumps(doc,separators=(',',':')).encode()
 blob+=b' '*(-len(blob)%4)
 glb.write_bytes(data[:8]+struct.pack('<II',20+len(blob)+len(data)-end,len(blob))+b'JSON'+blob+data[end:])
+
+# Mark the paint so the game can tint it at runtime.
+import sys
+sys.path.insert(0,str(root.parents[3]/'scripts'))
+import car_paint
+car_paint.finish(root,glb)

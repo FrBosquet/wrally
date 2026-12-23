@@ -4,6 +4,9 @@ from pathlib import Path
 
 import bpy
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import car_paint
+
 scene, out = sys.argv[sys.argv.index("--") + 1:]
 # Opening the scene here raises on failure. Blender would otherwise carry on
 # with its default scene.
@@ -17,3 +20,6 @@ data = glb.read_bytes()
 end = 20 + int.from_bytes(data[12:16], "little")
 header = data[:end].replace(b'"minFilter":9984', b'"minFilter":9728')
 glb.write_bytes(header + data[end:])
+
+# The game tints the paint, so the materials that wear it must be marked.
+car_paint.finish(Path(scene).parent, glb)

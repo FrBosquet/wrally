@@ -2,6 +2,7 @@ import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { paintRig } from '../../../../src/paint.ts'
 
 const canvas = document.querySelector('canvas')
 const renderer = new T.WebGLRenderer({canvas, alpha:true, antialias:true})
@@ -122,6 +123,7 @@ for(const file of files){
 }
 const versions=await Promise.all(files.map(async url=>
   (await new GLTFLoader().loadAsync(url)).scene))
+for(const car of versions)paintRig(car)({color:'#142c92',finish:'metallic'})
 let model=versions.at(-1)
 let reflections=true
 function lighting(){

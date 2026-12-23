@@ -3,7 +3,8 @@ import * as T from 'three'
 import { transmissions } from './transmissions.ts'
 import { curve, type Engine } from './engines.ts'
 import { outfit, type Bodies } from './car-assets.ts'
-import { brands, familyOf, models, type CarModel, type Family } from './models.ts'
+import { brands, familyOf, models, paintsOf, type CarModel, type Family } from './models.ts'
+import type { Finish, Paint } from './paint.ts'
 
 const element = (id:string)=>document.getElementById(id)!
 const rpm = (n:number)=>n.toLocaleString('es-ES').replace(/^(\d)(\d{3})$/,'$1.$2')+' rpm'
@@ -61,12 +62,20 @@ function plot(engine:Engine) {
 }
 
 const tyreNames = {road:'Neumáticos de asfalto',dirt:'Neumáticos de tierra',sport:'Neumáticos deportivos'}
+const finishNames:Record<Finish,string> = {solid:'Sólido',metallic:'Metalizado',matte:'Mate'}
 const kilos = (n:number)=>n.toLocaleString('es-ES').replace(/^(\d)(\d{3})$/,'$1.$2')+' kg'
+
+// What the garage reads and changes in the settings.
+type Driver = {
+  chooseModel(model:CarModel):void
+  choosePaint(paint:Paint):void
+  paintFor(model:CarModel):Paint
+}
 
 // The model garage dialog and its rotating preview of the car. main.ts loads
 // this module on demand through garage-loader.ts.
 export function createGarage(cars:Bodies,ground:T.Mesh<T.BufferGeometry,T.Material>,environment:T.Texture|null,
-                             change:(model:CarModel)=>void) {
+                             driver:Driver) {
   const dialog = element('garage') as HTMLDialogElement
   const area = element('showroom')
   const preview = new T.Scene()
@@ -90,11 +99,11 @@ export function createGarage(cars:Bodies,ground:T.Mesh<T.BufferGeometry,T.Materi
     const car = cars[family.body].clone()
     preview.add(car)
     const clothes = outfit(family.body,car)
-    clothes.apply(family.versions[0])
+    clothes.apply(family.versions[0],driver.paintFor(family.versions[0]))
     return {family,car,clothes,image:document.createElement('canvas')}
   }))
   let active:CarModel, angle = .34
-  let pointerX = 0
+  let pointerX = 0, pictured = false
   area.onpointerdown = e=>{
     area.setPointerCapture(e.pointerId)
     pointerX = e.clientX
@@ -105,7 +114,7 @@ export function createGarage(cars:Bodies,ground:T.Mesh<T.BufferGeometry,T.Materi
     pointerX = e.clientX
   }
   const catalog = element('catalog'), cards = element('cards')
-  const choices = element('choices')
+  const choices = element('choices'), swatches = element('paints')
   const back = element('catalogBack')
   type Brand = typeof brands[number]
   let brand:Brand|undefined
@@ -136,7 +145,7 @@ export function createGarage(cars:Bodies,ground:T.Mesh<T.BufferGeometry,T.Materi
       const image = displays.find(d=>d.family===family)!.image
       card(family.name,String(family.year),image,family===current,()=>{
         dialog.classList.remove('browsing')
-        if(family!==current) change(family.versions[0])
+        if(family!==current) driver.chooseModel(family.versions[0])
         choices.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus()
       })
     }
@@ -159,16 +168,32 @@ export function createGarage(cars:Bodies,ground:T.Mesh<T.BufferGeometry,T.Materi
       name.textContent = model.name
       button.append(name,`${data.power} CV · ${data.torque} Nm`)
       button.setAttribute('aria-describedby','modelInfo modelDescription')
-      button.onclick = ()=>{ if(model!==active) change(model) }
+      button.onclick = ()=>{ if(model!==active) driver.chooseModel(model) }
       choices.append(button)
     }
+  }
+  function range(model:CarModel) {
+    swatches.replaceChildren(...paintsOf(model).map(paint=>{
+      const button = document.createElement('button')
+      button.className = paint.finish
+      button.style.setProperty('--paint',paint.color)
+      button.title = paint.name+' · '+finishNames[paint.finish]
+      button.setAttribute('aria-label',button.title)
+      button.onclick = ()=>{ if(paint!==driver.paintFor(active)) driver.choosePaint(paint) }
+      return button
+    }))
   }
   function select(model:CarModel) {
     if(active?.engine!==model.engine) plot(model.engine)
     const family = familyOf(model)
     if(!active || familyOf(active)!==family) versions(family)
+    if(active!==model) range(model)
     active = model
     family.versions.forEach((version,i)=>choices.children[i].setAttribute('aria-pressed',String(model===version)))
+    const paint = driver.paintFor(model)
+    paintsOf(model).forEach((entry,i)=>swatches.children[i].setAttribute('aria-pressed',String(entry===paint)))
+    element('paintName').textContent = paint.name
+    element('paintFinish').textContent = finishNames[paint.finish]
     const make = brands.find(entry=>entry.cars.some(car=>car===family))!
     element('modelMake').textContent = make.name+' · '+family.year
     element('modelEngine').textContent = `${model.engine.name} · ${model.engine.cylinders} cilindros`
@@ -178,8 +203,10 @@ export function createGarage(cars:Bodies,ground:T.Mesh<T.BufferGeometry,T.Materi
     element('modelName').textContent = model.name
     for(const display of displays) {
       display.car.visible = display.family===family
-      if(display.car.visible) display.clothes.apply(model)
+      if(display.car.visible) display.clothes.apply(model,paint)
     }
+    // The catalogue shows each car as it was left.
+    pictured = false
   }
   // Closing from here goes straight back to the track. Escape leaves no return
   // value, which goes back to the pause menu.
@@ -209,9 +236,8 @@ export function createGarage(cars:Bodies,ground:T.Mesh<T.BufferGeometry,T.Materi
     renderer.render(preview,camera)
     renderer.setViewport(0,0,innerWidth,innerHeight)
   }
-  // Capture the actual GLBs once with the same lighting as the rotating preview.
+  // Capture the actual GLBs after each change of car or paint, with the same lighting as the rotating preview.
   // The opaque catalogue covers the WebGL canvas while it is used for the shots.
-  let pictured = false
   function thumbnails(renderer:T.WebGLRenderer) {
     const canvas = renderer.domElement
     const width = Math.min(640,canvas.width,canvas.height*2)

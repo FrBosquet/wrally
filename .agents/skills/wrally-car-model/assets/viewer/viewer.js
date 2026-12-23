@@ -2,6 +2,7 @@ import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { paintRig } from './paint.js'
 
 const canvas = document.querySelector('canvas')
 const renderer = new T.WebGLRenderer({canvas, alpha:true, antialias:true})
@@ -141,6 +142,9 @@ const versions=await Promise.all(files.map(async url=>{
   }
   return car
 }))
+const sprays=versions.map(car=>paintRig(car))
+const spray=paint=>sprays.forEach(use=>use(paint))
+spray(cfg.paints[0])
 let model=versions.at(-1)
 let reflections=true
 function lighting(){
@@ -234,6 +238,12 @@ for(const key of new Set([...versions].reverse().flatMap(car=>car.children.map(o
   partRows.set(key,row)
 }
 versionButtons.at(-1).click()
+const picker=document.createElement('label'),range=document.createElement('select')
+const finish={solid:'sólido',metallic:'metalizado',matte:'mate'}
+for(const [i,paint] of cfg.paints.entries())range.add(new Option(paint.name+' · '+finish[paint.finish],i))
+range.onchange=()=>{spray(cfg.paints[range.value]);render()}
+picker.append('Pintura',range)
+document.querySelector('#tools').append(picker)
 toggle('tools','Reflejos de estudio',true,v=>{reflections=v;lighting()})
 const finishes=new Map(), masks=new Map()
 const cutouts=new Set(cfg.cutoutMaterials??[])

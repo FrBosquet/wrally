@@ -101,7 +101,7 @@ The scenery is still provisional. See [the plan](docs/PLAN.md) and [the visual t
 
 ## Model selection
 
-Choose **Ir al garaje** in the pause menu, or press **M** on track, to choose a make, model and version. The model cards show the year and a render of each car. Each model shows its engine, a short description, peak torque and power, and the full-load curves. Drag to rotate the preview and move the pointer over the curves to read torque and metric horsepower at a given rpm. Press **M** or **Volver a pista** to return to the track, or use Escape to go back one level. Picking another model restarts the race with the start sequence. IndexedDB remembers the model. **Restablecer ajustes** goes back to the Impero 2.0.
+Choose **Ir al garaje** in the pause menu, or press **M** on track, to choose a make, model and version. The model cards show the year and a render of each car. Each model shows its engine, a short description, peak torque and power, and the full-load curves. Drag to rotate the preview and move the pointer over the curves to read torque and metric horsepower at a given rpm. **Pintura** offers the paints each version comes in. Press **M** or **Volver a pista** to return to the track, or use Escape to go back one level. Picking another model restarts the race with the start sequence. A new paint does not. IndexedDB remembers the model and the paint of each version. **Restablecer ajustes** goes back to the Impero 2.0.
 
 | Model | Engine | Peak torque | Peak power | Mass | Tyres | Exhaust | Dashboard | Looks |
 | --- | --- | ---: | ---: | ---: | --- | --- | --- | --- |
@@ -109,7 +109,7 @@ Choose **Ir al garaje** in the pause menu, or press **M** on track, to choose a 
 | Impero 2.8 | 2.8 I6 | 240 Nm | 184 CV | 1,190 kg | Road | Both sides, 100 mm | Analog | Dark green, light silver rims, wheel-arch flares and sills |
 | Impero RS | 2.0 I4 Turbo | 276 Nm | 204 CV | 1,090 kg | Dirt | Left, 130 mm | Digital | Cream, flares, spoiler, red mudflaps and roll cage |
 | Crusader RPV | 3.2 V6 | 349 Nm | 300 CV | 1,500 kg | Sport | Both sides, 124 mm | White analog | Blue with silver rims |
-| Scola 1.4T | 1.4 I4 Turbo | 200 Nm | 130 CV | 1,250 kg | Road | Hidden left, 90 mm | Digital | Teal with silver rims |
+| Scola 1.4T | 1.4 I4 Turbo | 200 Nm | 130 CV | 1,250 kg | Road | Hidden left, 90 mm | Digital | Electric blue with silver rims |
 
 The [2010 Crusader RPV](cars/rubens/2010%20Crusader/specs/crusader-rpv.json) uses its own GLB. Its on-demand AWD starts with all torque at the front. The rear clutch progressively engages from 6% to 18% front wheel slip, up to half of the total drive torque. The optional `handling` block sets axle geometry, wheel radius and inertia, yaw inertia and steering rates. Sports tyres use 1.41 grip on asphalt and 0.78 on gravel.
 
@@ -121,7 +121,7 @@ Set `drive` in the version JSON to select a [transmission profile](src/transmiss
 
 RSTD sends progressively more of the front axle torque to the outside wheel as the steering approaches its speed-dependent limit. At full right lock the left front receives all the front torque. If the rear clutch takes 50%, that leaves 50% of total torque for the left front and zero for the right front. Reverse and countersteering use an even front split. Traction assist limits total torque to preserve lateral grip at the outside wheel.
 
-The Impero versions use JSON specs in [the Impero specs folder](cars/rubens/1986%20Impero/specs/) (`impero-2.0.json`, `impero-2.8.json`, `impero-rs.json`) with an `id` that matches the file name, the display `name`, a Spanish `description` for the garage, the `engine` it uses from the [engine catalogue](src/engines.ts), its `exhaust` (`layout` of `left`, `right` or `dual`, `diameter` from 80 to 140 mm and optional `afterfire` from 0 to 1), its `dashboard` (`analog`, `analog-white` or `digital`), its `tyres` (`road` or `dirt`), its `chassis` and its `look`: `paint` and `rims` colours and a `kit` list with any of `flares`, `spoiler`, `mudflaps` and `cage`. All Impero versions share one GLB. The game tints it and hides the parts a model lacks; without `flares` it also narrows the bumpers and brings the wheels in to fit the narrow body. This is visual only: the simulated track is the same. [models.ts](src/models.ts) imports the files, validates them and lists them in garage order. Unknown fields are rejected, so a new trait gets a typed field there when a model first needs it. To add a model, add its spec file and its import in models.ts. `npm test` fails if the two disagree.
+The Impero versions use JSON specs in [the Impero specs folder](cars/rubens/1986%20Impero/specs/) (`impero-2.0.json`, `impero-2.8.json`, `impero-rs.json`) with an `id` that matches the file name, the display `name`, a Spanish `description` for the garage, the `engine` it uses from the [engine catalogue](src/engines.ts), its `exhaust` (`layout` of `left`, `right` or `dual`, `diameter` from 80 to 140 mm and optional `afterfire` from 0 to 1), its `dashboard` (`analog`, `analog-white` or `digital`), its `tyres` (`road` or `dirt`), its `chassis` and its `look`: the `paint` it leaves the factory with, a `rims` colour that only the Impero uses, and a `kit` list with any of `flares`, `spoiler`, `mudflaps` and `cage`. All Impero versions share one GLB. The game paints it and hides the parts a model lacks; without `flares` it also narrows the bumpers and brings the wheels in to fit the narrow body. This is visual only: the simulated track is the same. [models.ts](src/models.ts) imports the files, validates them and lists them in garage order. Unknown fields are rejected, so a new trait gets a typed field there when a model first needs it. To add a model, add its spec file and its import in models.ts. `npm test` fails if the two disagree.
 
 The Impero engines are sized after 1986 road cars: the 2.0 after the BMW 320i, the 2.8 after the BMW 528i and the RS after the Ford Sierra RS Cosworth. The engine presets drive both the chart and simulation, and the sound follows the model's engine. The turbo curve assumes steady full throttle. Boost builds from 1,750 to 3,500 rpm with a 0.32 s spool time constant and decays faster on lift. All of them share the gearbox. The exhaust is fixed per model. It changes the sound and the looks, not the power. The outlet side pans the exhaust sound, and wider pipes sound louder and darker.
 
@@ -136,6 +136,16 @@ Tyres decide where each car is quick. Road tyres have the full 1.28 grip on asph
 | Impero RS | 7.0 s | 6.6 s |
 | Crusader RPV | 8.2 s | 5.4 s |
 | Scola 1.4T | 10.9 s | 9.5 s |
+
+### Paint
+
+Each car lists its paints in `specs/paints.json`, with an `id`, a Spanish `name`, a `color` and a `finish` of `solid`, `metallic` or `matte`. A version names its factory paint by `id` in `look.paint`. It comes in the whole range unless `look.paints` lists its own: the Impero RS has two paints and the other versions share five. [paint.ts](src/paint.ts) defines the finishes and tints the car in the shader, so changing the paint only updates uniforms.
+
+The GLBs hold untinted paint. [car_paint.py](scripts/car_paint.py) marks each painted material with `extras.paint`, the linear colour of plain paint in its texture. Where lamps, grilles or trim share that texture, it stores a mask in the red channel of the metallic-roughness texture. It reads the list of materials from `models/paint.json` and runs at the end of every car export. To run it by hand, with `BLENDER` set to the Blender executable:
+
+```bash
+"$BLENDER" -b --python-exit-code 1 -P scripts/car_paint.py -- "cars/rubens/2010 Crusader/models"
+```
 
 Preferences saved when the garage picked engines (format version 1) load as the matching model: the I4 as the Impero 2.0, the I6 as the Impero 2.8 and the turbo as the Impero RS.
 

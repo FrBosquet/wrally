@@ -55,6 +55,12 @@ def main(root):
             back = (np.einsum('ij,ij->i', f, N[I].sum(1)) < -.1*a) & (a > 2e-6)
             if back.any():
                 bad.append(f'{back.sum()} reversed faces in {m} near {np.round(P[I[back]].mean(1)[0], 2).tolist()}')
+    painted = [m for m in g['materials'] if 'paint' in m.get('extras', {})]
+    if not {'side', 'front', 'rear', 'top', 'paint'} <= {m['name'] for m in painted}:
+        bad.append('body materials are not marked as paint')
+    for m in painted:
+        if m['name'] in ('front', 'rear') and 'metallicRoughnessTexture' not in m['pbrMetallicRoughness']:
+            bad.append(f"{m['name']} has no paint mask")
     for s in g.get('samplers', []):
         if s.get('magFilter') != 9728:
             bad.append('texture is not nearest-pixel')

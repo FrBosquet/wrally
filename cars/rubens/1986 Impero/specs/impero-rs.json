@@ -9,5 +9,5 @@
   "shiftTime": 0.15,
   "tyres": "dirt",
   "chassis": {"mass": 1090, "frontWeight": 0.52, "cgHeight": 0.51, "stiffness": 1.05, "damping": 1.3},
-  "look": {"paint": "#f4e4c9", "rims": "#f4e4c9", "kit": ["flares", "spoiler", "mudflaps", "cage"]}
+  "look": {"paint": "crema-marfil", "paints": ["crema-marfil", "amarillo-solar"], "rims": "#f4e4c9", "kit": ["flares", "spoiler", "mudflaps", "cage"]}
 }

@@ -7,6 +7,7 @@ import type { GhostPose } from './ghost.ts'
 import { forwardSpeed } from './frame.ts'
 import { crusaderUrl, scolaUrl, doorControl, outfit, type Bodies } from './car-assets.ts'
 import { brands, familyOf, type CarModel, type Family } from './models.ts'
+import type { Paint } from './paint.ts'
 import { gravel } from './vehicle.ts'
 
 export const scene = new T.Scene()
@@ -58,14 +59,14 @@ const cars = brands.flatMap(brand=>brand.cars.map(prepare))
 let active = cars[0]
 export const exhaustTips = ()=>active.clothes.tips()
 export const openDoor = (angle:number)=>active.door(angle)
-export function setLook(model:CarModel) {
+export function setLook(model:CarModel,paint:Paint) {
   const family = familyOf(model)
   for(const car of cars) {
     car.rig.body.visible = car.ghostRig.body.visible = car.family===family
     if(car.family===family) active = car
   }
-  active.clothes.apply(model)
-  active.ghostClothes.apply(model)
+  active.clothes.apply(model,paint)
+  active.ghostClothes.apply(model,paint)
   shadow.position.z = active.centre+.07
 }
 

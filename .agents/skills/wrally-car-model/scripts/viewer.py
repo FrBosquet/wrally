@@ -14,6 +14,9 @@ for d in ('design', 'specs', 'models'):
 source = Path(__file__).resolve().parents[1]/'assets/viewer'
 shutil.copy(source/'index.html', out/'models')
 (out/'models/viewer.js').write_text((source/'viewer.js').read_text())
+# The viewer tints the paint with the game's own code, so both show the same colour.
+strip = "const {stripTypeScriptTypes:s}=require('module');process.stdout.write(s(require('fs').readFileSync(process.argv[1],'utf8')))"
+(out/'models/paint.js').write_text(subprocess.run(['node', '--no-warnings', '-e', strip, str(repo/'src/paint.ts')], capture_output=True, text=True, check=True).stdout)
 shutil.copy(next(repo.glob('cars/*/*/models/studio.hdr')), out/'models')
 shutil.copy(root/'models/model.glb', out/'models')
 three = site/'three'
@@ -31,6 +34,8 @@ for v in ('side', 'front', 'rear', 'top'):
     x += w
 subprocess.run(['magick', *[str(root/f'design/views/{v}.png') for v in crops], '+append', str(out/'design/design.png')], check=True)
 (out/'design/design.json').write_text(json.dumps({'length_mm': D['length'], 'width_mm': D['width'], 'height_mm': D['height'], 'views': crops}))
-(out/'specs/review.json').write_text(json.dumps({'name': f"{car['name']} {car['year']}", 'previous': False, 'anchors': anchors, 'labels': {}, 'detailViews': {
+own = root/'specs/paints.json'
+paints = json.loads(own.read_text()) if own.exists() else [{'name': 'Color del diseño', 'color': car['paint'], 'finish': k} for k in ('metallic', 'solid', 'matte')]
+(out/'specs/review.json').write_text(json.dumps({'name': f"{car['name']} {car['year']}", 'previous': False, 'paints': paints, 'anchors': anchors, 'labels': {}, 'detailViews': {
     'Faro': {'target': [-.65, .73, -1.88], 'offset': [-1.95, .49, -2.36]}, 'Piloto': {'target': [-.6, .89, 1.85], 'offset': [-2.2, .5, 2.8]}}}))
 print(f'/{name}/models/')

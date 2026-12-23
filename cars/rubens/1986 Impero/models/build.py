@@ -713,3 +713,9 @@ data=glb.read_bytes()
 end=20+int.from_bytes(data[12:16],'little')
 header=data[:end].replace(b'"minFilter":9984',b'"minFilter":9728')
 glb.write_bytes(header+data[end:])
+
+# Mark the paint so the game can tint it at runtime.
+import sys
+sys.path.insert(0,str(root.parents[3]/'scripts'))
+import car_paint
+car_paint.finish(root,glb)

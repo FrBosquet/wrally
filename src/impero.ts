@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { gravel } from './vehicle.ts'
 import { inReverse, type Car } from './simulation.ts'
 import type { CarModel, KitPart } from './models.ts'
+import { paintRig, type Paint } from './paint.ts'
 
 export const imperoUrl = new URL('../cars/rubens/1986 Impero/models/impero.glb',import.meta.url).href
 export const axleCentre = gravel.wheelbase*(gravel.frontWeight-.5)
@@ -283,7 +284,6 @@ export function exhaustRig(model:T.Object3D) {
 
 // The material with the plain cream of the sheet's body and rims.
 const creamName = 'F4E4C9'
-const paintNames = [creamName,'DoorPaint','Bonnet']
 const rimNames = [creamName,'C3B39C','CFBFA7','413B39','887969','Rim','Hub']
 const wheelNames = ['Wheel_FL','Wheel_FR','Wheel_RL','Wheel_RR']
 const kitNodes:Record<KitPart,readonly string[]> = {
@@ -324,10 +324,9 @@ export function lookRig(model:T.Object3D) {
   const wheels = wheelNames.map(node)
   const kit = Object.entries(kitNodes).map(([id,names])=>({id:id as KitPart,parts:names.map(node)}))
   const trim = narrow.nodes.map(node)
-  function own(roots:readonly T.Object3D[],names:readonly string[],skip:readonly T.Object3D[] = []) {
+  function own(roots:readonly T.Object3D[],names:readonly string[]) {
     const copies = new Map<T.Material,{material:T.MeshStandardMaterial,base:T.Color}>()
     const visit = (part:T.Object3D)=>{
-      if(skip.includes(part)) return
       if(part instanceof T.Mesh && names.includes(part.material.name)) {
         let copy = copies.get(part.material)
         if(!copy) {
@@ -342,11 +341,11 @@ export function lookRig(model:T.Object3D) {
     roots.forEach(visit)
     return [...copies.values()]
   }
-  const paint = own([model],paintNames,wheels), rims = own(wheels,rimNames)
+  const spray = paintRig(model,wheels), rims = own(wheels,rimNames)
   // Scaling by the ratio to the exported cream keeps the shading baked into the textures.
-  const cream = paint.find(({material})=>material.name===creamName)?.base
+  const cream = rims.find(({material})=>material.name===creamName)?.base
   const ratio = new T.Color()
-  function tint(materials:typeof paint,hex:string) {
+  function tint(materials:typeof rims,hex:string) {
     if(!cream) return
     ratio.set(hex)
     ratio.setRGB(ratio.r/cream.r,ratio.g/cream.g,ratio.b/cream.b)
@@ -364,9 +363,9 @@ export function lookRig(model:T.Object3D) {
     return mesh
   })
   let tucked = 0
-  return ({look,tyres}:Pick<CarModel,'look'|'tyres'>)=>{
+  return ({look,tyres}:Pick<CarModel,'look'|'tyres'>,paint:Paint)=>{
     for(const mesh of treads) mesh.visible = tyres==='dirt'
-    tint(paint,look.paint)
+    spray(paint)
     tint(rims,look.rims)
     for(const {id,parts} of kit) for(const part of parts) part.visible = look.kit.includes(id)
     const wide = look.kit.includes('flares')

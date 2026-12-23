@@ -6,7 +6,7 @@ import type {Object3D,WebGLProgramParametersWithUniforms,WebGLRenderer} from 'th
 import {imperoUrl,rigCar,lookRig,axleCentre,lensMask,lampTarget,lampLevel,brakeThreshold} from '../src/impero.ts'
 import {coast,start,step,dt,speed} from '../src/drive.ts'
 import {createTrails} from '../src/trails.ts'
-import {models} from '../src/models.ts'
+import {models,paintOf} from '../src/models.ts'
 import {defined,stub} from './helpers.ts'
 
 test('Impero export keeps all four hubs aligned during steering, spin and body roll',()=>{
@@ -153,7 +153,7 @@ test('A depth-only copy of each window hides the dust behind it, but not the gro
   assert.equal(ghost.children.length,0)
 })
 
-test('Each model dresses the exported car with its own paint, rims and parts',()=>{
+test('Each model dresses the exported car with its own rims and parts',()=>{
   // Build the export's nodes and material names without decoding textures in Node.
   const bytes = readFileSync(new URL(imperoUrl))
   const gltf = JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
@@ -186,13 +186,12 @@ test('Each model dresses the exported car with its own paint, rims and parts',()
   const dress = lookRig(model)
   const [base,six,rs] = models
   // The first look lands before the hubs take over the wheel positions, the rest after.
-  dress(base)
+  dress(base,paintOf(base))
   const tucked = Math.abs(part('Wheel_FL').position.x)
   root = rigCar(model).body
   for(const car of [rs,base,six,base,rs]) {
-    dress(car)
+    dress(car,paintOf(car))
     const wide = car!==base, rally = car===rs
-    matches(colour('Body','F4E4C9'),car.look.paint)
     matches(colour('Wheel_FL','F4E4C9'),car.look.rims)
     for(const name of ['Kit_Arch_FL','Kit_Sill_R']) assert.equal(part(name).visible,wide,car.id+' '+name)
     for(const name of ['Spoiler','Mudflap_RR','RollCage']) assert.equal(part(name).visible,rally,car.id+' '+name)

@@ -8,6 +8,7 @@ import {
 const driver:DriverPreferences = {
   model:'impero-rs',
   paved:true,
+  paints:{},
   controls:{motorVolume:40, tyreVolume:75, vibration:0, steeringAssist:60, bias:58, abs:false, assist:true}
 }
 
@@ -38,7 +39,7 @@ test('version 1 engines map to the Impero that uses them',()=>{
 test('version 2 loads without its dashboard and exhaust choices, which now come from the model',()=>{
   const pipes = {'impero-rs':{layout:'right',diameter:136}}
   assert.deepEqual(readPreferences({...driver, version:2, analog:true, pipes}),driver)
-  assert.deepEqual(migrate({paved:true, analog:true, pipes},2),{paved:true})
+  assert.deepEqual(migrate({paved:true, analog:true, pipes},2),{paved:true, paints:{}})
 })
 
 test('the current version round-trips',()=>{
@@ -65,7 +66,7 @@ test('malformed fields fall back to their defaults and the rest is kept',()=>{
     controls:{motorVolume:50, tyreVolume:'loud', vibration:NaN, abs:true, assist:null}
   })
   assert.deepEqual(loaded,{
-    model:'impero-2.0', paved:false,
+    model:'impero-2.0', paved:false, paints:{},
     controls:{motorVolume:50, abs:true}
   })
   assert.deepEqual(readPreferences({version:preferencesVersion, controls:'all'}),defaultPreferences)
@@ -115,4 +116,13 @@ test('a migration that throws on bad data falls back to the defaults',()=>{
 
 test('the previous Crusader selection loads as RPV without changing controls',()=>{
   assert.deepEqual(readPreferences({...driver,version:3,model:'crusader-3.2'}),{...driver,model:'crusader-rpv'})
+})
+
+test('each model keeps its own paint, and a paint the car no longer has is dropped',()=>{
+  const paints = {'impero-rs':'amarillo-solar', 'crusader-rpv':'azul-rpv'}
+  assert.deepEqual(readPreferences(storedRecord({...driver,paints}))?.paints,paints)
+  assert.deepEqual(readPreferences({...storedRecord(driver),
+    paints:{...paints,'scola-1.4t':'azul-rpv','impero-2.8':'amarillo-solar','impero-9':'amarillo-solar','impero-2.0':3}})?.paints,paints)
+  assert.deepEqual(readPreferences({...storedRecord(driver),paints:'red'})?.paints,{})
+  assert.deepEqual(readPreferences({...driver,version:4,paints:undefined}),driver)
 })

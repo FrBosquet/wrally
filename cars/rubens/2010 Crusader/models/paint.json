@@ -1,0 +1,8 @@
+{
+  "color": "#142c92",
+  "neutral": true,
+  "materials": {
+    "142C92": "auto", "RoofFinish": "auto", "deck": "auto", "pillar_C": "auto", "Flank": "auto", "frontflare": "auto", "rearflare": "auto",
+    "FrontPaint": "auto", "paint": "auto", "RearPaint": "auto", "Bonnet": "auto", "scoop": "auto", "182F94": "auto", "valance": "auto"
+  }
+}

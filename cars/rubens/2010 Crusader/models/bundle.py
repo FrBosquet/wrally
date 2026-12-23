@@ -23,6 +23,7 @@ src = src.replace("'./textures/studio.hdr'", repr(data('textures/studio.hdr')))
 src = src.replace('new GLTFLoader().loadAsync(url)',
                   'new GLTFLoader().loadAsync(' + repr(data('model.glb','model/gltf-binary')) + ')')
 three = (repo/'node_modules/three').as_posix()
+src = src.replace("'../../../../src/paint.ts'", repr((repo/'src/paint.ts').as_posix()))
 src = src.replace("from 'three'", f"from '{three}/build/three.module.js'")
 src = src.replace("from 'three/addons/", f"from '{three}/examples/jsm/")
 with TemporaryDirectory() as tmp:

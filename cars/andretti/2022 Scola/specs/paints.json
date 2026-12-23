@@ -1,0 +1,7 @@
+[
+  {"id": "azul-electrico", "name": "Azul Eléctrico", "color": "#1263d6", "finish": "metallic"},
+  {"id": "verde-lima", "name": "Verde Lima", "color": "#6fbf1f", "finish": "solid"},
+  {"id": "rojo-chili", "name": "Rojo Chili", "color": "#d11a1a", "finish": "solid"},
+  {"id": "naranja-mandarina", "name": "Naranja Mandarina", "color": "#f0640f", "finish": "solid"},
+  {"id": "negro-noche", "name": "Negro Noche", "color": "#121417", "finish": "metallic"}
+]

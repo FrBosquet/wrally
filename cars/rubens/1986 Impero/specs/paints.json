@@ -1,0 +1,9 @@
+[
+  {"id": "rojo-lacre", "name": "Rojo Lacre", "color": "#a8141a", "finish": "solid"},
+  {"id": "verde-condado", "name": "Verde Condado", "color": "#1d4a3a", "finish": "solid"},
+  {"id": "azul-cobalto", "name": "Azul Cobalto", "color": "#1f4f9c", "finish": "metallic"},
+  {"id": "gris-ceniza", "name": "Gris Ceniza", "color": "#8b8e8d", "finish": "solid"},
+  {"id": "negro-carbon", "name": "Negro Carbón", "color": "#131416", "finish": "solid"},
+  {"id": "crema-marfil", "name": "Crema Marfil", "color": "#f4e4c9", "finish": "solid"},
+  {"id": "amarillo-solar", "name": "Amarillo Solar", "color": "#ffdf00", "finish": "solid"}
+]

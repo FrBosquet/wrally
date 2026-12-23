@@ -1,4 +1,7 @@
-"""Draw the model textures from design/car.json: features that become separate parts are left out."""
+"""Draw the model textures from design/car.json: features that become separate parts are left out.
+
+Paint stays neutral grey. `<view>_mask.png` is white where the car colour goes, so the game can tint it.
+"""
 import copy, json, re, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -30,16 +33,14 @@ def main(root):
         body['views'][v]['lines'] = [s for s in body['views'][v]['lines'] if 'color' in s]
     info = {}
     with tempfile.TemporaryDirectory() as t:
-        ds, tint = build.drawers(body, root/'design', Path(t)), car['paint']
+        ds = build.drawers(body, root/'design', Path(t))
 
         def face(v):
             d = ds[v]
-            raw, mask = Path(t)/f'{v}_n.png', Path(t)/f'{v}_m.png'
+            raw, mask = Path(t)/f'{v}_n.png', out/f'{v}_mask.png'
             d.texture(v, raw)
             d.mask(v, mask)
-            build.run('magick', raw, '(', '+clone', '-alpha', 'off', '-fill', tint, '-colorize', '100', '-evaluate', 'multiply', str(255/build.PAINT), ')',
-                      '-compose', 'Multiply', '-composite', '(', raw, '-alpha', 'off', '(', mask, '-negate', ')', '-compose', 'CopyOpacity', '-composite', ')',
-                      '-compose', 'Over', '-composite', '(', raw, '-alpha', 'extract', ')', '-compose', 'CopyOpacity', '-composite', '-define', 'png:color-type=6', out/f'{v}.png')
+            build.run('magick', raw, '-define', 'png:color-type=6', out/f'{v}.png')
 
         def wrap(name, v):
             """Lamp drawing with its outer end stretched, on an opaque ground."""

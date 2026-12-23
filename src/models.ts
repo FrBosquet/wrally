@@ -7,6 +7,10 @@ import imperoRs from '../cars/rubens/1986 Impero/specs/impero-rs.json' with { ty
 
 import crusaderRpv from '../cars/rubens/2010 Crusader/specs/crusader-rpv.json' with { type: 'json' }
 import scola from '../cars/andretti/2022 Scola/specs/scola-1.4t.json' with { type: 'json' }
+import imperoPaints from '../cars/rubens/1986 Impero/specs/paints.json' with { type: 'json' }
+import crusaderPaints from '../cars/rubens/2010 Crusader/specs/paints.json' with { type: 'json' }
+import scolaPaints from '../cars/andretti/2022 Scola/specs/paints.json' with { type: 'json' }
+import { finishes, type Paint } from './paint.ts'
 
 const dashboards = ['analog','digital','analog-white'] as const
 export type Dashboard = typeof dashboards[number]
@@ -18,8 +22,11 @@ export type Gearbox = typeof gearboxes[number]
 const kitParts = ['flares','spoiler','mudflaps','cage'] as const
 export type KitPart = typeof kitParts[number]
 export type Look = {
-  // Colours as #rrggbb.
+  // The paint it leaves the factory with: an id from the car's paints.json.
   paint:string
+  // The paints this version comes in. Without a list it comes in all of the car's.
+  paints?:readonly string[]
+  // Colour as #rrggbb. Only the Impero rims take it.
   rims:string
   kit:readonly KitPart[]
 }
@@ -91,7 +98,7 @@ function parseNumbers<K extends string>(raw:unknown, field:string, ranges:Record
   }
   return values as Record<K,number>
 }
-const lookFields = ['paint','rims','kit'] as const
+const lookFields = ['paint','paints','rims','kit'] as const
 
 function parseLook(raw:unknown, fail:(problem:string)=>never):Look {
   if(typeof raw!=='object' || raw===null || Array.isArray(raw)) return fail('"look" must be an object')
@@ -99,15 +106,37 @@ function parseLook(raw:unknown, fail:(problem:string)=>never):Look {
   for(const key of Object.keys(look)) {
     if(!(lookFields as readonly string[]).includes(key)) fail(`unknown field "look.${key}"`)
   }
-  const colour = (key:'paint'|'rims') => {
-    const value = look[key]
-    return typeof value==='string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fail(`"look.${key}" must be a #rrggbb colour`)
+  const {paint,paints,rims,kit} = look
+  if(typeof paint!=='string' || !paint) return fail('"look.paint" must be a paint id')
+  if(paints!==undefined && !(Array.isArray(paints) && paints.every((id):id is string => typeof id==='string') && paints.includes(paint))) {
+    return fail('"look.paints" must be a list of paint ids that includes "look.paint"')
   }
-  const {kit} = look
+  if(!isColour(rims)) return fail('"look.rims" must be a #rrggbb colour')
   if(!Array.isArray(kit) || !kit.every((part):part is KitPart => kitParts.includes(part))) {
     return fail(`"look.kit" must be a list of ${kitParts.join(', ')}`)
   }
-  return {paint:colour('paint'),rims:colour('rims'),kit}
+  return {paint,rims,kit,...(paints && {paints})}
+}
+
+const isColour = (value:unknown):value is string => typeof value==='string' && /^#[0-9a-f]{6}$/i.test(value)
+
+// Checks the paint range of one car, as written in specs/paints.json.
+export function parsePaints(raw:unknown, source:string):readonly Paint[] {
+  const fail = (problem:string):never => { throw new Error(`Paints ${source}: ${problem}`) }
+  if(!Array.isArray(raw) || !raw.length) return fail('expected a list of paints')
+  const ids = new Set<string>()
+  return Object.freeze(raw.map((entry:Record<string,unknown>) => {
+    const {id,name,color,finish,...rest} = entry
+    for(const key of Object.keys(rest)) fail(`unknown field "${key}"`)
+    if(typeof id!=='string' || !/^[a-z0-9-]+$/.test(id)) return fail('"id" must be lowercase letters, digits and dashes')
+    if(ids.has(id)) fail(`duplicate id "${id}"`)
+    ids.add(id)
+    if(typeof name!=='string' || !name.trim()) return fail(`"name" of ${id} must be a non-empty string`)
+    if(!isColour(color)) return fail(`"color" of ${id} must be a #rrggbb colour`)
+    const known = finishes.find(value => value===finish)
+    if(!known) return fail(`"finish" of ${id} must be one of ${finishes.join(', ')}`)
+    return {id,name,color,finish:known}
+  }))
 }
 
 function parseEquipment(spec:Record<string,unknown>, fail:(problem:string)=>never):Equipment {
@@ -204,20 +233,32 @@ export const models = parseModels([
   ['scola-1.4t.json',scola]
 ])
 
-export type Family = {body:'impero'|'crusader'|'scola',name:string,year:number,versions:readonly CarModel[]}
+export type Family = {body:'impero'|'crusader'|'scola',name:string,year:number,versions:readonly CarModel[],paints:readonly Paint[]}
 type Brand = {name:string,country:string,logo:string,cars:readonly Family[]}
 export const brands:readonly Brand[] = [{
   name:'Rubens', country:'Reino Unido', logo:new URL('../brands/rubens/logo.webp',import.meta.url).href,
   cars:[
-    {body:'impero',name:'Impero',year:1986,versions:models.filter(m=>m.id.startsWith('impero-'))},
-    {body:'crusader',name:'Crusader',year:2010,versions:models.filter(m=>m.id.startsWith('crusader-'))}
+    {body:'impero',name:'Impero',year:1986,versions:models.filter(m=>m.id.startsWith('impero-')),paints:parsePaints(imperoPaints,'Impero')},
+    {body:'crusader',name:'Crusader',year:2010,versions:models.filter(m=>m.id.startsWith('crusader-')),paints:parsePaints(crusaderPaints,'Crusader')}
   ]
 },{
   name:'Andretti', country:'Italia', logo:new URL('../brands/andretti/logo.webp',import.meta.url).href,
-  cars:[{body:'scola',name:'Scola',year:2022,versions:models.filter(m=>m.id.startsWith('scola-'))}]
+  cars:[{body:'scola',name:'Scola',year:2022,versions:models.filter(m=>m.id.startsWith('scola-')),paints:parsePaints(scolaPaints,'Scola')}]
 }]
 export function familyOf(model:CarModel) {
   return brands.flatMap(brand=>brand.cars).find(car=>car.versions.includes(model))!
+}
+
+// The paints a model comes in, in the order of the car's range.
+export function paintsOf(model:CarModel):readonly Paint[] {
+  const {paints} = familyOf(model), own = model.look.paints
+  return own ? paints.filter(paint=>own.includes(paint.id)) : paints
+}
+
+// A paint of the model. An unknown id gives the one it leaves the factory with.
+export function paintOf(model:CarModel,id?:unknown):Paint {
+  const paints = paintsOf(model)
+  return paints.find(paint=>paint.id===id) ?? paints.find(paint=>paint.id===model.look.paint) ?? paints[0]
 }
 
 // The model a new driver starts with, and the one "Restablecer ajustes" restores.

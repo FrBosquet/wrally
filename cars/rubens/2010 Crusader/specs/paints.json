@@ -1,0 +1,5 @@
+[
+  {"id": "azul-rpv", "name": "Azul RPV", "color": "#142c92", "finish": "metallic"},
+  {"id": "gris-tormenta", "name": "Gris Tormenta", "color": "#5b626b", "finish": "metallic"},
+  {"id": "rojo-magma", "name": "Rojo Magma", "color": "#a30f1c", "finish": "metallic"}
+]

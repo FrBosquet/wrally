@@ -9,5 +9,5 @@
   "shiftTime": 0.22,
   "tyres": "road",
   "chassis": {"mass": 1050, "frontWeight": 0.54, "cgHeight": 0.49, "stiffness": 0.8, "damping": 0.8},
-  "look": {"paint": "#a8141a", "rims": "#b9bcc0", "kit": []}
+  "look": {"paint": "rojo-lacre", "paints": ["rojo-lacre", "verde-condado", "azul-cobalto", "gris-ceniza", "negro-carbon"], "rims": "#b9bcc0", "kit": []}
 }

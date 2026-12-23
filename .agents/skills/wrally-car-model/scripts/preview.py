@@ -1,5 +1,5 @@
 """Contact sheet of the exported model, with the same framing as the renders. blender -b -P preview.py -- <car dir> <view letters> [grey]"""
-import math, sys
+import json, math, sys
 from pathlib import Path
 import bpy
 from mathutils import Vector
@@ -36,6 +36,34 @@ for i in bpy.data.images:
             for n in m.node_tree.nodes:
                 if n.type == 'TEX_IMAGE':
                     n.interpolation = 'Closest'
+if not grey:                        # the model carries neutral paint, so give it the car colour of the drawings
+    hexed = json.loads((root/'design/car.json').read_text())['paint']
+    lin = [(c/12.92 if c <= .04045 else ((c+.055)/1.055)**2.4) for c in (int(hexed[i:i+2], 16)/255 for i in (1, 3, 5))]
+    for m in bpy.data.materials:
+        if not m.get('paint'):
+            continue
+        t = m.node_tree
+        base = next(n for n in t.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Base Color']
+        tint, mix = t.nodes.new('ShaderNodeMix'), t.nodes.new('ShaderNodeMix')
+        for n in (tint, mix):
+            n.data_type = 'RGBA'
+        a1, b1, out1 = ([s for s in q if s.type == 'RGBA'][k] for q, k in ((tint.inputs, 0), (tint.inputs, 1), (tint.outputs, 0)))
+        tint.blend_type, tint.inputs[0].default_value = 'MULTIPLY', 1
+        b1.default_value = (*(c/p for c, p in zip(lin, m['paint'])), 1)
+        a2, b2, out2 = ([s for s in q if s.type == 'RGBA'][k] for q, k in ((mix.inputs, 0), (mix.inputs, 1), (mix.outputs, 0)))
+        if base.links:
+            for s in (a1, a2):
+                t.links.new(base.links[0].from_socket, s)
+        else:
+            a1.default_value = a2.default_value = base.default_value
+        mask = next((n for n in t.nodes if n.type == 'TEX_IMAGE' and n.image and n.image.name.startswith('paint_mask')), None)
+        mix.inputs[0].default_value = 1
+        if mask:
+            red = t.nodes.new('ShaderNodeSeparateColor')
+            t.links.new(mask.outputs['Color'], red.inputs[0])
+            t.links.new(red.outputs[0], mix.inputs[0])
+        t.links.new(out1, b2)
+        t.links.new(out2, base)
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
 sc.collection.objects.link(cam)
 sc.camera = cam

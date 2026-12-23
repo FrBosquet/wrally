@@ -71,7 +71,7 @@ test('only the RS has dirt tyres',()=>{
 
 test('a spec with a missing, unknown or misspelt field is rejected',()=>{
   const good = {id:'impero-x',name:'Impero X',description:'Prueba.',engine:'i4',exhaust:{layout:'left',diameter:114},dashboard:'analog',tyres:'road',
-    chassis:{mass:1050,frontWeight:.54,cgHeight:.49,stiffness:1,damping:1},look:{paint:'#a8141a',rims:'#b9bcc0',kit:['flares']}}
+    chassis:{mass:1050,frontWeight:.54,cgHeight:.49,stiffness:1,damping:1},look:{paint:'rojo-lacre',rims:'#b9bcc0',kit:['flares']}}
   assert.throws(()=>parseModel({...good,drive:'4wd'},'x.json'),/"drive"/)
   assert.throws(()=>parseModel({...good,handling:{wheelbase:20}},'x.json'),/"handling.wheelbase"/)
   assert.equal(parseModel({...good,drive:'rstd',torqueMeter:undefined},'x.json').torqueMeter,false)
@@ -98,7 +98,9 @@ test('a spec with a missing, unknown or misspelt field is rejected',()=>{
   assert.throws(() => parseModel({...good,chassis:{...good.chassis,frontWeight:54}},'x.json'),/"chassis.frontWeight"/)
   assert.throws(() => parseModel({...good,chassis:{...good.chassis,height:1}},'x.json'),/unknown field "chassis.height"/)
   assert.throws(() => parseModel({...good,look:undefined},'x.json'),/"look" must be an object/)
-  assert.throws(() => parseModel({...good,look:{...good.look,paint:'red'}},'x.json'),/"look.paint" must be a #rrggbb colour/)
+  assert.throws(() => parseModel({...good,look:{...good.look,paint:undefined}},'x.json'),/"look.paint" must be a paint id/)
+  assert.throws(() => parseModel({...good,look:{...good.look,paints:['azul-cobalto']}},'x.json'),/"look.paints" must be a list/)
+  assert.throws(() => parseModel({...good,look:{...good.look,rims:'red'}},'x.json'),/"look.rims" must be a #rrggbb colour/)
   assert.throws(() => parseModel({...good,look:{...good.look,kit:['wing']}},'x.json'),/"look.kit" must be a list of/)
   assert.throws(() => parseModel({...good,look:{...good.look,wing:true}},'x.json'),/unknown field "look.wing"/)
   assert.throws(() => parseModel({...good,name:' '},'x.json'),/"name"/)

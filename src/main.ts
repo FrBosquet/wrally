@@ -77,10 +77,14 @@ const settings = createSettings({
     mounted?.world.showAsphalt(paved)
   },
   model(model) {
-    setLook(model)
+    setLook(model,settings.paintFor(model))
     audio.pipes(model.exhaust)
     hud.dashboard(model.dashboard,model.torqueMeter,model.gearbox)
     modelLabel.textContent = model.name
+    garage.select(model)
+  },
+  paint(model,paint) {
+    setLook(model,paint)
     garage.select(model)
   }
 })
@@ -90,7 +94,7 @@ const book = createRecordBook()
 await book.load()
 const garage = garageLoader(async () => {
   const {createGarage} = await import('./garage.ts')
-  const built = createGarage(displayCars,shadow,scene.environment,model=>settings.chooseModel(model))
+  const built = createGarage(displayCars,shadow,scene.environment,settings)
   // A failed compile only costs a stall on the first open.
   await built.compile(renderer).catch(error => console.warn(error))
   return built

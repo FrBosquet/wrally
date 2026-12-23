@@ -12,5 +12,5 @@
   "drive": "fwd",
   "handling": {"wheelbase": 2.686, "track": 1.535, "wheelRadius": 0.324, "wheelInertia": 1.8, "steerRate": 6, "steerReturn": 14, "yawInertia": 1800},
   "chassis": {"mass": 1250, "frontWeight": 0.62, "cgHeight": 0.5, "stiffness": 1.5, "damping": 1.4},
-  "look": {"paint": "#195766", "rims": "#b4bac0", "kit": []}
+  "look": {"paint": "azul-electrico", "rims": "#b4bac0", "kit": []}
 }

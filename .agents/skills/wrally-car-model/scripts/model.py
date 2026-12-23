@@ -4,8 +4,9 @@ from pathlib import Path
 import bpy
 import numpy as np
 from mathutils import Vector
-sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[2]/'wrally-car-assets/scripts')]
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[2]/'wrally-car-assets/scripts'), str(Path(__file__).resolve().parents[4]/'scripts')]
 import build
+import car_paint
 import relief
 from skin import Skin, curve, cut
 
@@ -339,6 +340,11 @@ FLAT = {'frame': ('#0d0e10', .9, 0), 'cowl': ('#0b0c0d', 1, 0), 'bowl': ('#15181
         'metal': ('#74787c', .5, .5), 'chrome': ('#b4bac0', .25, .8), 'light': ('#d5e2ea', .2, 0), 'caliper': ('#b01c24', .5, 0), 'cabin': ('#191b1f', .9, 0),
         'dash': ('#24272c', .85, 0), 'seat': ('#2c2f35', .9, 0), 'stop': ('#a5202a', .35, 0), 'mirror': ('#8d9aa5', .08, .9)}
 
+# Paint is neutral here, like the textures. The game and the viewers give it the car colour.
+FLAT['paint'] = ('#'+f'{build.PAINT:02x}'*3, .36, .3)
+FLAT['lampbed'] = ('#'+f'{int(build.PAINT*.42):02x}'*3, .5, .2)     # car colour in the shade
+PAINTED = {'paint': True, 'lampbed': True, **{v: f'{v}_mask.png' for v in ('side', 'front', 'rear', 'top', 'fuel')}}
+
 
 def material(name):
     m = bpy.data.materials.new(name)
@@ -353,8 +359,8 @@ def material(name):
         m.surface_render_method = 'BLENDED'
         return m
     body = name in ('fuel', 'side', 'front', 'rear', 'top', 'paint')
-    if name in FLAT or name == 'paint':
-        h, r, k = FLAT.get(name, (CAR['paint'], .36, .3))
+    if name in FLAT:
+        h, r, k = FLAT[name]
         I['Base Color'].default_value = (*lin(h), 1)
         I['Roughness'].default_value, I['Metallic'].default_value = r, k
         if name in ('cowl', 'frame'):       # stay black instead of mirroring the ground
@@ -373,6 +379,16 @@ def material(name):
     if body:
         I['Coat Weight'].default_value, I['Coat Roughness'].default_value = .25, .22
     return m
+
+
+def fuel_mask(view, texels):
+    """Paint mask of the fuel cap, taken from the mask of the view it lies on."""
+    im = bpy.data.images.load(str(TEX/f'{view}_mask.png'))
+    px = np.array(im.pixels[:], np.float32).reshape(im.size[1], im.size[0], 4)[texels]
+    im = bpy.data.images.new('fuel_mask', px.shape[1], px.shape[0])
+    im.pixels.foreach_set(px.ravel())
+    im.filepath_raw, im.file_format = str(TEX/'fuel_mask.png'), 'PNG'
+    im.save()
 
 
 def relief_lines():
@@ -399,6 +415,7 @@ def relief_lines():
         im.pixels.foreach_set(px.ravel())
         im.filepath_raw, im.file_format = str(TEX/'fuel.png'), 'PNG'
         im.save()
+        fuel_mask('side', np.s_[src.size[1]-i[3]:src.size[1]-i[1], i[0]:i[2]])
     sheets = {m: relief.Sheet(TEX/f'{m}.png', q) for m, q in polys.items()}
     lines = []
     for v in PROJ:
@@ -479,6 +496,8 @@ def export():
     out = ROOT/'models'
     bpy.ops.wm.save_as_mainfile(filepath=str(out/'car.blend'), check_existing=False)
     bpy.ops.export_scene.gltf(filepath=str(out/'model.glb'), export_format='GLB', export_yup=True, export_apply=True)
+    (out/'paint.json').write_text(json.dumps({'materials': {m: PAINTED[m] for m in sorted(mats) if m in PAINTED}}, indent=1))
+    car_paint.finish(out, out/'model.glb')
     (out/'parts.json').write_text(json.dumps(report, indent=1))
     print('TRIANGLES', sum(report.values()), report)
 

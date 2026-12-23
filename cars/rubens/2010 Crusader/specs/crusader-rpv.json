@@ -14,5 +14,5 @@
   "drive": "rstd",
   "handling": {"wheelbase": 2.678, "track": 1.513, "wheelRadius": 0.363, "wheelInertia": 2.45, "steerRate": 7, "steerReturn": 15, "yawInertia": 1950},
   "chassis": {"mass": 1500, "frontWeight": 0.58, "cgHeight": 0.46, "stiffness": 2.1, "damping": 1.85},
-  "look": {"paint": "#142c92", "rims": "#afb3be", "kit": []}
+  "look": {"paint": "azul-rpv", "rims": "#afb3be", "kit": []}
 }

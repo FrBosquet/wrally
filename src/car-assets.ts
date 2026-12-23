@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { driverDoor, exhaustRig, lookRig } from './impero.ts'
 import type { CarModel, Family } from './models.ts'
+import { paintRig, type Paint } from './paint.ts'
 
 export const crusaderUrl = new URL('../cars/rubens/2010 Crusader/models/model.glb',import.meta.url).href
 export const scolaUrl = new URL('../cars/andretti/2022 Scola/models/model.glb',import.meta.url).href
@@ -44,13 +45,14 @@ export function outfit(body:Family['body'],group:T.Group) {
     const ends = body==='crusader'
       ? [new T.Vector3(-.509,.309,2.211),new T.Vector3(.509,.309,2.211)]
       : [new T.Vector3(-.36,.16,2.05)]
-    return {apply(_model:CarModel){},tips:()=>ends.map(end=>group.localToWorld(end.clone()))}
+    const spray = paintRig(group)
+    return {apply(_model:CarModel,paint:Paint){ spray(paint) },tips:()=>ends.map(end=>group.localToWorld(end.clone()))}
   }
   const exhaust = exhaustRig(group), dress = lookRig(group)
   return {
-    apply(model:CarModel) {
+    apply(model:CarModel,paint:Paint) {
       exhaust.fit(model.exhaust)
-      dress(model)
+      dress(model,paint)
     },
     tips:exhaust.tips
   }
