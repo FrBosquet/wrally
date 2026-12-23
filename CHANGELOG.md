@@ -1,4 +1,5 @@
-- 2026-12-23 Add the CTA Toscana and Fjordal A700 designs with drawings measured from their renders
+- 2026-12-23 Add the shared agent instructions for the changelog and player announcements
+- 2026-12-23 `3655a90` Add the CTA Toscana and Fjordal A700 designs with drawings measured from their renders
 - 2026-12-23 `6fb5d9e` Add a main menu with scenario, car and options before each run
 - 2026-12-23 `0a99a93` Add the Valle map with free roam, the La Cantera stage and a lap circuit
 - 2026-12-23 `55021a4` Rework the handling and add per-car driving aids, gear hold, clutch launches and exhaust afterfire
