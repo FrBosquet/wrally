@@ -1,0 +1,89 @@
+body:has(#home[open]) > :is(aside,section),
+body:has(#garage[open]) #home,
+body:has(#garage[open]) #stageBanner { visibility:hidden }
+#pauseMenu #backHome,body:has(#home[open]) #pauseMenu :is(#continue,#restart,#mainMenu,#toGarage,#pauseCar) { display:none }
+body:has(#home[open]) #pauseMenu #backHome { display:flex }
+#home {
+  --accent:#ff7848; --gutter:6vw;
+  position:fixed; inset:0; margin:0; padding:0; width:100%; height:100%; max-width:none; max-height:none;
+  color:#fff9ed; border:0; background:linear-gradient(90deg,#11151af0,#11151ad6 22%,transparent 55%);
+}
+#home::backdrop { background:none }
+#home[open] {
+  display:grid; grid-template-columns:clamp(280px,31vw,460px) 1fr;
+  grid-template-rows:auto 1fr auto; box-sizing:border-box; padding:0 var(--gutter) 6vh; column-gap:3vw;
+}
+#home header {
+  grid-column:1/-1; display:flex; align-items:center; justify-content:space-between;
+  padding:clamp(15px,4vh,50px) 0; border-bottom:1px solid #fff3;
+}
+.wordmark { font:italic 1000 clamp(26px,3vw,49px)/1 Arial; letter-spacing:-.06em; transform:skewX(-6deg) }
+.wordmark:before {
+  content:''; display:inline-block; width:.21em; height:.74em; transform:skewX(-17deg);
+  background:#ff5931; box-shadow:.3em 0 #ff5931,.6em 0 #ff5931; margin:0 .82em 0 .11em;
+}
+#home button { display:flex; align-items:center; gap:10px; font-size:16px }
+#home svg { width:1.35em; height:1.35em; stroke:currentColor; stroke-width:2; fill:none }
+#options { border:1px solid #fff5 }
+.setup { grid-column:1; grid-row:2/4; align-self:center; padding:24px 0 }
+#home h1 { margin:0 0 clamp(20px,4vh,52px); font:italic 900 clamp(34px,4.3vw,66px)/1 Arial; letter-spacing:-.055em }
+.setup label, #openGarage > span, #specs { font:700 11px/1.3 Arial; text-transform:uppercase; letter-spacing:.16em; color:#ffb98a }
+.setup label, #home #openGarage {
+  display:block; background:#272c32ed; border:1px solid #ffffff24; position:relative;
+  padding:15px 20px 0; margin-bottom:10px; cursor:pointer;
+}
+.setup label:hover, #home #openGarage:hover { background:#363c42 }
+.setup label:after {
+  content:''; position:absolute; right:22px; top:42%; width:8px; height:8px; border:solid white;
+  border-width:0 2px 2px 0; transform:rotate(45deg); pointer-events:none;
+}
+.setup select, #homeModel {
+  display:block; color:#fff9ed; text-transform:none;
+  font:italic 700 clamp(17px,1.56vw,26px)/1.2 Arial; letter-spacing:-.03em;
+}
+.setup select {
+  width:calc(100% + 40px); margin:-30px -20px 0; padding:36px 40px 15px 20px;
+  appearance:none; border:none; border-radius:0; background:transparent; cursor:pointer;
+}
+#home option { background:#24282c; color:#fff9ed }
+#home #openGarage { display:flex; justify-content:space-between; width:100%; text-align:left; padding-bottom:15px }
+#homeModel { margin-top:6px }
+#openGarage kbd { font:700 11px Arial; margin:0 }
+#openGarage[aria-busy=true] { opacity:.6; cursor:progress }
+#home #start {
+  margin-top:clamp(16px,3vh,44px); justify-content:space-between; width:100%;
+  background:#ff5e30; color:#131619; padding:16px 21px; font:italic 900 clamp(20px,1.8vw,28px)/1 Arial;
+}
+#home #start:hover { background:#ff8355 }
+#home :is(button,select):focus:not(:focus-visible) { outline:none }
+#home #start:focus-visible { outline-offset:4px }
+#preview { grid-column:2; grid-row:2; touch-action:none; cursor:grab; min-height:140px }
+#preview:active { cursor:grabbing }
+#specs { grid-column:2; display:flex; justify-content:center; gap:clamp(16px,4vw,80px); color:#dddada }
+#specs div { border-left:3px solid var(--accent); padding-left:12px }
+#specs output { display:block; color:#fff9ed; font:italic bold clamp(22px,2.4vw,40px)/1.1 Arial; letter-spacing:-.04em; margin-top:5px; text-transform:none }
+@media(max-height:630px) {
+  #home[open] { padding-bottom:3vh }
+  #home header { padding:10px 0 }
+  .setup { padding:14px 0 }
+  .setup label, #home #openGarage { padding-top:10px }
+  #home #openGarage { padding-bottom:11px }
+  .setup select { margin-top:-24px; padding-block:29px 11px }
+  #home h1 { margin-bottom:16px; font-size:32px }
+  #home #start { margin-top:9px; padding-block:10px }
+}
+@media(max-width:740px) {
+  #home[open] { grid-template: auto minmax(140px,1fr) auto auto / 100%; background:linear-gradient(0deg,#101318 30%,transparent 70%); padding-bottom:18px }
+  #home header { padding:14px 0 }
+  #home #options { font-size:14px; padding:8px 12px }
+  #preview { grid-column:1; grid-row:2 }
+  #specs { grid-column:1; grid-row:3; gap:0; justify-content:space-between; font-size:9px }
+  #specs div { padding-left:8px }
+  #specs output { font-size:19px }
+  .setup { grid-row:4; padding:22px 0 0 }
+  #home h1 { font-size:28px; margin-bottom:14px }
+  .setup label, #home #openGarage { padding-top:9px }
+  #home #openGarage { padding-bottom:10px }
+  .setup select { margin-top:-23px; padding-block:27px 10px }
+  #home #start { margin-top:10px; padding-block:12px }
+}

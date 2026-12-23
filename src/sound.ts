@@ -535,7 +535,12 @@ export function createMix(ctx:BaseAudioContext,wheelGrass:Simulation['wheelGrass
   flutter(gust.hz,.41,260)
   // Shut the door, crank the starter and let the engine voice in as it catches.
   // Returns when the sequence starts on the audio clock.
+  const starting = new Set<AudioBufferSourceNode>()
   function ignite(spec:Engine) {
+    // Switching cars while paused mid-start replaces both scheduled clips.
+    for(const source of starting) source.stop()
+    starting.clear()
+    running.gain.cancelScheduledValues(ctx.currentTime)
     const door = doorSlam(ctx.sampleRate), starter = starterCrank(ctx.sampleRate,spec.cylinders)
     const now = ctx.currentTime
     function at(pcm:Float32Array<ArrayBuffer>,delay:number,volume:number,bus:AudioNode) {
@@ -546,7 +551,11 @@ export function createMix(ctx:BaseAudioContext,wheelGrass:Simulation['wheelGrass
       level.gain.value = volume
       source.buffer = clip
       source.connect(level)
-      source.onended = ()=>level.disconnect()
+      starting.add(source)
+      source.onended = ()=>{
+        starting.delete(source)
+        level.disconnect()
+      }
       source.start(now+delay)
     }
     at(door,doorAt,DOOR,tyres)
@@ -640,15 +649,15 @@ export function drivingAudio(wheelGrass:Simulation['wheelGrass']) {
   const box = jukebox()
   let theme:HTMLAudioElement|undefined, themeLevel:GainNode|undefined, themeFilter:BiquadFilterNode|undefined, thinned = false
   // Whether the engine has caught, which is the theme's cue.
-  let cued = false
+  let cued = false, paused = false, sequence = 0
   function playTheme() {
     // Browsers may refuse until the next key press or click, which tries again.
-    if(cued && theme?.paused && !document.hidden) theme.play().catch(error => console.warn('Music unavailable',error))
+    if(cued && theme?.paused && !document.hidden && !paused) theme.play().catch(error => console.warn('Music unavailable',error))
   }
   // When the start sequence began on the audio clock.
   let ignited:number|undefined
   function unlock() {
-    if(!window.AudioContext) return
+    if(!window.AudioContext || paused || document.hidden) return
     if(!context) {
       context = new AudioContext()
       mix = createMix(context,wheelGrass)
@@ -675,16 +684,23 @@ export function drivingAudio(wheelGrass:Simulation['wheelGrass']) {
   window.addEventListener('keydown',unlock)
   window.addEventListener('pointerdown',unlock)
   window.addEventListener('pointerup',unlock)
-  document.addEventListener('visibilitychange',()=>{
-    if(document.hidden) {
+  function syncPlayback() {
+    if(document.hidden || paused) {
       theme?.pause()
       void context?.suspend()
     } else if(context) {
       void context.resume()
       playTheme()
     }
-  })
+  }
+  document.addEventListener('visibilitychange',syncPlayback)
   return {
+    // Freeze the same clock that drives the door, starter and music cue.
+    pauseStart(value:boolean) {
+      if(paused===value) return
+      paused = value
+      syncPlayback()
+    },
     get active() { return context?.state==='running' },
     // Thin the music out behind a menu and bring it back on track.
     thinMusic(value:boolean) {
@@ -716,6 +732,7 @@ export function drivingAudio(wheelGrass:Simulation['wheelGrass']) {
     // Play the start sequence. Call from a key press or click, which unlocks
     // audio. Resolves once it is playing, or soon after if it cannot be heard.
     async ignite(spec:Engine) {
+      const current = ++sequence
       ignited = undefined
       // Another start leaves the door and the starter in the clear, then cues the theme again.
       cued = false
@@ -728,7 +745,7 @@ export function drivingAudio(wheelGrass:Simulation['wheelGrass']) {
       if(!context || !mix || navigator.userActivation?.hasBeenActive===false) return
       const unlocked = Promise.all([context.resume(),mix.ready]).then(()=>true)
       const timeout = new Promise<boolean>(resolve=>setTimeout(()=>resolve(false),500))
-      if(await Promise.race([unlocked,timeout])) ignited = mix.ignite(spec)
+      if(await Promise.race([unlocked,timeout]) && current===sequence) ignited = mix.ignite(spec)
     },
     // The point of the start sequence now coming out of the speakers, in seconds.
     get heard() {

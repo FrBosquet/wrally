@@ -1,4 +1,5 @@
-- 2026-12-23 Add the Valle map with free roam, the La Cantera stage and a lap circuit
+- 2026-12-23 Add a main menu with scenario, car and options before each run
+- 2026-12-23 `0a99a93` Add the Valle map with free roam, the La Cantera stage and a lap circuit
 - 2026-12-23 `55021a4` Rework the handling and add per-car driving aids, gear hold, clutch launches and exhaust afterfire
 - 2026-12-23 `7c65900` Rename McMillan to Rubens, show brand logos and refresh the Impero export
 - 2026-12-23 `17ada01` Remove the superseded wrally-car-design and wrally-car-blender skills

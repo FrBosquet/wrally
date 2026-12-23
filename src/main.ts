@@ -25,7 +25,7 @@ import { createSettings } from './settings.ts'
 import { createRecordBook } from './record-book.ts'
 import { listenKeys } from './input.ts'
 import { renderQuality } from './render-quality.ts'
-import { scenarioFrom } from './scenarios.ts'
+import { chooseSession } from './home.ts'
 import { loadWorld, type World } from './world.ts'
 
 let mounted:{world:World,trails:ReturnType<typeof createTrails>}|undefined
@@ -60,8 +60,7 @@ function resize() {
 resize()
 window.addEventListener('resize',resize)
 
-// The garage module loads on demand (garageLoader below). Startup only needs its
-// dialog element, to know whether it is open. It opens on top of the pause menu.
+// The garage can open over either the main menu or the pause dialog.
 const pauseDialog = document.querySelector<HTMLDialogElement>('#pause')!
 const garageDialog = document.querySelector<HTMLDialogElement>('#garage')!
 const garageButton = document.querySelector<HTMLButtonElement>('#toGarage')!
@@ -97,21 +96,20 @@ const garage = garageLoader(async () => {
   return built
 },{
   busy(loading) {
+    document.querySelector('#openGarage')?.setAttribute('aria-busy',String(loading))
+    const notice = document.querySelector<HTMLElement>('#homeNotice')
+    if(notice && loading) notice.hidden = true
     garageButton.setAttribute('aria-busy',String(loading))
     if(loading) garageNotice.hidden = true
   },
   failed(error,opening) {
     console.error(error)
-    if(opening) garageNotice.hidden = false
+    if(opening) (document.querySelector<HTMLElement>('#homeNotice') ?? garageNotice).hidden = false
   }
 })
 settings.loadModel()
 const readPresses = padPresses()
-const selected = scenarioFrom(new URLSearchParams(location.search))
-document.body.classList.toggle('explore',selected.mode==='free')
-document.querySelector<HTMLElement>('#clearRecords')!.hidden = selected.world!=='coast'
-document.querySelector('#trackName')!.textContent = selected.name
-stage('Cargando '+selected.name,.5)
+const selected = await chooseSession(renderer,settings,garage,readPresses)
 await painted()
 const world = await loadWorld(scene,selected.world,selected.mode)
 setWorld(world)
@@ -150,13 +148,14 @@ const idle = start()
 // The car waits for the driver, then runs the start sequence before the
 // player gets the controls. `ignition` is the time since that sequence began.
 let phase:'waiting'|'starting'|'driving' = 'waiting', ignition = 0
+let sequence = 0
 export async function ignite() {
+  const current = ++sequence
   phase = 'waiting'
   ignition = 0
   await audio.ignite(settings.setup.engine).catch(error => console.warn('Start sounds unavailable',error))
-  phase = 'starting'
+  if(sequence===current) phase = 'starting'
 }
-export const padPressed = () => !!gamepad()?.buttons.some(button => button.pressed)
 // Put the car back on the road where it is, or on the grid for a new session.
 function place(restart:boolean) {
   if(restart) {
@@ -175,15 +174,17 @@ function place(restart:boolean) {
 function togglePause() {
   if(pauseDialog.open) pauseDialog.close()
   else pauseDialog.showModal()
+  if(phase!=='driving') audio.pauseStart(pauseDialog.open)
 }
 function toggleGarage() {
-  if(!garageDialog.open && !pauseDialog.open) pauseDialog.showModal()
+  if(!garageDialog.open && !pauseDialog.open) togglePause()
   garage.toggle()
 }
 function restart() {
   pauseDialog.close()
   place(true)
 }
+document.querySelector('#mainMenu')!.addEventListener('click',()=>location.reload())
 document.querySelector('#continue')!.addEventListener('click',togglePause)
 document.querySelector('#restart')!.addEventListener('click',restart)
 garageButton.addEventListener('click',toggleGarage)
@@ -197,8 +198,6 @@ garageDialog.addEventListener('close',() => {
 })
 const menu = () => garageDialog.open ? 'garage' : pauseDialog.open ? 'pause' : undefined
 const keys = listenKeys(menu, action => {
-  // Keys held during the start sequence still drive once it ends.
-  if(phase!=='driving') return
   if(action==='pause') togglePause()
   else if(action==='garage') toggleGarage()
   else if(action==='map') world.toggleMap?.()
@@ -207,15 +206,14 @@ const keys = listenKeys(menu, action => {
   }
   else if(action==='restart' && world.stage?.begin(car)) place(false)
   else place(action==='restart')
-})
+},()=>phase==='driving')
 // The button that accepts in a menu is the handbrake on track. It stays off
 // until it is released.
-let accepting = false
+let accepting = true
 function pressPad(press:MenuPress) {
-  if(phase!=='driving') return
   const open = menu()
   if(press==='start') {
-    if(!open && world.stage?.begin(car)) place(false)
+    if(!open && phase==='driving' && world.stage?.begin(car)) place(false)
     else if(open==='garage') toggleGarage()
     else togglePause()
   } else if(open) {
@@ -237,6 +235,7 @@ renderer.setAnimationLoop(time => {
   for(const press of readPresses(pad,time)) pressPad(press)
   const paused = menu()
   audio.thinMusic(!!paused)
+  audio.pauseStart(!!paused && phase!=='driving')
   quality.frame(time,!!paused)
   const elapsed = Math.min(.1,advance(time)/1000)
   pending += elapsed
@@ -247,7 +246,7 @@ renderer.setAnimationLoop(time => {
     flames.reset()
     rumble.stop()
     pending = 0
-    audio.update(idle,isPaved,undefined,setup.engine)
+    if(phase==='driving') audio.update(idle,isPaved,undefined,setup.engine)
     if(paused==='garage') garage.render(renderer)
     else {
       // The track stands still behind the menu, with any new surface.
@@ -314,7 +313,7 @@ renderer.setAnimationLoop(time => {
   // Where the camera sits around the car, from the previous frame.
   const ox = camera.position.x-car.x, oz = camera.position.z-car.z
   const reach = Math.hypot(ox,oz) || 1
-  // Stay silent behind the start prompt, even if a key already unlocked audio.
+  // Wait for the ignition sounds before feeding the engine voice.
   if(phase!=='waiting') audio.update(car,isPaved,contact,setup.engine,{
     behind:-forwardOf(ox,oz,car.yaw)/reach,
     side:lateralOf(ox,oz,car.yaw)/reach

@@ -40,3 +40,13 @@ test('menus swallow the driving keys, and the garage handles its own Escape',()=
   }
   assert.deepEqual(keyDown(key('Escape'),'garage'),{hold:false})
 })
+
+test('Escape works throughout ignition while track actions stay locked',()=>{
+  assert.deepEqual(keyDown(key('Escape'),undefined,false),{action:'pause',hold:false})
+  assert.deepEqual(keyDown(key('Escape'),'pause',false),{action:'pause',hold:false})
+  assert.deepEqual(keyDown(key('Escape'),'garage',false),{hold:false})
+  assert.equal(keyDown(key('KeyM'),'pause',false).action,'garage')
+  for(const code of ['KeyW','KeyR','Enter','KeyQ','KeyT','KeyB','KeyM']) {
+    assert.deepEqual(keyDown(key(code),undefined,false),{hold:true})
+  }
+})

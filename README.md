@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL Vite prints and press a key or click to start the engine. Choose the scenario with the URL:
+Open the URL Vite prints. In **Partida rápida**, select the scenario and use **Ir al garaje** or **M** to choose a car. Drag the preview to rotate it. **Opciones** uses the same settings as the pause menu, including the selected car’s driving aids. Choose **Arrancar** to load the selected world and start the engine. From pause, **Menú principal** ends the run and reloads the selector with the current scenario.
 
 | Scenario | URL preset | Driving |
 | --- | --- | --- |
@@ -80,7 +80,7 @@ Browsers stamp frames up to a millisecond early or late even when the display sh
 
 ## Pause menu
 
-Press **Esc**, or Start / Options on a gamepad, to pause. The menu holds every option (surface, graphics, sound, gamepad, driving aids and brakes), **Reiniciar** to start over at lap one, and **Ir al garaje**. The same press resumes. The race stands still behind the menu, the engine idles so the volume sliders can be heard, and the surface changes live. The start sequence cannot be paused.
+Press **Esc**, or Start / Options on a gamepad, to pause. The menu holds every option (surface, graphics, sound, gamepad, driving aids and brakes), **Reiniciar** to start over at lap one, and **Ir al garaje**. The same press resumes. The race stands still behind the menu, the engine idles so the volume sliders can be heard, and the surface changes live. During ignition, pausing freezes the door and the scheduled sounds together. Resume to continue from the same point.
 
 Leaving the pause or the garage with a different model on track restarts the race with the start sequence: the door shuts and the engine starts. This includes **Restablecer ajustes** when it changes the model. Going back to the same model resumes the lap.
 
@@ -174,7 +174,7 @@ Browser support, according to MDN's compatibility data in December 2026: Chrome,
 
 ## Instruments and saved preferences
 
-Browsers keep Web Audio locked until a click or a key press, so once the game has loaded the loading screen waits for one. Then the driver's door swings shut, the starter cranks, the engine catches and flares with a cough of vapour from the exhaust, and the player gets the controls 3.6 seconds later, with the engine at idle. The plume thins out as the engine warms up and breaks up with speed. [Ignition.ts](src/ignition.ts) holds the timing, the door swing and the synthesis of both sounds, and [steam.ts](src/steam.ts) draws the vapour. The picture follows what is leaving the speakers, so the door lands with its sound even through slow wireless headphones. The door sound follows **Ruedas e impactos** and the starter follows **Motor**. A gamepad button also starts the game, but it cannot unlock audio, so the sequence then plays in silence until a click or key press.
+A key press or click in the menu unlocks Web Audio. After **Arrancar**, the game loads the selected scenery. Then the driver's door swings shut, the starter cranks, the engine catches and flares with a cough of vapour from the exhaust, and the player gets the controls 3.6 seconds later, with the engine at idle. The plume thins out as the engine warms up and breaks up with speed. [Ignition.ts](src/ignition.ts) holds the timing, the door swing and the synthesis of both sounds, and [steam.ts](src/steam.ts) draws the vapour. The picture follows what is leaving the speakers, so the door lands with its sound even through slow wireless headphones. The door sound follows **Ruedas e impactos** and the starter follows **Motor**. Start on a gamepad also begins the session, but it cannot unlock audio, so the sequence then plays in silence until a click or key press.
 
 The jukebox picks a random song from [public/songs](public/songs) each time the game loads. The song comes in as the engine catches. When it ends, the next one in the list starts, and the last one leads back to the first. Changing the model starts the current song over with the engine. Behind the pause menu and the garage, a high-pass filter thins it out. The music pauses while the tab is hidden. Set its level with **Música**. It streams from the files and bypasses the mix of the car's sounds. [Jukebox.ts](src/jukebox.ts) lists the songs and [sound.ts](src/sound.ts) holds the cue. To add a song, put the file in the folder and its name in the list.
 

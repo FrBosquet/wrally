@@ -1,0 +1,171 @@
+import * as T from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { curve } from './engines.ts'
+import { brands, type CarModel } from './models.ts'
+import { scenarioFrom, scenarios, setScenario, type Scenario } from './scenarios.ts'
+import { keyDown } from './input.ts'
+import { gamepad } from './controls.ts'
+import { navigate, type padPresses } from './menu-pad.ts'
+import { showLoading, stage } from './loading.ts'
+import { body, scene } from './scene.ts'
+import type { createSettings } from './settings.ts'
+import type { garageLoader } from './garage-loader.ts'
+
+const element = (id:string)=>document.getElementById(id)!
+
+// Reuse the driver's actual car. Only build terrain once a scenario is confirmed.
+function showroom(renderer:T.WebGLRenderer) {
+  const area = element('preview')
+  const studio = new T.Scene()
+  const camera = new T.PerspectiveCamera(29,1,.1,80)
+  const room = new RoomEnvironment()
+  const generator = new T.PMREMGenerator(renderer)
+  const environment = generator.fromScene(room)
+  generator.dispose()
+  room.dispose()
+  studio.environment = environment.texture
+  studio.environmentIntensity = .75
+  const key = new T.DirectionalLight(0xffefd8,2.1)
+  key.position.set(-4,6,-3)
+  const rim = new T.DirectionalLight(0xb7dcff,2.3)
+  rim.position.set(3,5,4)
+  studio.add(body,key,rim,new T.HemisphereLight(0xfffaff,0x948b81,1))
+  const backdrop = document.createElement('canvas')
+  backdrop.width = backdrop.height = 512
+  const ctx = backdrop.getContext('2d')!
+  const texture = new T.CanvasTexture(backdrop)
+  texture.colorSpace = T.SRGBColorSpace
+  studio.background = texture
+  let angle = -2.13, last = 0, dirty = true
+  area.onpointerdown = e=>{
+    area.setPointerCapture(e.pointerId)
+    last = e.clientX
+  }
+  area.onpointermove = e=>{
+    if(!area.hasPointerCapture(e.pointerId)) return
+    angle += (e.clientX-last)*6/area.clientWidth
+    last = e.clientX
+    dirty = true
+  }
+  const invalidate = ()=>{ dirty = true }
+  window.addEventListener('resize',invalidate)
+  element('home').addEventListener('scroll',invalidate)
+  element('quality').addEventListener('change',invalidate)
+  element('pause').addEventListener('close',invalidate)
+  renderer.domElement.addEventListener('webglcontextrestored',invalidate)
+  function draw() {
+    if(!dirty) return
+    dirty = false
+    const {left,top,width,height} = area.getBoundingClientRect()
+    const x = left+width/2, y = top+height/2
+    const glow = ctx.createRadialGradient(512*x/innerWidth,512*y/innerHeight,0,512*x/innerWidth,512*y/innerHeight,340)
+    glow.addColorStop(0,'#939da3')
+    glow.addColorStop(.46,'#41494f')
+    glow.addColorStop(1,'#11151a')
+    ctx.fillStyle = glow
+    ctx.fillRect(0,0,512,512)
+    texture.needsUpdate = true
+    const distance = Math.max(5.8*innerHeight/height,11.3*innerHeight/width)
+    camera.position.set(Math.sin(angle)*distance,.75+.23*distance,Math.cos(angle)*distance)
+    camera.lookAt(0,.72,0)
+    camera.setViewOffset(innerWidth,innerHeight,innerWidth/2-x,innerHeight/2-y,innerWidth,innerHeight)
+    renderer.render(studio,camera)
+  }
+  function dispose() {
+    window.removeEventListener('resize',invalidate)
+    element('quality').removeEventListener('change',invalidate)
+    element('pause').removeEventListener('close',invalidate)
+    renderer.domElement.removeEventListener('webglcontextrestored',invalidate)
+    scene.add(body)
+    texture.dispose()
+    environment.dispose()
+  }
+  return {draw,dispose,invalidate}
+}
+
+export function chooseSession(renderer:T.WebGLRenderer,settings:ReturnType<typeof createSettings>,
+                              garage:ReturnType<typeof garageLoader<T.WebGLRenderer>>,readPresses:ReturnType<typeof padPresses>) {
+  const home = element('home') as HTMLDialogElement
+  const options = element('pause') as HTMLDialogElement
+  const catalog = element('garage') as HTMLDialogElement
+  const scenario = element('scenario') as HTMLSelectElement
+  const car = element('homeModel')
+  const preview = showroom(renderer)
+  const url = new URL(location.href)
+  let selected = scenarioFrom(url.searchParams)
+  for(const entry of scenarios) scenario.add(new Option(entry.label,entry.id))
+  function select(entry:Scenario) {
+    selected = entry
+    scenario.value = entry.id
+    document.body.classList.toggle('explore',entry.mode==='free')
+    element('clearRecords').hidden = entry.world!=='coast'
+    element('trackName').textContent = entry.name
+  }
+  select(selected)
+  scenario.onchange = ()=>select(scenarios[scenario.selectedIndex])
+  let shown:CarModel|undefined
+  function update(model:CarModel) {
+    if(shown===model) return
+    shown = model
+    const make = brands.find(brand=>brand.cars.some(family=>family.versions.includes(model)))!
+    car.textContent = make.name+' '+model.name
+    const figures = curve(model.engine)
+    element('power').textContent = figures.power+' CV'
+    element('torque').textContent = figures.torque+' Nm'
+    element('mass').textContent = model.chassis.mass.toLocaleString('es-ES',{useGrouping:true})+' kg'
+    preview.invalidate()
+  }
+  element('pauseTitle').textContent = 'Opciones'
+  element('options').onclick = ()=>{
+    if(garage.opening) garage.toggle()
+    options.showModal()
+  }
+  element('backHome').onclick = ()=>options.close()
+  element('openGarage').onclick = ()=>garage.toggle()
+  home.oncancel = e=>e.preventDefault()
+  function shortcut(e:KeyboardEvent) {
+    if(keyDown(e,'garage').action==='garage') {
+      e.preventDefault()
+      garage.toggle()
+    }
+  }
+  home.addEventListener('keydown',shortcut)
+  catalog.addEventListener('keydown',shortcut)
+  home.showModal()
+  showLoading(false)
+  return new Promise<Scenario>(resolve=>{
+    function begin() {
+      if(garage.opening) garage.toggle()
+      setScenario(url.searchParams,selected)
+      history.replaceState(history.state,'',url)
+      stage('Cargando '+selected.name,.5)
+      showLoading(true)
+      renderer.setAnimationLoop(null)
+      catalog.removeEventListener('keydown',shortcut)
+      home.close()
+      home.remove()
+      preview.dispose()
+      element('backHome').onclick = null
+      element('pauseTitle').textContent = 'Pausa'
+      for(const id of ['resume','catalogResume']) element(id).firstChild!.textContent = 'Volver a pista '
+      resolve(selected)
+    }
+    element('start').onclick = begin
+    renderer.setAnimationLoop(time=>{
+      const pad = gamepad()
+      for(const press of readPresses(pad,time)) {
+        const dialog = catalog.open ? catalog : options.open ? options : home
+        if(press==='start' && dialog===home) return begin()
+        if(press==='back' || press==='start') dialog.requestClose()
+        else navigate(dialog,press)
+        if(!home.open) return
+      }
+      element('pausePad').hidden = !pad
+      update(settings.model)
+      if(catalog.open) {
+        garage.render(renderer)
+        preview.invalidate()
+      } else preview.draw()
+    })
+  })
+}

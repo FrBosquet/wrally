@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wrally</title>
+  <link rel="stylesheet" href="/src/home.css">
   <style>
     body { margin:0; color:#fff9ed; font: bold 14px Arial,sans-serif; background:#262321 }
     canvas { display:block; cursor:grab; touch-action:none }
@@ -151,19 +152,16 @@
     #loading { position:fixed; inset:0; z-index:10; display:grid; place-content:center; justify-items:start; gap:14px; padding:0 8vw;
       background:radial-gradient(circle at 70% 30%,#3a3330,#1b1c1d 70%); transition:opacity .45s }
     #loading.done { opacity:0; pointer-events:none }
+    #loading:not(.done) { transition:none }
     #loading h1 { margin:0; font-style:italic; font-size:clamp(40px,8vw,96px); letter-spacing:-3px; line-height:1; border-left:8px solid #ff4624; padding-left:18px }
     #loading p { margin:0; font:italic bold 15px Arial,sans-serif; color:#fff9ed; min-height:1.2em }
     #loading .track { width:min(360px,70vw); height:6px; background:#ffffff26; overflow:hidden }
     #loadingBar { height:100%; background:#ff752d; transform:scaleX(.1); transform-origin:left; transition:transform .4s }
-    #loading.ready { cursor:pointer }
-    #loading.ready .track { visibility:hidden }
-    #loading.ready p { animation:ready 1.4s ease-in-out infinite alternate }
-    @keyframes ready { to { opacity:.45 } }
     #loading.failed .track { display:none }
     #loading small { max-width:min(520px,84vw); font:12px/1.4 monospace; color:#d5d4ce; overflow-wrap:anywhere }
     #loading button { background:#ff552b; color:#18191a }
     #loading button:hover { background:#ff7848 }
-    @media(prefers-reduced-motion:reduce) { #loading,#loadingBar { transition:none } #loading.ready p { animation:none } }
+    @media(prefers-reduced-motion:reduce) { #loading,#loadingBar { transition:none } }
   </style>
 </head>
 <body>
@@ -172,6 +170,35 @@
     <p id="loadingStage">Cargando…</p>
     <div class="track"><div id="loadingBar"></div></div>
   </div>
+  <dialog id="home" aria-labelledby="homeTitle">
+    <header>
+      <div class="wordmark">WRALLY</div>
+      <button id="options" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>
+        Opciones
+      </button>
+    </header>
+    <div id="preview" aria-hidden="true"></div>
+    <div class="setup">
+      <h1 id="homeTitle">Partida rápida</h1>
+      <label>Escenario
+        <select id="scenario"></select>
+      </label>
+      <button id="openGarage" type="button" aria-haspopup="dialog" aria-controls="garage" aria-keyshortcuts="M">
+        <span>Ir al garaje<span id="homeModel"></span></span>
+        <kbd>M</kbd>
+      </button>
+      <p id="homeNotice" role="alert" hidden>No se ha podido abrir el garaje. Vuelve a intentarlo.</p>
+      <button id="start" autofocus>Arrancar
+        <svg viewBox="0 0 28 24" aria-hidden="true"><path d="M2 12h23M15 3l10 9-10 9"/></svg>
+      </button>
+    </div>
+    <div id="specs" aria-live="polite">
+      <div>Potencia<output id="power"></output></div>
+      <div>Par máximo<output id="torque"></output></div>
+      <div>Peso<output id="mass"></output></div>
+    </div>
+  </dialog>
   <aside><b>WRALLY</b> <span id="trackName">Costa</span> · <span id="lap">Vuelta 1</span>
     <div id="trackStatus">
       <span id="gearHold" hidden>Marcha fija</span>
@@ -188,7 +215,7 @@
       <div class="catalogHead"><button id="catalogBack">‹ Marcas</button><span id="catalogMake"></span></div>
       <h1 id="catalogTitle">Marca</h1>
       <div id="cards" role="group" aria-labelledby="catalogTitle"></div>
-      <div class="catalogFoot"><span id="currentCar"></span><button id="catalogResume">Volver a pista <kbd>M</kbd></button></div>
+      <div class="catalogFoot"><span id="currentCar"></span><button id="catalogResume">Volver al menú <kbd>M</kbd></button></div>
     </div>
     <div id="bench">
       <header><h1>Versión</h1><button id="modelsBack">‹ Modelos</button></header>
@@ -202,7 +229,7 @@
         <figcaption>Plena carga · RPM × 1000</figcaption>
         <svg id="chart" viewBox="0 0 360 174" role="img" aria-label="Curvas de par en Nm y potencia en CV"></svg>
       </figure>
-      <footer><button id="resume">Volver a pista <kbd>M</kbd></button></footer>
+      <footer><button id="resume">Volver al menú <kbd>M</kbd></button></footer>
     </div>
     <div id="showroom"><div><span id="modelMake"></span><b id="modelName"></b><span id="modelDescription"></span></div><p>Arrastra para girar el coche</p></div>
   </dialog>
@@ -211,9 +238,11 @@
     <div id="pauseMenu">
       <h1 id="pauseTitle">Pausa</h1>
       <button id="continue" type="button" autofocus>Continuar <kbd>Esc</kbd></button>
+      <button id="backHome" type="button">Volver al menú <kbd>Esc</kbd></button>
       <button id="restart" type="button">Reiniciar</button>
       <button id="toGarage" type="button" aria-haspopup="dialog">Ir al garaje <kbd>M</kbd></button>
-      <p>Coche: <span id="currentModel"></span>. Si lo cambias, la carrera vuelve a empezar.</p>
+      <button id="mainMenu" type="button">Menú principal</button>
+      <p id="pauseCar">Coche: <span id="currentModel"></span>. Si lo cambias, la carrera vuelve a empezar.</p>
       <p id="garageNotice" role="alert" hidden>No se ha podido cargar el garaje. Vuelve a intentarlo.</p>
       <div id="controlsHelp">
         <h2>Controles en pista</h2>
