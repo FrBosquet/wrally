@@ -1,13 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readdirSync} from 'node:fs'
-import {jukebox,songs} from '../src/jukebox.ts'
+import {existsSync,readdirSync} from 'node:fs'
+import {jukebox,menuSong,songs} from '../src/jukebox.ts'
 
 const url = (song:string)=>'/songs/'+encodeURIComponent(song)
 
 test('the jukebox lists every song in the folder',()=>{
   const files = readdirSync(new URL('../public/songs',import.meta.url)).filter(name=>name.endsWith('.mp3'))
   assert.deepEqual([...songs].sort(),files.sort())
+})
+
+test('the menu song exists and stays out of the jukebox',()=>{
+  assert.ok(existsSync(new URL('../public'+menuSong,import.meta.url)))
+  assert.ok(!songs.some(song=>url(song)===menuSong))
 })
 
 test('any song can come first, and the rest follow in order and wrap around',()=>{

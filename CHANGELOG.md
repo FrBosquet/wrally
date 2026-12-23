@@ -1,4 +1,5 @@
-- 2026-12-23 Make the Valle roads editable in Blender as Bezier curves and validate the layout on export
+- 2026-12-23 Loop a song in the main menu and fade it out before the start sequence
+- 2026-12-23 `44a61eb` Make the Valle roads editable in Blender as Bezier curves and validate the layout on export
 - 2026-12-23 `f9361d5` Ignore Python bytecode caches
 - 2026-12-23 `38ae606` Make Fjordal a Swedish brand and make its logo legible on the garage cards
 - 2026-12-23 `9fc87b4` Split the car render skill, measure drawings from the renders and add the two-door coupe template with moving part checks

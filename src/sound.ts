@@ -5,7 +5,7 @@ import { gravel } from './vehicle.ts'
 import { engineVoice } from './engine-voice.ts'
 import { tyreVoice } from './tyre-voice.ts'
 import { catchAt, controlAt, crankAt, doorAt, doorSlam, ignitionGas, ignitionRpm, starterCrank } from './ignition.ts'
-import { jukebox } from './jukebox.ts'
+import { jukebox, menuSong } from './jukebox.ts'
 
 const unit = (v:number)=>Math.min(1,Math.max(0,v))
 // Levels for the wall impact, grind and marker post knock, relative to the tyre bus.
@@ -648,11 +648,16 @@ export function drivingAudio(wheelGrass:Simulation['wheelGrass']) {
   // decoded audio would hold some 70 MB.
   const box = jukebox()
   let theme:HTMLAudioElement|undefined, themeLevel:GainNode|undefined, themeFilter:BiquadFilterNode|undefined, thinned = false
+  // The song that loops in the main menu, with its own fade.
+  let menuTheme:HTMLAudioElement|undefined, menuLevel:GainNode|undefined, inMenu = false
   // Whether the engine has caught, which is the theme's cue.
   let cued = false, paused = false, sequence = 0
-  function playTheme() {
+  function playMusic() {
+    const song = inMenu ? menuTheme : cued ? theme : undefined
     // Browsers may refuse until the next key press or click, which tries again.
-    if(cued && theme?.paused && !document.hidden && !paused) theme.play().catch(error => console.warn('Music unavailable',error))
+    if(song?.paused && !document.hidden && !paused) song.play().catch(error => {
+      if(error.name!=='NotAllowedError') console.warn('Music unavailable',error)
+    })
   }
   // When the start sequence began on the audio clock.
   let ignited:number|undefined
@@ -668,7 +673,7 @@ export function drivingAudio(wheelGrass:Simulation['wheelGrass']) {
       theme.addEventListener('ended',()=>{
         box.next()
         theme!.src = box.url
-        playTheme()
+        playMusic()
       })
       // Past the mix, so its peaks do not push the engine into the ceiling.
       themeLevel = context.createGain()
@@ -677,9 +682,17 @@ export function drivingAudio(wheelGrass:Simulation['wheelGrass']) {
       themeFilter.type = 'highpass'
       themeFilter.frequency.value = thinned ? THIN : OPEN
       context.createMediaElementSource(theme).connect(themeFilter).connect(themeLevel).connect(context.destination)
+      if(inMenu) {
+        menuTheme = new Audio(menuSong)
+        menuTheme.loop = true
+        menuLevel = context.createGain()
+        menuLevel.gain.value = 0
+        menuLevel.gain.setTargetAtTime(1,context.currentTime,.3)
+        context.createMediaElementSource(menuTheme).connect(menuLevel).connect(themeLevel)
+      }
     }
     if(context.state!=='running') void context.resume()
-    playTheme()
+    playMusic()
   }
   window.addEventListener('keydown',unlock)
   window.addEventListener('pointerdown',unlock)
@@ -687,10 +700,11 @@ export function drivingAudio(wheelGrass:Simulation['wheelGrass']) {
   function syncPlayback() {
     if(document.hidden || paused) {
       theme?.pause()
+      menuTheme?.pause()
       void context?.suspend()
     } else if(context) {
       void context.resume()
-      playTheme()
+      playMusic()
     }
   }
   document.addEventListener('visibilitychange',syncPlayback)
@@ -702,6 +716,18 @@ export function drivingAudio(wheelGrass:Simulation['wheelGrass']) {
       syncPlayback()
     },
     get active() { return context?.state==='running' },
+    // Loop the menu song, or fade it out before the start sequence.
+    menuMusic(value:boolean) {
+      if(inMenu===value) return
+      inMenu = value
+      // Works without a click when the browser already trusts the page, as
+      // after coming back from the track. Otherwise the first one starts it.
+      if(value) return unlock()
+      if(!context || !menuTheme) return
+      menuLevel!.gain.cancelScheduledValues(context.currentTime)
+      menuLevel!.gain.setTargetAtTime(0,context.currentTime,.25)
+      setTimeout(()=>menuTheme!.pause(),1500)
+    },
     // Thin the music out behind a menu and bring it back on track.
     thinMusic(value:boolean) {
       if(thinned===value) return
@@ -721,7 +747,7 @@ export function drivingAudio(wheelGrass:Simulation['wheelGrass']) {
       const t = ignited===undefined ? controlAt : context.currentTime-ignited
       if(!cued && t>=catchAt) {
         cued = true
-        playTheme()
+        playMusic()
       }
       mix?.update(t<controlAt ? {...car,rpm:ignitionRpm(t),gas:ignitionGas(t)} : car,paved,contact,spec,view)
     },
