@@ -188,7 +188,9 @@ test('factory equipment is independent of surface',()=>{
     [false,0,0,false,.64,.20],
     [false,0,0,false,.62,.15],
     [true,.4,.25,true,.61,.12],
-    [true,.7,.6,true,.65,.16]
+    [true,.7,.6,true,.65,.16],
+    [true,.6,.45,true,.57,.10],
+    [true,.45,.3,true,.56,.08]
   ]
   for(const paved of [false,true]) {
     assert.deepEqual(models.map(model=>{
@@ -197,6 +199,64 @@ test('factory equipment is independent of surface',()=>{
       return [p.abs,p.tractionAssist,p.stabilityAssist,p.brakeAssist,p.brakeBias,p.shiftTime]
     }),expected)
   }
+})
+
+test('the Fjordal drives its rear wheels only and the 77S outruns the 77 and every other car on asphalt',()=>{
+  const [f77,f77s] = ['fjordal-77','fjordal-77s'].map(id=>defined(modelById(id)))
+  for(const model of [f77,f77s]) {
+    const setup = setupFor(model,true)
+    const c = drive(stationary(),.5,1,0,setup)
+    assert.equal(c.rearShare,1)
+    assert.ok(model.chassis.frontWeight<.5)
+  }
+  const time = (model:typeof base) => sprint(setupFor(model,true))
+  const rest = models.filter(model=>model!==f77 && model!==f77s).map(time)
+  assert.ok(time(f77s)<time(f77)-.3 && time(f77)<Math.min(...rest))
+})
+
+test('the Fjordal corners tighter and stops shorter than an Impero and does not spin on asphalt',()=>{
+  function rolling(setup:Setup,kmh:number) {
+    const v = kmh/3.6, omega = v/setup.wheelRadius
+    return {...stationary(),vz:-v,leftOmega:omega,rightOmega:omega,frontLeftOmega:omega,frontRightOmega:omega}
+  }
+  function stop(setup:Setup) {
+    const c = rolling(setup,100)
+    for(let i=0;i<8/dt && speed(c)>.3;i++) drive(c,dt,-1,0,setup)
+    return -c.z
+  }
+  const radius = (setup:Setup) => { const c = steadyCircle(setup,75,1); return speed(c)/c.turn }
+  for(const id of ['fjordal-77','fjordal-77s']) {
+    const model = defined(modelById(id)), road = setupFor(model,true), dirt = setupFor(model,false)
+    const plain = {...model,balance:undefined,brakeForce:undefined}
+    assert.ok(radius(road)<radius(setupFor(base,true))*.86,id)
+    assert.ok(radius(dirt)<radius(setupFor(plain,false))*.93,id)
+    assert.ok(stop(road)<35 && stop(setupFor(plain,true))>42,id)
+    for(const kmh of [60,100]) for(const throttle of [1,0,-1]) {
+      const c = rolling(road,kmh)
+      for(let i=0;i<3/dt && speed(c)>5;i++) {
+        drive(c,dt,throttle,1,road)
+        assert.ok(Math.abs(angle(c))<28,`${id} ${kmh} ${throttle}`)
+      }
+    }
+  }
+})
+
+test('on mixed roads each wheel takes the balance of the surface under it',()=>{
+  const model = defined(modelById('fjordal-77'))
+  const run = (paved:boolean,menu:boolean) => {
+    const setup = setupFor(model,menu), c = {...stationary(),vz:-20}
+    const wheels = {frontLeft:0,frontRight:0,rearLeft:0,rearRight:0,
+      paved:{frontLeft:paved,frontRight:paved,rearLeft:paved,rearRight:paved}}
+    for(let i=0;i<.5/dt;i++) integrate(c,{throttle:0,steer:1,slide:false},wheels,setup)
+    return c.turn
+  }
+  const flat = {...model,balance:undefined}
+  const c = {...stationary(),vz:-20}, setup = setupFor(flat,false)
+  const wheels = {frontLeft:0,frontRight:0,rearLeft:0,rearRight:0,
+    paved:{frontLeft:true,frontRight:true,rearLeft:true,rearRight:true}}
+  for(let i=0;i<.5/dt;i++) integrate(c,{throttle:0,steer:1,slide:false},wheels,setup)
+  assert.ok(run(true,false)>c.turn*1.08)
+  assert.ok(run(true,false)>run(false,false)*1.2)
 })
 
 test('the unassisted 2.0 can corner under power on gravel without losing the rear',()=>{

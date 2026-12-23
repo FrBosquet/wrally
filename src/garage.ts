@@ -24,9 +24,11 @@ function plot(engine:Engine) {
   element('nmRpm').textContent = rpm(data.torqueAtRpm)
   element('cvRpm').textContent = rpm(data.powerAtRpm)
   const x = (n:number)=>32+n*.0395
-  const y = (n:number)=>149-n*.343
+  // Engines above 400 Nm or CV need a taller scale.
+  const top = Math.max(data.torque,data.power)>400 ? 600 : 400
+  const y = (n:number)=>149-n*137.2/top
   let svg = ''
-  for(let n=0;n<=400;n+=100) {
+  for(let n=0;n<=top;n+=top/4) {
     svg += `<path d="M32 ${y(n)}H348" stroke="#424448"/><text x="24" y="${y(n)+4}" text-anchor="end">${n}</text>`
   }
   for(let n=0;n<=8;n++) {

@@ -6,7 +6,7 @@ import {engines} from '../src/engines.ts'
 import {Group} from 'three'
 import {outfit} from '../src/car-assets.ts'
 
-test('the catalogue covers both model folders and every version exactly once',()=>{
+test('the catalogue covers every model folder and every version exactly once',()=>{
   const files:string[] = []
   for(const brand of brands) for(const family of brand.cars) {
     const specs = new URL(`../cars/${brand.name.toLowerCase()}/${family.year} ${family.name}/specs/`, import.meta.url)
@@ -30,43 +30,51 @@ test('each version uses its engine and the 2.0 is the default',()=>{
     ['Impero 2.8',engines.i6],
     ['Impero RS',engines.turbo],
     ['Crusader RPV',engines.v6],
-    ['Scola 1.4T',engines.turbo14]
+    ['Scola 1.4T',engines.turbo14],
+    ['77',engines.v6tt],
+    ['77S',engines.v6tts]
   ])
   assert.equal(defaultModel.id,'impero-2.0')
   for(const model of models) assert.ok(model.description.length>20,model.id+' has a garage description')
 })
 
-test('only the Crusader has white analog dials and the RS and the Scola are digital',()=>{
+test('only the Crusader has white analog dials and the RS, the Scola and the Fjordal are digital',()=>{
   assert.deepEqual(models.map(model => [model.id,model.dashboard]),[
     ['impero-2.0','analog'],
     ['impero-2.8','analog'],
     ['impero-rs','digital'],
     ['crusader-rpv','analog-white'],
-    ['scola-1.4t','digital']
+    ['scola-1.4t','digital'],
+    ['fjordal-77','digital'],
+    ['fjordal-77s','digital']
   ])
 })
 
 test('only the Crusader RPV opts into the wheel torque meter',()=>{
   assert.deepEqual(models.filter(model=>model.torqueMeter).map(model=>model.id),['crusader-rpv'])
-  assert.deepEqual(models.filter(model=>model.gearbox==='automatic').map(model=>model.id),['crusader-rpv'])
+  assert.deepEqual(models.filter(model=>model.gearbox==='automatic').map(model=>model.id),['crusader-rpv','fjordal-77','fjordal-77s'])
 })
 
 test('each model has its own fixed exhaust',()=>{
   assert.deepEqual(models.map(({exhaust:{layout,diameter}}) => ({layout,diameter})),[
-    {layout:'left',diameter:114},{layout:'dual',diameter:100},{layout:'left',diameter:130},{layout:'dual',diameter:124},{layout:'left',diameter:90}
+    {layout:'left',diameter:114},{layout:'dual',diameter:100},{layout:'left',diameter:130},{layout:'dual',diameter:124},{layout:'left',diameter:90},
+    {layout:'dual',diameter:100},{layout:'dual',diameter:100}
   ])
 })
 
-test('the Scola vents only on the left behind the bumper and the Crusader keeps both tips',()=>{
+test('the Scola vents only on the left behind the bumper and the Crusader and the Fjordal keep both tips',()=>{
   const body = new Group()
   const tips = outfit('scola',body).tips()
   assert.equal(tips.length,1)
   assert.ok(tips[0].x<0 && tips[0].z>0)
-  assert.equal(outfit('crusader',body).tips().length,2)
+  for(const car of ['crusader','fjordal'] as const) {
+    const [left,right] = outfit(car,body).tips()
+    assert.ok(left.x<0 && right.x===-left.x)
+  }
 })
 
 test('only the RS has dirt tyres',()=>{
-  assert.deepEqual(models.map(model => model.tyres),['road','road','dirt','sport','road'])
+  assert.deepEqual(models.map(model => model.tyres),['road','road','dirt','sport','road','sport','sport'])
 })
 
 test('a spec with a missing, unknown or misspelt field is rejected',()=>{
@@ -78,6 +86,12 @@ test('a spec with a missing, unknown or misspelt field is rejected',()=>{
   assert.throws(()=>parseModel({...good,torqueMeter:'true'},'x.json'),/"torqueMeter"/)
   assert.equal(parseModel({...good,gearbox:undefined},'x.json').gearbox,'manual')
   assert.throws(()=>parseModel({...good,gearbox:'cvt'},'x.json'),/"gearbox"/)
+  const tune = {frontGrip:1.1,rearGrip:1.05,yawDamping:.7}
+  assert.deepEqual(parseModel({...good,balance:{gravel:tune,asphalt:tune}},'x.json').balance,{gravel:tune,asphalt:tune})
+  for(const patch of [{brakeForce:13},{balance:{asphalt:tune}},{balance:{gravel:tune,asphalt:tune,snow:tune}},
+    {balance:{gravel:tune,asphalt:{...tune,frontGrip:11}}}]) {
+    assert.throws(()=>parseModel({...good,...patch},'x.json'),/brakeForce|balance/)
+  }
   for(const patch of [{brakeBias:.9},{shiftTime:150},{assists:{abs:1}},{assists:{tractionControl:1.2}},
     {assists:{stabilityControl:-1}},{assists:{brakeAssist:'false'}},{assists:{autopilot:true}}]) {
     assert.throws(()=>parseModel({...good,...patch},'x.json'),/brakeBias|shiftTime|assists/)

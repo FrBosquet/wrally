@@ -5,6 +5,7 @@ import { paintRig, type Paint } from './paint.ts'
 
 export const crusaderUrl = new URL('../cars/rubens/2010 Crusader/models/model.glb',import.meta.url).href
 export const scolaUrl = new URL('../cars/andretti/2022 Scola/models/model.glb',import.meta.url).href
+export const fjordalUrl = new URL('../cars/fjordal/2026 77/models/model.glb',import.meta.url).href
 export type Bodies = Record<Family['body'],T.Group>
 
 // The Crusader export has both front doors in one node. Split the indexed
@@ -12,7 +13,11 @@ export type Bodies = Record<Family['body'],T.Group>
 export function doorControl(model:T.Group) {
   // Cars from the wrally-car-model skill export each door on its own hinge.
   const own = model.getObjectByName('Door_FL')
-  if(own) return (angle:number)=>{ own.rotation.y = -angle }
+  if(own) {
+    // An inclined hinge comes with the model, so the door swings up as it opens.
+    const axis = new T.Vector3(...(own.userData.axis as [number,number,number]|undefined ?? [0,-1,0]))
+    return (angle:number)=>{ own.quaternion.setFromAxisAngle(axis,angle) }
+  }
   const pair = model.getObjectByName('Door_F')
   if(!pair) return driverDoor(model)
   const hinge = new T.Group()
@@ -37,14 +42,17 @@ export function doorControl(model:T.Group) {
   return (angle:number)=>{ hinge.rotation.y = -angle }
 }
 
-// The Crusader already has its blue finish, sports wheels and two 124 mm
-// outlets baked into the export. Only the Impero has interchangeable parts.
+// Pipe ends of the cars whose finish and outlets are baked into the export.
+// The Scola vents just below the left side of the rear bumper, out of sight.
+const outlets:Record<Exclude<Family['body'],'impero'>,readonly [x:number,y:number,z:number][]> = {
+  crusader:[[-.509,.309,2.211],[.509,.309,2.211]],
+  scola:[[-.36,.16,2.05]],
+  fjordal:[[-.368,.31,2.15],[.368,.31,2.15]]
+}
+// Only the Impero has interchangeable parts.
 export function outfit(body:Family['body'],group:T.Group) {
   if(body!=='impero') {
-    // The Scola vents just below the left side of the rear bumper, out of sight.
-    const ends = body==='crusader'
-      ? [new T.Vector3(-.509,.309,2.211),new T.Vector3(.509,.309,2.211)]
-      : [new T.Vector3(-.36,.16,2.05)]
+    const ends = outlets[body].map(end=>new T.Vector3(...end))
     const spray = paintRig(group)
     return {apply(_model:CarModel,paint:Paint){ spray(paint) },tips:()=>ends.map(end=>group.localToWorld(end.clone()))}
   }

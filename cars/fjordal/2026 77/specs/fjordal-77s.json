@@ -1,0 +1,22 @@
+{
+  "id": "fjordal-77s",
+  "name": "77S",
+  "description": "El 77 con más presión de turbo, menos peso y una suspensión más firme. Las ayudas intervienen menos, así que dosifica el gas al salir de las curvas.",
+  "engine": "v6tts",
+  "exhaust": {"layout": "dual", "diameter": 100, "afterfire": 0.75},
+  "dashboard": "digital",
+  "gearbox": "automatic",
+  "brakeBias": 0.56,
+  "brakeForce": 1.35,
+  "balance": {
+    "asphalt": {"frontGrip": 1.18, "rearGrip": 1.18, "yawDamping": 0.95},
+    "gravel": {"frontGrip": 1.1, "rearGrip": 1.12, "yawDamping": 0.8}
+  },
+  "shiftTime": 0.08,
+  "assists": {"abs": true, "tractionControl": 0.45, "stabilityControl": 0.3, "brakeAssist": true},
+  "tyres": "sport",
+  "drive": "rwd",
+  "handling": {"wheelbase": 2.608, "track": 1.59, "wheelRadius": 0.342, "wheelInertia": 2.2, "steerRate": 7, "steerReturn": 15, "yawInertia": 1650},
+  "chassis": {"mass": 1290, "frontWeight": 0.42, "cgHeight": 0.42, "stiffness": 2.3, "damping": 2.05},
+  "look": {"paint": "plata-boreal", "paints": ["plata-boreal", "negro-basalto", "azul-glaciar"], "rims": "#8a6f53", "kit": []}
+}

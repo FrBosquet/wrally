@@ -1,0 +1,6 @@
+[
+  {"id": "liquen", "name": "Liquen", "color": "#56523c", "finish": "metallic"},
+  {"id": "plata-boreal", "name": "Plata Boreal", "color": "#a9adb1", "finish": "metallic"},
+  {"id": "negro-basalto", "name": "Negro Basalto", "color": "#17191b", "finish": "matte"},
+  {"id": "azul-glaciar", "name": "Azul Glaciar", "color": "#a3d0ea", "finish": "metallic"}
+]

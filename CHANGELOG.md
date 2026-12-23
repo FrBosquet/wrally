@@ -1,4 +1,5 @@
-- 2026-12-23 Add a paint picker with solid, metallic and matte finishes tinted at runtime from neutral textures
+- 2026-12-23 Add the Fjordal 77 and 77S with their paints, inclined doors, an active spoiler and per-car brake force and axle balance
+- 2026-12-23 `f16f92f` Add a paint picker with solid, metallic and matte finishes tinted at runtime from neutral textures
 - 2026-12-23 `e36efd1` Add the shared agent instructions for the changelog and player announcements
 - 2026-12-23 `3655a90` Add the CTA Toscana and Fjordal A700 designs with drawings measured from their renders
 - 2026-12-23 `6fb5d9e` Add a main menu with scenario, car and options before each run

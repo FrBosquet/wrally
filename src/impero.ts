@@ -4,6 +4,8 @@ import { gravel } from './vehicle.ts'
 import { inReverse, type Car } from './simulation.ts'
 import type { CarModel, KitPart } from './models.ts'
 import { paintRig, type Paint } from './paint.ts'
+import { activeSpoiler } from './spoiler.ts'
+import { forwardSpeed } from './frame.ts'
 
 export const imperoUrl = new URL('../cars/rubens/1986 Impero/models/impero.glb',import.meta.url).href
 export const axleCentre = gravel.wheelbase*(gravel.frontWeight-.5)
@@ -113,6 +115,29 @@ function tailLamps(model:T.Object3D) {
   const done = new Map<string,T.MeshStandardMaterial>()
   const brake = {value:new T.Color(0,0,0)}, reverse = {value:new T.Color(0,0,0)}
   const halos:{material:T.SpriteMaterial,peak:number}[] = []
+  // Plain red lenses have no texture to mask. The whole part lights with the brakes.
+  const plain = new Map<T.Material,T.MeshStandardMaterial>()
+  const rings:T.Sprite[] = []
+  model.traverse(part=>{
+    if(!(part instanceof T.Mesh) || !/^(stop|glow)$/.test(part.material.name)) return
+    const source = part.material as T.MeshStandardMaterial
+    const lens = plain.get(source) ?? source.clone()
+    plain.set(source,lens)
+    part.material = lens
+    if(source.name!=='glow' || typeof document==='undefined' || !part.geometry.getAttribute('uv')) return
+    const material = new T.SpriteMaterial({map:haloTexture(),color:0xff2a1a,blending:T.AdditiveBlending,
+      transparent:true,depthWrite:false,opacity:0})
+    for(const centre of lensCentres(part.geometry,Uint8ClampedArray.of(255,255,255,255),1,1,0)) {
+      const sprite = new T.Sprite(material)
+      sprite.name = 'BrakeHalo'
+      sprite.position.copy(centre).add(new T.Vector3(0,0,.06))
+      sprite.scale.setScalar(.42)
+      sprite.userData.lens = part
+      rings.push(sprite)
+    }
+  })
+  // Added after the walk, which would otherwise visit them too.
+  for(const sprite of rings) (sprite.userData.lens as T.Mesh).add(sprite)
   model.traverse(part=>{
     if(!(part instanceof T.Mesh) || !/^(Tail|taillight|taillight_panel)$/.test(part.material.name)) return
     const known = part.material.name
@@ -176,6 +201,8 @@ function tailLamps(model:T.Object3D) {
       brake.value.copy(brakeColour).multiplyScalar(brakeGlow*braking)
       reverse.value.copy(reverseColour).multiplyScalar(reverseGlow*reversing)
       halos.forEach(({material,peak},i)=>{ material.opacity = peak*(i%2 ? reversing : braking) })
+      for(const lens of plain.values()) lens.emissive.copy(brake.value)
+      for(const {material} of rings) material.opacity = .55*braking
       return {braking,reversing}
     }
   }
@@ -217,6 +244,7 @@ export function rigCar(model:T.Group,centre=axleCentre) {
   })
   sealGlass(model)
   const lamps = tailLamps(model)
+  const spoiler = activeSpoiler(model)
   const body = new T.Group()
   const sprung = new T.Group()
   sprung.position.set(0,.38,centre)
@@ -243,6 +271,7 @@ export function rigCar(model:T.Group,centre=axleCentre) {
   }
   function animate(car:Car,elapsed:number) {
     lamps.update(car.pressure,inReverse(car),elapsed)
+    spoiler?.(forwardSpeed(car),car.pressure,elapsed)
     sprung.rotation.set(car.pitch,0,car.roll)
     // The body rises as a crest unloads the springs and sinks on a landing.
     sprung.position.y = .38+Math.max(-.07,Math.min(.05,(1-car.load)*.05))

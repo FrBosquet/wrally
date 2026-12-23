@@ -1,0 +1,22 @@
+{
+  "id": "fjordal-77",
+  "name": "77",
+  "description": "Deportivo de motor central y tracción trasera. Las puertas abren hacia arriba y el alerón sale solo a más de 110 km/h o al frenar fuerte.",
+  "engine": "v6tt",
+  "exhaust": {"layout": "dual", "diameter": 100, "afterfire": 0.55},
+  "dashboard": "digital",
+  "gearbox": "automatic",
+  "brakeBias": 0.57,
+  "brakeForce": 1.3,
+  "balance": {
+    "asphalt": {"frontGrip": 1.16, "rearGrip": 1.16, "yawDamping": 0.8},
+    "gravel": {"frontGrip": 1.1, "rearGrip": 1.12, "yawDamping": 0.8}
+  },
+  "shiftTime": 0.1,
+  "assists": {"abs": true, "tractionControl": 0.6, "stabilityControl": 0.45, "brakeAssist": true},
+  "tyres": "sport",
+  "drive": "rwd",
+  "handling": {"wheelbase": 2.608, "track": 1.59, "wheelRadius": 0.342, "wheelInertia": 2.2, "steerRate": 7, "steerReturn": 15, "yawInertia": 1700},
+  "chassis": {"mass": 1340, "frontWeight": 0.42, "cgHeight": 0.43, "stiffness": 2, "damping": 1.8},
+  "look": {"paint": "liquen", "paints": ["liquen", "negro-basalto", "azul-glaciar"], "rims": "#8a6f53", "kit": []}
+}

@@ -1,15 +1,18 @@
 import { engines, layouts, type Engine, type EngineId, type Layout, type Pipes } from './engines.ts'
 import { transmissions, type Drive } from './transmissions.ts'
-import { tyres, type Equipment, type Chassis, type Handling, type TyreId } from './vehicle.ts'
+import { tyres, type Balance, type Equipment, type Chassis, type Handling, type Tune, type TyreId } from './vehicle.ts'
 import impero20 from '../cars/rubens/1986 Impero/specs/impero-2.0.json' with { type: 'json' }
 import impero28 from '../cars/rubens/1986 Impero/specs/impero-2.8.json' with { type: 'json' }
 import imperoRs from '../cars/rubens/1986 Impero/specs/impero-rs.json' with { type: 'json' }
 
 import crusaderRpv from '../cars/rubens/2010 Crusader/specs/crusader-rpv.json' with { type: 'json' }
 import scola from '../cars/andretti/2022 Scola/specs/scola-1.4t.json' with { type: 'json' }
+import fjordal77 from '../cars/fjordal/2026 77/specs/fjordal-77.json' with { type: 'json' }
+import fjordal77s from '../cars/fjordal/2026 77/specs/fjordal-77s.json' with { type: 'json' }
 import imperoPaints from '../cars/rubens/1986 Impero/specs/paints.json' with { type: 'json' }
 import crusaderPaints from '../cars/rubens/2010 Crusader/specs/paints.json' with { type: 'json' }
 import scolaPaints from '../cars/andretti/2022 Scola/specs/paints.json' with { type: 'json' }
+import fjordalPaints from '../cars/fjordal/2026 77/specs/paints.json' with { type: 'json' }
 import { finishes, type Paint } from './paint.ts'
 
 const dashboards = ['analog','digital','analog-white'] as const
@@ -62,7 +65,7 @@ export type ModelSpec = Equipment & {
 // A model with its engine resolved.
 export type CarModel = Omit<ModelSpec,'engine'|'gearbox'> & {engine:Engine, gearbox:Gearbox}
 
-const fields = ['id','name','description','engine','exhaust','dashboard','torqueMeter','gearbox','tyres','chassis','look','drive','handling','brakeBias','shiftTime','assists'] as const
+const fields = ['id','name','description','engine','exhaust','dashboard','torqueMeter','gearbox','tyres','chassis','look','drive','handling','brakeBias','brakeForce','balance','shiftTime','assists'] as const
 // Accepted ranges, wide enough for any road car but not for a slipped decimal point.
 const chassisRanges:Record<keyof Chassis,readonly [min:number,max:number]> = {
   mass:[600,2000], frontWeight:[.35,.65], cgHeight:[.3,.8], stiffness:[.4,2.5], damping:[.4,2.5]
@@ -97,6 +100,15 @@ function parseNumbers<K extends string>(raw:unknown, field:string, ranges:Record
     if(typeof value!=='number' || !(value>=min && value<=max)) fail(`"${field}.${key}" must be a number from ${min} to ${max}`)
   }
   return values as Record<K,number>
+}
+// Multiples of the baseline car, close enough to it that no typo can pass as a tune.
+const tuneRanges:Record<keyof Tune,readonly [number,number]> = {frontGrip:[.8,1.3], rearGrip:[.8,1.3], yawDamping:[.3,1.5]}
+function parseBalance(raw:unknown, fail:(problem:string)=>never):Balance|undefined {
+  if(raw===undefined) return
+  if(!raw || typeof raw!=='object' || Array.isArray(raw)) return fail('"balance" must be an object')
+  const {gravel,asphalt,...rest} = raw as Record<string,unknown>
+  for(const key of Object.keys(rest)) fail(`unknown field "balance.${key}"`)
+  return {gravel:parseNumbers(gravel,'balance.gravel',tuneRanges,fail),asphalt:parseNumbers(asphalt,'balance.asphalt',tuneRanges,fail)}
 }
 const lookFields = ['paint','paints','rims','kit'] as const
 
@@ -147,6 +159,8 @@ function parseEquipment(spec:Record<string,unknown>, fail:(problem:string)=>neve
   }
   const equipment:Equipment = {
     brakeBias:number(spec.brakeBias,'brakeBias',.5,.8),
+    brakeForce:number(spec.brakeForce,'brakeForce',.6,1.6),
+    balance:parseBalance(spec.balance,fail),
     shiftTime:number(spec.shiftTime,'shiftTime',.05,.4)
   }
   const raw = spec.assists
@@ -230,10 +244,12 @@ export const models = parseModels([
   ['impero-2.8.json',impero28],
   ['impero-rs.json',imperoRs],
   ['crusader-rpv.json',crusaderRpv],
-  ['scola-1.4t.json',scola]
+  ['scola-1.4t.json',scola],
+  ['fjordal-77.json',fjordal77],
+  ['fjordal-77s.json',fjordal77s]
 ])
 
-export type Family = {body:'impero'|'crusader'|'scola',name:string,year:number,versions:readonly CarModel[],paints:readonly Paint[]}
+export type Family = {body:'impero'|'crusader'|'scola'|'fjordal',name:string,year:number,versions:readonly CarModel[],paints:readonly Paint[]}
 type Brand = {name:string,country:string,logo:string,cars:readonly Family[]}
 export const brands:readonly Brand[] = [{
   name:'Rubens', country:'Reino Unido', logo:new URL('../brands/rubens/logo.webp',import.meta.url).href,
@@ -244,6 +260,9 @@ export const brands:readonly Brand[] = [{
 },{
   name:'Andretti', country:'Italia', logo:new URL('../brands/andretti/logo.webp',import.meta.url).href,
   cars:[{body:'scola',name:'Scola',year:2022,versions:models.filter(m=>m.id.startsWith('scola-')),paints:parsePaints(scolaPaints,'Scola')}]
+},{
+  name:'Fjordal', country:'Noruega', logo:new URL('../brands/fjordal/logo.webp',import.meta.url).href,
+  cars:[{body:'fjordal',name:'77',year:2026,versions:models.filter(m=>m.id.startsWith('fjordal-')),paints:parsePaints(fjordalPaints,'77')}]
 }]
 export function familyOf(model:CarModel) {
   return brands.flatMap(brand=>brand.cars).find(car=>car.versions.includes(model))!

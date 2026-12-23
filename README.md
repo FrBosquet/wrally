@@ -110,10 +110,17 @@ Choose **Ir al garaje** in the pause menu, or press **M** on track, to choose a 
 | Impero RS | 2.0 I4 Turbo | 276 Nm | 204 CV | 1,090 kg | Dirt | Left, 130 mm | Digital | Cream, flares, spoiler, red mudflaps and roll cage |
 | Crusader RPV | 3.2 V6 | 349 Nm | 300 CV | 1,500 kg | Sport | Both sides, 124 mm | White analog | Blue with silver rims |
 | Scola 1.4T | 1.4 I4 Turbo | 200 Nm | 130 CV | 1,250 kg | Road | Hidden left, 90 mm | Digital | Electric blue with silver rims |
+| Fjordal 77 | 2.4 V6 Biturbo | 450 Nm | 370 CV | 1,340 kg | Sport | Both sides, 100 mm | Digital | Olive with bronze rims |
+| Fjordal 77S | 2.4 V6 Biturbo S | 500 Nm | 430 CV | 1,290 kg | Sport | Both sides, 100 mm | Digital | Silver with bronze rims |
 
 The [2010 Crusader RPV](cars/rubens/2010%20Crusader/specs/crusader-rpv.json) uses its own GLB. Its on-demand AWD starts with all torque at the front. The rear clutch progressively engages from 6% to 18% front wheel slip, up to half of the total drive torque. The optional `handling` block sets axle geometry, wheel radius and inertia, yaw inertia and steering rates. Sports tyres use 1.41 grip on asphalt and 0.78 on gravel.
 
 The [2022 Andretti Scola](cars/andretti/2022%20Scola/specs/scola-1.4t.json) also has its own GLB. It is front-wheel drive: power pulls it straight, so it needs the handbrake to hold a slide.
+
+The 2026 Fjordal 77 and [77S](cars/fjordal/2026%2077/specs/fjordal-77s.json) share a GLB. The engine sits behind the seats and drives the rear wheels, with 42% of the weight in front. The 77S has more boost, 50 kg less and weaker driving aids. Two moving parts read their travel from the extras of the GLB nodes:
+
+- `Door_FL` and `Door_FR` carry the `axis` of an inclined hinge, so they swing up and outwards. Doors without it turn about a vertical hinge.
+- `Spoiler` carries its `lift` in metres and its `tilt` in radians. [spoiler.ts](src/spoiler.ts) raises it above 110 km/h and stows it below 80 km/h. It also rises when the brake pressure passes 55% above 50 km/h, and stays up for 1.2 s after that. It is visual and does not change the simulated downforce.
 
 ### Transmission profiles
 
@@ -131,15 +138,17 @@ Tyres decide where each car is quick. Road tyres have the full 1.28 grip on asph
 
 | Model | Gravel | Asphalt |
 | --- | ---: | ---: |
-| Impero 2.0 | 10.2 s | 7.8 s |
-| Impero 2.8 | 10.6 s | 6.5 s |
-| Impero RS | 7.0 s | 6.6 s |
-| Crusader RPV | 8.2 s | 5.4 s |
-| Scola 1.4T | 10.9 s | 9.5 s |
+| Impero 2.0 | 9.5 s | 7.8 s |
+| Impero 2.8 | 8.8 s | 6.1 s |
+| Impero RS | 6.3 s | 6.1 s |
+| Crusader RPV | 5.8 s | 5.1 s |
+| Scola 1.4T | 10.5 s | 9.6 s |
+| Fjordal 77 | 5.5 s | 3.9 s |
+| Fjordal 77S | 5.4 s | 3.4 s |
 
 ### Paint
 
-Each car lists its paints in `specs/paints.json`, with an `id`, a Spanish `name`, a `color` and a `finish` of `solid`, `metallic` or `matte`. A version names its factory paint by `id` in `look.paint`. It comes in the whole range unless `look.paints` lists its own: the Impero RS has two paints and the other versions share five. [paint.ts](src/paint.ts) defines the finishes and tints the car in the shader, so changing the paint only updates uniforms.
+Each car lists its paints in `specs/paints.json`, with an `id`, a Spanish `name`, a `color` and a `finish` of `solid`, `metallic` or `matte`. A version names its factory paint by `id` in `look.paint`. It comes in the whole range unless `look.paints` lists its own: the Impero RS has two paints and the other versions share five. Liquen is only for the Fjordal 77 and Plata Boreal only for the 77S. [paint.ts](src/paint.ts) defines the finishes and tints the car in the shader, so changing the paint only updates uniforms.
 
 The GLBs hold untinted paint. [car_paint.py](scripts/car_paint.py) marks each painted material with `extras.paint`, the linear colour of plain paint in its texture. Where lamps, grilles or trim share that texture, it stores a mask in the red channel of the metallic-roughness texture. It reads the list of materials from `models/paint.json` and runs at the end of every car export. To run it by hand, with `BLENDER` set to the Blender executable:
 
@@ -167,7 +176,9 @@ The Impero's red tail lenses light up when service brake pressure passes 5%. The
 
 Press a button on a standard-mapped gamepad with the game tab focused. Use the left stick to steer, RT/R2 for throttle, LT/L2 for proportional braking and reverse, and A/cross for the handbrake. Hold A/cross and use RT/R2 to rev with the clutch open, including during a stage countdown. Release A/cross to launch. Hold L1/LB to prevent automatic upshifts and downshifts. After stopping, release LT/L2 fully and squeeze again to reverse. Keyboard controls remain available. Trigger input skips the keyboard ramp and respects the same corner pressure ceiling.
 
-The optional `assists` object accepts `abs` and `brakeAssist` booleans and `tractionControl` and `stabilityControl` strengths from 0 to 1. Missing or zero values mean the system is absent. All Impero versions have no electronic aids. The Crusader RPV and Scola let the driver toggle their fitted systems independently. Switches are saved per model across surfaces. **Restablecer ajustes** restores all factory settings.
+Two more optional fields set how a car stops and turns. `brakeForce` is the total brake force as a fraction of the car's weight (0.6–1.6, default 0.92). `balance` holds an `asphalt` and a `gravel` object with three multiples of the baseline car: `frontGrip`, `rearGrip` (0.8–1.3) and `yawDamping` (0.3–1.5), the resistance to rotation. Each wheel follows the surface under it. Only the Fjordal versions set them. On asphalt the 77 holds a 30 m radius at 80 km/h, against 38 m for the Impero 2.0, and stops from 100 km/h in 33 m instead of 44 m.
+
+The optional `assists` object accepts `abs` and `brakeAssist` booleans and `tractionControl` and `stabilityControl` strengths from 0 to 1. Missing or zero values mean the system is absent. All Impero versions have no electronic aids. The Crusader RPV, the Scola and the Fjordal let the driver toggle their fitted systems independently. Switches are saved per model across surfaces. **Restablecer ajustes** restores all factory settings.
 
 ### Vibration
 
@@ -192,7 +203,7 @@ The jukebox picks a random song from [public/songs](public/songs) each time the 
 
 The synthesized engine fires one pressure pulse per cylinder through a header pipe and muffler chamber, so idle stays uneven and the six runs smoother than the fours. At low revs, gas bouncing back up the header adds a gurgle between firings. At high revs, the upper firing harmonics open into a scream. The engine grows louder with revs while its low shelf thins out. Upshifts cut the ignition for up to 50 ms as the clutch opens, then the engine runs on without load while the revs fall, each gear lands with a heavy steel knock, a hot engine can pop on a lift, and the limiter skips firings. Downshifts blip the throttle and the airbox adds an induction roar under load. Straight-cut gears whine with the selected pair. The turbo whistles and rushes air as boost builds, and vents through a blow-off valve when the throttle closes on boost. Wind noise grows with the square of speed. When the camera orbits to the front, the exhaust drops and dulls, the intake grows and the outlet side mirrors. Each contact contributes to rolling noise, loose gravel or tyre squeal. On gravel, stones crack under the tread and hit the wheel arches over a low rumble. On grass the stones fall silent: blades swish against the tyres even when rolling, and a sliding tyre tears out sods that land as dull low thuds. The shoulder blends both with the share of wheels off the road. On asphalt, the rubber sticks and slips, so the squeal is a rough screech with random pitch and level chatter. Contact speed into a wall or boulder controls impact strength, while speed along it controls scraping. An impact is a heavy body thump, a short run of crunching panels and some debris; soft taps stay dull. Scraping grinds in rough grains over a low rumble. Knocking over a marker post plays a hollow plastic snap and rattle, louder and brighter with closing speed. Set **Motor**, **Ruedas e impactos** and **Música** independently under **Sonido**. Set all three to zero to mute the game.
 
-The Impero 2.0 and 2.8 have dark analog dials. The Crusader has white analog dials and the RS uses a digital readout. The left analog dial shows thousands of rpm and the right dial shows km/h. Both layouts include gear, brake pressure and ABS status. The pause menu lists the driving controls. Manual cars show the gear lever from above, to the left of the tachometer. It waits in neutral during the ignition, then goes into first. It moves through the H for the model's `shiftTime` and the engaged gear lights up; a spec with `"gearbox": "automatic"`, like the Crusader's, hides it. A hand fades in over the knob, opens its fingers and eases back while the driver holds the gear, and the knob loses the white rim that marks it as gripped. The Crusader's transmission diagram in the lower left matches the instrument colours and shows each wheel’s share of total drive torque, with the front axle at the top. It includes the rear differential transfer and clears when the drivetrain delivers less than 1 Nm in either direction. IndexedDB stores the surface, audio levels, vibration strength, driving aids and brake settings per browser origin in the wrally database. If storage is unavailable, the controls still work for the current page.
+The Impero 2.0 and 2.8 have dark analog dials. The Crusader has white analog dials and the RS, the Scola and the Fjordal use a digital readout. The left analog dial shows thousands of rpm and the right dial shows km/h. Both layouts include gear, brake pressure and ABS status. The pause menu lists the driving controls. Manual cars show the gear lever from above, to the left of the tachometer. It waits in neutral during the ignition, then goes into first. It moves through the H for the model's `shiftTime` and the engaged gear lights up; a spec with `"gearbox": "automatic"`, like the Crusader's or the Fjordal's, hides it. A hand fades in over the knob, opens its fingers and eases back while the driver holds the gear, and the knob loses the white rim that marks it as gripped. The Crusader's transmission diagram in the lower left matches the instrument colours and shows each wheel’s share of total drive torque, with the front axle at the top. It includes the rear differential transfer and clears when the drivetrain delivers less than 1 Nm in either direction. IndexedDB stores the surface, audio levels, vibration strength, driving aids and brake settings per browser origin in the wrally database. If storage is unavailable, the controls still work for the current page.
 
 ### Saved preferences format
 

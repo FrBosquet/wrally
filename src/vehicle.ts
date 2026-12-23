@@ -82,7 +82,11 @@ export const asphalt = {
   ...gravel, lateralGrip: 1, surfaceGrip: 1.28, frontResponse: 12, rearResponse: 18,
   cornerDamping: .56, lockDamping: 4.2
 }
-export type Setup = typeof gravel & {compound?:TyreId}
+export type Setup = typeof gravel & {compound?:TyreId, balance?:Balance, paved?:boolean}
+// How a car's axles and rotation differ from the baseline on each surface, as multiples.
+// More front than rear grip turns in harder. Less yaw damping lets the car rotate sooner.
+export type Tune = {frontGrip:number, rearGrip:number, yawDamping:number}
+export type Balance = Record<'gravel'|'asphalt',Tune>
 export type Handling = Pick<Setup,'wheelbase'|'track'|'wheelRadius'|'wheelInertia'|'steerRate'|'steerReturn'|'yawInertia'>
 
 // Tyre compounds on each surface. The baseline car has the right tyre for either
@@ -108,6 +112,9 @@ export type TyreId = keyof typeof tyres
 
 export type Equipment = {
   brakeBias?:number
+  // Total service brake force as a fraction of the car's weight. The tyres cap what reaches the road.
+  brakeForce?:number
+  balance?:Balance
   shiftTime?:number
   assists?:{abs?:boolean, brakeAssist?:boolean, tractionControl?:number, stabilityControl?:number}
 }
@@ -131,6 +138,7 @@ export function setupFor(model:Equipment & {engine:Engine,chassis:Chassis,tyres:
     rollStiffness:base.rollStiffness*stiffness, pitchStiffness:base.pitchStiffness*stiffness, diveStiffness:base.diveStiffness*stiffness,
     rollDamping:base.rollDamping*damping, pitchDamping:base.pitchDamping*damping, diveDamping:base.diveDamping*damping,
     drive:model.drive ?? base.drive, ...model.handling,
+    paved, balance:model.balance, brakeForce:model.brakeForce ?? base.brakeForce,
     brakeBias:model.brakeBias ?? base.brakeBias, shiftTime:model.shiftTime ?? base.shiftTime,
     abs:model.assists?.abs ?? false, brakeAssist:model.assists?.brakeAssist ?? false,
     tractionAssist:model.assists?.tractionControl ?? 0, stabilityAssist:model.assists?.stabilityControl ?? 0,
@@ -380,9 +388,13 @@ export function integrate(c:State, input:Input, wheelGrass=noGrass, p:Setup=grav
     if(!p.compound) return mixed[wheel] ? asphalt : gravel
     return tyres[p.compound][mixed[wheel] ? 'asphalt' : 'gravel']
   }
+  function tune(wheel:Wheel,key:keyof Tune) {
+    return p.balance?.[(mixed ? mixed[wheel] : p.paved) ? 'asphalt' : 'gravel'][key] ?? 1
+  }
   function grip(wheel:Wheel) {
     const fit = fitAt(wheel)
-    return fit.surfaceGrip-(fit.surfaceGrip-fit.grassGrip)*wheelGrass[wheel]
+    const road = fit.surfaceGrip*tune(wheel,wheel.startsWith('front') ? 'frontGrip' : 'rearGrip')
+    return road-(road-fit.grassGrip)*wheelGrass[wheel]
   }
   const power = engine(c,u,p,input)
   c.absActive = false
@@ -484,7 +496,8 @@ export function integrate(c:State, input:Input, wheelGrass=noGrass, p:Setup=grav
     (mixed.rearLeft ? 1-wheelGrass.rearLeft : 0)+(mixed.rearRight ? 1-wheelGrass.rearRight : 0))/4
     : p[dampingKey]*(1-grass)
   // Sliding tyres resist rotation less. Keep stability control separate.
-  const yawDrag = (p.yawDamping+surfaceDamping)*(1-.45*slow*(1-grass))*(1-p.spinDampingLoss*rear.sliding)
+  const loose = (tune('frontLeft','yawDamping')+tune('frontRight','yawDamping')+tune('rearLeft','yawDamping')+tune('rearRight','yawDamping'))/4
+  const yawDrag = loose*(p.yawDamping+surfaceDamping)*(1-.45*slow*(1-grass))*(1-p.spinDampingLoss*rear.sliding)
   const damping = yawDrag+p.stabilityAssist*p.recoveryDamping*(c.turn*slip<0 ? recovery : rebound)
   c.turn += dt*((frontArm*side-rearArm*rear.y+rear.moment+frontMoment)/p.yawInertia-damping*c.turn)
   c.yaw += dt*c.turn

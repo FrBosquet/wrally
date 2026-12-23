@@ -6,7 +6,7 @@ import type {WebGLProgramParametersWithUniforms,WebGLRenderer} from 'three'
 import {brands,familyOf,modelById,models,paintOf,paintsOf,parsePaints} from '../src/models.ts'
 import {paintRig,surfaces} from '../src/paint.ts'
 import {imperoUrl} from '../src/impero.ts'
-import {crusaderUrl,scolaUrl} from '../src/car-assets.ts'
+import {crusaderUrl,fjordalUrl,scolaUrl} from '../src/car-assets.ts'
 import {defined,stub} from './helpers.ts'
 
 type Marked = {name:string,extras?:{paint?:number[]},pbrMetallicRoughness:{metallicRoughnessTexture?:{index:number}}}
@@ -33,6 +33,14 @@ test('the Impero RS keeps its own two paints and the road versions share theirs'
   assert.equal(paintOf(defined(modelById('impero-2.8')),'amarillo-solar').id,'verde-condado')
 })
 
+test('the Fjordal 77 and 77S each have a paint of their own, listed first, and share the rest',()=>{
+  const ids = (id:string)=>paintsOf(defined(modelById(id))).map(paint=>paint.id)
+  assert.deepEqual(ids('fjordal-77'),['liquen','negro-basalto','azul-glaciar'])
+  assert.deepEqual(ids('fjordal-77s'),['plata-boreal','negro-basalto','azul-glaciar'])
+  assert.equal(paintOf(defined(modelById('fjordal-77'))).id,'liquen')
+  assert.equal(paintOf(defined(modelById('fjordal-77s')),'liquen').id,'plata-boreal')
+})
+
 test('a paint with a missing, unknown or repeated field is rejected',()=>{
   const good = {id:'rojo',name:'Rojo',color:'#a8141a',finish:'solid'}
   assert.deepEqual(parsePaints([good],'x'),[good])
@@ -45,7 +53,7 @@ test('a paint with a missing, unknown or repeated field is rejected',()=>{
 test('every export marks its paint and keeps a mask where trim shares the texture',()=>{
   // Textures that hold a grille, glass, a handle or a lamp opening besides paint.
   const mixed = {[imperoUrl]:['DoorPaint'],[crusaderUrl]:['FrontPaint','RearPaint','valance'],
-    [scolaUrl]:['front','rear','side']}
+    [scolaUrl]:['front','rear','side'],[fjordalUrl]:['front','rear','side','top']}
   for(const [url,names] of Object.entries(mixed)) {
     const bytes = readFileSync(new URL(url))
     const {materials} = JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12))) as {materials:Marked[]}

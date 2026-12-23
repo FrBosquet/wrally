@@ -1,4 +1,4 @@
-export type EngineId = 'i4'|'i6'|'turbo'|'v6'|'turbo14'
+export type EngineId = 'i4'|'i6'|'turbo'|'v6'|'turbo14'|'v6tt'|'v6tts'
 // Which side the tailpipe exits, and its diameter in millimetres. Each model sets its own.
 export const layouts = ['left','right','dual'] as const
 export type Layout = typeof layouts[number]
@@ -13,13 +13,16 @@ export type Engine = {
 }
 // The first three are the 1986 Impero engines, sized after period cars: the BMW 320i
 // (129 PS, 164 Nm), the BMW 528i (184 PS, 240 Nm) and the Ford Sierra RS Cosworth
-// (204 PS, 276 Nm). Turbo torque is before boost.
+// (204 PS, 276 Nm). Turbo torque is before boost. The two Fjordal twin-turbo engines
+// make 154 and 179 CV per litre, in the range of current road-going V6s.
 export const engines:Record<EngineId,Engine> = {
   i4:{id:'i4',name:'I4 2.0',cylinders:4,torque:170,peak:4300,width:4550,boost:0},
   i6:{id:'i6',name:'I6 2.8',cylinders:6,torque:240,peak:4200,width:5500,boost:0},
   turbo:{id:'turbo',name:'I4 2.0 Turbo',cylinders:4,torque:160.5,peak:4500,width:4050,boost:.72},
   v6:{id:'v6',name:'V6 3.2',cylinders:6,torque:349,peak:4700,width:6200,boost:0},
-  turbo14:{id:'turbo14',name:'I4 1.4 Turbo',cylinders:4,torque:125.2,peak:3300,width:5340,boost:.6}
+  turbo14:{id:'turbo14',name:'I4 1.4 Turbo',cylinders:4,torque:125.2,peak:3300,width:5340,boost:.6},
+  v6tt:{id:'v6tt',name:'V6 2.4 Biturbo',cylinders:6,torque:250,peak:4300,width:6420,boost:.8},
+  v6tts:{id:'v6tts',name:'V6 2.4 Biturbo S',cylinders:6,torque:277.8,peak:4600,width:6460,boost:.8}
 }
 
 export function boostTarget(rpm:number) {
