@@ -11,6 +11,9 @@ import { body, scene } from './scene.ts'
 import type { createSettings } from './settings.ts'
 import type { garageLoader } from './garage-loader.ts'
 
+// Turn of the car in the main menu, in radians per second: one lap in 45 s.
+const TURN = 2*Math.PI/45
+
 const element = (id:string)=>document.getElementById(id)!
 
 // Reuse the driver's actual car. Only build terrain once a scenario is confirmed.
@@ -36,16 +39,18 @@ function showroom(renderer:T.WebGLRenderer) {
   const texture = new T.CanvasTexture(backdrop)
   texture.colorSpace = T.SRGBColorSpace
   studio.background = texture
-  let angle = -2.13, last = 0, dirty = true
+  const still = matchMedia('(prefers-reduced-motion: reduce)')
+  let angle = -2.13, last = 0, dirty = true, held = false, before = 0, drawn = NaN
   area.onpointerdown = e=>{
     area.setPointerCapture(e.pointerId)
     last = e.clientX
+    held = true
   }
+  area.onlostpointercapture = ()=>{ held = false }
   area.onpointermove = e=>{
     if(!area.hasPointerCapture(e.pointerId)) return
     angle += (e.clientX-last)*6/area.clientWidth
     last = e.clientX
-    dirty = true
   }
   const invalidate = ()=>{ dirty = true }
   window.addEventListener('resize',invalidate)
@@ -53,11 +58,26 @@ function showroom(renderer:T.WebGLRenderer) {
   element('quality').addEventListener('change',invalidate)
   element('pause').addEventListener('close',invalidate)
   renderer.domElement.addEventListener('webglcontextrestored',invalidate)
-  function draw() {
-    if(!dirty) return
-    dirty = false
+  function draw(time:number) {
+    // The cap keeps the car in place after a stall or a visit to the garage.
+    const elapsed = Math.min(.1,(time-before)/1000)
+    before = time
+    // The driver's hand wins over the slow turn.
+    if(!held && !still.matches) angle += TURN*elapsed
+    if(!dirty && angle===drawn) return
+    drawn = angle
     const {left,top,width,height} = area.getBoundingClientRect()
     const x = left+width/2, y = top+height/2
+    if(dirty) paintBackdrop(x,y)
+    dirty = false
+    const distance = Math.max(5.8*innerHeight/height,11.3*innerHeight/width)
+    camera.position.set(Math.sin(angle)*distance,.75+.23*distance,Math.cos(angle)*distance)
+    camera.lookAt(0,.72,0)
+    camera.setViewOffset(innerWidth,innerHeight,innerWidth/2-x,innerHeight/2-y,innerWidth,innerHeight)
+    renderer.render(studio,camera)
+  }
+  // The glow stays behind the car, so it only moves with the layout.
+  function paintBackdrop(x:number,y:number) {
     const glow = ctx.createRadialGradient(512*x/innerWidth,512*y/innerHeight,0,512*x/innerWidth,512*y/innerHeight,340)
     glow.addColorStop(0,'#939da3')
     glow.addColorStop(.46,'#41494f')
@@ -65,11 +85,6 @@ function showroom(renderer:T.WebGLRenderer) {
     ctx.fillStyle = glow
     ctx.fillRect(0,0,512,512)
     texture.needsUpdate = true
-    const distance = Math.max(5.8*innerHeight/height,11.3*innerHeight/width)
-    camera.position.set(Math.sin(angle)*distance,.75+.23*distance,Math.cos(angle)*distance)
-    camera.lookAt(0,.72,0)
-    camera.setViewOffset(innerWidth,innerHeight,innerWidth/2-x,innerHeight/2-y,innerWidth,innerHeight)
-    renderer.render(studio,camera)
   }
   function dispose() {
     window.removeEventListener('resize',invalidate)
@@ -165,7 +180,7 @@ export function chooseSession(renderer:T.WebGLRenderer,settings:ReturnType<typeo
       if(catalog.open) {
         garage.render(renderer)
         preview.invalidate()
-      } else preview.draw()
+      } else preview.draw(time)
     })
   })
 }
