@@ -1,7 +1,9 @@
-import { CatmullRomCurve3, Vector3 } from 'three'
+import { CubicBezierCurve3, CurvePath, LineCurve3, Vector3 } from 'three'
 import data from './valley-roads.json' with { type:'json' }
 
-type Definition = {
+// `via` holds the cubic Bézier control points between both nodes: two handles
+// per segment, with the shared point in between. Empty means a straight road.
+export type Definition = {
   nodes:Record<string,number[]>
   roads:{id:string,from:string,to:string,width:number,surface:string,via:number[][]}[]
 }
@@ -22,8 +24,14 @@ export function createNetwork({nodes,roads}:Definition=data) {
       links.get(node)!.push(id)
     }
     const controls = [nodes[from],...via,nodes[to]].map(([x,z])=>new Vector3(x,0,z))
-    const curve = new CatmullRomCurve3(controls)
-    curve.arcLengthDivisions = 1500
+    if(via.length && via.length%3!==2) throw Error('Invalid curve: '+id)
+    const curve = new CurvePath<Vector3>()
+    if(!via.length) curve.add(new LineCurve3(controls[0],controls[1]))
+    else for(let i=0;i+3<controls.length;i+=3) {
+      const part = new CubicBezierCurve3(controls[i],controls[i+1],controls[i+2],controls[i+3])
+      part.arcLengthDivisions = 400
+      curve.add(part)
+    }
     const length = curve.getLength()
     const points = curve.getSpacedPoints(Math.ceil(length))
     const offset = road.length

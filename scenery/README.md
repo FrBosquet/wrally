@@ -1,26 +1,46 @@
-# Editar Valle en Blender
+# Editing Valley in Blender
 
-Abre [Valle.blend](Valle.blend) en Blender 5.3. La escena usa metros. La vista superior (7 del teclado numérico) es la más cómoda para colocar elementos. Puedes activar la vista de materiales del modo sólido para ver los colores.
+Open [Valle.blend](Valle.blend) in Blender 5.3. The scene uses metres and north is +Y. Top view (numpad 7) is the easiest place to work. Everything editable lives in three collections, whose names the exporter relies on: **Carreteras** (roads), **Edificios** (buildings) and **Bosques** (woodland).
 
-## Edificios
+## Roads
 
-Selecciona un objeto de la colección **Edificios**. Usa **G, Mayús Z** para moverlo en horizontal, **R, Z** para orientarlo y **Mayús D** para duplicarlo. Con **Alt D** las copias comparten la malla. Usa **Tab** para modelar. El exportador lee las caras trianguladas, los modificadores y el color de visualización de cada material en el visor. No procesa texturas ni nodos de sombreado.
+Each object in **Carreteras** is one road between two junctions. Its name is the road's ID in the game. The ribbon shows the real width and follows the terrain. It is only a preview: the game builds its own mesh and takes the height from the terrain, so the height of the curve does not matter.
 
-Cada edificio debe ser una sola malla con origen en el suelo y algo de cimentación por debajo. El juego coloca el origen a la altura del terreno y calcula una colisión rectangular a partir de los extremos de la malla, incluidos los aleros. Usa escala positiva y giro solo en Z. No hay interiores transitables. Deja margen alrededor de las carreteras. Si el exportador detecta un edificio demasiado cerca de una vía, indica los nombres y conserva la exportación anterior.
+- **Reshape.** Select a road and press **Tab**. Move points and handles with **G, Shift Z**. To add a point, select two neighbours and use **Segments › Subdivide**.
+- **Width and surface.** Set **Ancho** (3 to 16 m) and **Asfalto** in the **Carretera** modifier. Without **Asfalto** the road is gravel.
+- **Add.** Duplicate a road with **Shift D**, rename it and move its points. Duplicating keeps the modifier that the exporter needs.
+- **Remove.** Delete the object.
 
-## Bosques
+Road ends within 3 m of each other become a junction. There is nothing else to create. To move a junction, select all its roads, press **Tab**, box select the ends that meet and move them together. To join a road to the middle of another, split the second one there: duplicate it, then delete the points on opposite sides of the split in each copy.
 
-Cada vacío circular de **Bosques** define una zona de pinos. Muévelo en horizontal, usa **S** para cambiar el radio o **Mayús D** para crear otro. El radio es el tamaño de visualización multiplicado por la escala uniforme, entre 1 y 400 m. Las zonas pueden solaparse. Los pinos aparecen en el juego al cargar el chunk. Quedan libres los primeros cinco metros junto a las vías y el espacio alrededor de las construcciones.
+The export stops, names the road and keeps the previous files when:
 
-## Probar
+- a road is shorter than 40 m, leaves the valley or bends too tightly for its width
+- two roads overlap away from a shared junction, or meet there at too narrow an angle
+- a road stops just short of another one, or has no connection to the rest
+- a building is too close to a road
 
-Guarda el archivo y ejecuta estos comandos desde el worktree de Valle.
+**La Cantera** drives `alameda`, `puerto`, `ladera` and `mina` in their drawn direction. Keep those names, their direction, the junctions between them and at least 120 m of each. The car spawns at the start of `alameda`. All other roads are free to change.
+
+## Buildings
+
+Select an object in **Edificios**. Use **G, Shift Z** to move it horizontally, **R, Z** to turn it and **Shift D** to duplicate it. Copies made with **Alt D** share the mesh. Press **Tab** to model. The exporter reads the triangulated faces, the modifiers and each material's viewport display colour. It ignores textures and shader nodes.
+
+Each building must be a single mesh with its origin at ground level and some foundation below. The game places the origin at terrain height and derives a rectangular collider from the extents of the mesh, eaves included. Use a positive scale and rotate only around Z. Interiors cannot be entered.
+
+## Woodland
+
+Each circular empty in **Bosques** marks a pine wood. Move it horizontally, use **S** to change its radius or **Shift D** to create another. The radius is the display size times the uniform scale, between 1 and 400 m. Woods may overlap. The pines appear in the game when their tile loads. The first five metres beside roads and the space around buildings stay clear. Changing a road also reshuffles the scattered pines and boulders in the tiles it crosses.
+
+## Trying it out
+
+Save the file and run these commands from the repository root.
 
 ```sh
 npm run export:valley
 npm run dev
 ```
 
-Si Vite ya está activo, basta con exportar. Abre la dirección de Vite con `?world=valley`. En macOS se busca Blender en Aplicaciones. También puedes definir la variable de entorno `BLENDER` con la ruta del ejecutable. Guarda en Git tanto el archivo de Blender como el resultado generado en [valley-scenery.json](../src/valley-scenery.json).
+If Vite is already running, exporting is enough. Open the Vite address with `?world=valley`. On macOS the script looks for Blender in Applications. Set the `BLENDER` environment variable to use another executable. Run `npm test` after changing roads: it drives every road and checks that the meshes have no gaps. Commit the Blender file together with the generated [valley-roads.json](../src/valley-roads.json) and [valley-scenery.json](../src/valley-scenery.json). Do not edit either JSON by hand, because the next export overwrites it.
 
-**Referencia · Valle** es una copia bloqueada del relieve y el trazado para orientarte. La altura del juego sigue definida en [valley-land.ts](../src/valley-land.ts) y las vías en [valley-roads.json](../src/valley-roads.json). Cambiar la referencia en Blender no modifica esos datos. Los cambios de trazado en el juego tampoco actualizan la referencia automáticamente.
+**Referencia · Valle** is a locked copy of the terrain. Terrain height is still defined in [valley-land.ts](../src/valley-land.ts), so changing the reference in Blender does not affect the game.

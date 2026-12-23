@@ -11,7 +11,7 @@ import { tyreSound } from '../src/sound.ts'
 const network = createNetwork()
 const {simulation} = mount(new Scene())
 
-test('all roads join the same graph with two dead ends and an outer loop',()=>{
+test('all roads join the same graph and their surface covers the whole centreline',()=>{
   const {edges,links} = network
   const reached = new Set(['centro'])
   for(const node of reached) for(const edge of edges) {
@@ -19,10 +19,6 @@ test('all roads join the same graph with two dead ends and an outer loop',()=>{
     if(edge.to===node) reached.add(edge.from)
   }
   assert.equal(reached.size,links.size)
-  assert.equal(edges.length,10)
-  assert.equal([...links.values()].filter(list=>list.length===1).length,2)
-  const length = edges.reduce((total,e)=>total+e.length,0)
-  assert.ok(length>4000 && length<5000)
   for(const edge of edges) {
     assert.ok(links.get(edge.from)?.includes(edge.id))
     assert.ok(links.get(edge.to)?.includes(edge.id))
@@ -32,13 +28,6 @@ test('all roads join the same graph with two dead ends and an outer loop',()=>{
     const mid = edge.points[Math.floor(edge.points.length/2)]
     assert.equal(network.at(mid.x,mid.z).paved,edge.paved,edge.id)
   }
-  let node = 'norte'
-  for(const id of ['puerto','ladera','pinar','barranco']) {
-    const edge = edges.find(e=>e.id===id)!
-    assert.equal(edge.from,node)
-    node = edge.to
-  }
-  assert.equal(node,'norte')
 })
 
 test('there are no phantom connections between unrelated sample ranges',()=>{
@@ -52,7 +41,9 @@ test('there are no phantom connections between unrelated sample ranges',()=>{
 })
 
 test('the central intersection puts the left tyres on asphalt and the right tyres on dirt',()=>{
-  const car = {...simulation.start(),x:50,z:25,yaw:0,vz:-12,pressure:1}
+  // Alameda starts at the crossroads and Vado leaves it to the east.
+  const {x,z} = simulation.start()
+  const car = {...simulation.start(),x:x+4,z,yaw:0,vz:-12,pressure:1}
   const ground = simulation.wheelGrass(car)
   assert.deepEqual(ground,{frontLeft:0,frontRight:0,rearLeft:0,rearRight:0,
     paved:{frontLeft:true,frontRight:false,rearLeft:true,rearRight:false}})

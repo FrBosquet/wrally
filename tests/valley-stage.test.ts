@@ -27,10 +27,11 @@ test('stage needs proximity and a three second countdown, and cannot finish by s
   assert.equal(s.recover(),undefined)
 })
 
-test('the five closed branches only block cars during the event',()=>{
+test('the closed branches only block cars during the event',()=>{
   const s = valleyStage(net)
   const {simulation} = mount(new Scene())
-  assert.equal(s.barriers.length,5)
+  const closed = s.turns.map((_,i)=>net.links.get(s.route[i].to)!.length-2)
+  assert.equal(s.barriers.length,closed.reduce((sum,n)=>sum+n,0))
   for(const o of s.barriers) {
     const x = o.x+o.dx*o.length/2, z = o.z+o.dz*o.length/2
     const car = {...simulation.start(),x:x-o.dz*2,z:z+o.dx*2,

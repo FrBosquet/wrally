@@ -1,4 +1,4 @@
-"""Export solid-colour meshes and circular forest markers in metres."""
+"""Export solid-colour meshes, circular forest markers and road curves in metres."""
 import json
 import sys
 from pathlib import Path
@@ -51,6 +51,42 @@ def forests():
         yield dict(x=round(loc.x, 3), z=round(-loc.y, 3), radius=round(radius, 3))
 
 
+def roads():
+    for obj in bpy.data.collections['Carreteras'].all_objects:
+        if obj.type != 'CURVE':
+            raise ValueError(f'{obj.name}: se esperaba una curva')
+        splines = obj.data.splines
+        if len(splines) != 1 or splines[0].type != 'BEZIER' or splines[0].use_cyclic_u:
+            raise ValueError(f'{obj.name}: usa una sola curva Bézier abierta por carretera')
+        points = splines[0].bezier_points
+        if len(points) < 2:
+            raise ValueError(f'{obj.name}: necesita al menos dos puntos')
+        matrix = obj.matrix_world
+        _, rot, scale = matrix.decompose()
+        euler = rot.to_euler()
+        if max(abs(euler.x), abs(euler.y), *(abs(s - 1) for s in scale)) > .001:
+            raise ValueError(f'{obj.name}: usa solo giro Z y aplica la escala (Ctrl A)')
+        # Width and surface are inputs of the modifier that previews the road.
+        mod = next((m for m in obj.modifiers if m.type == 'NODES' and m.node_group
+                    and m.node_group.name == 'Carretera'), None)
+        if not mod:
+            raise ValueError(f'{obj.name}: falta el modificador Carretera. Duplica una carretera existente')
+        inputs = {item.name: getattr(mod.properties.inputs, item.identifier).value
+                  for item in mod.node_group.interface.items_tree
+                  if item.item_type == 'SOCKET' and item.in_out == 'INPUT' and item.name in ('Ancho', 'Asfalto')}
+        controls = []
+        for i, point in enumerate(points):
+            if i:
+                controls.append(point.handle_left)
+            controls.append(point.co)
+            if i < len(points) - 1:
+                controls.append(point.handle_right)
+        yield dict(id=obj.name, width=round(inputs['Ancho'], 2),
+                   surface='asphalt' if inputs['Asfalto'] else 'gravel',
+                   points=[[round(p.x, 3), round(-p.y, 3)] for p in (matrix @ c for c in controls)])
+
+
 models, houses = buildings()
 data = dict(models=models, houses=houses, forests=list(forests()))
-Path(sys.argv[-1]).write_text(json.dumps(data, separators=(',', ':'), allow_nan=False)+'\n')
+for path, value in zip(sys.argv[-2:], (data, list(roads()))):
+    Path(path).write_text(json.dumps(value, separators=(',', ':'), allow_nan=False)+'\n')
