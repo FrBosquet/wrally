@@ -261,7 +261,7 @@ export const brands:readonly Brand[] = [{
   name:'Andretti', country:'Italia', logo:new URL('../brands/andretti/logo.webp',import.meta.url).href,
   cars:[{body:'scola',name:'Scola',year:2022,versions:models.filter(m=>m.id.startsWith('scola-')),paints:parsePaints(scolaPaints,'Scola')}]
 },{
-  name:'Fjordal', country:'Noruega', logo:new URL('../brands/fjordal/logo.webp',import.meta.url).href,
+  name:'Fjordal', country:'Suecia', logo:new URL('../brands/fjordal/logo.webp',import.meta.url).href,
   cars:[{body:'fjordal',name:'77',year:2026,versions:models.filter(m=>m.id.startsWith('fjordal-')),paints:parsePaints(fjordalPaints,'77')}]
 }]
 export function familyOf(model:CarModel) {
