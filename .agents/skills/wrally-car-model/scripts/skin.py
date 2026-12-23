@@ -34,7 +34,7 @@ class Skin:
         self.edge, self.tail, self.nose = curve(F['edge_z']), curve(F['tail_s']), curve(F['nose_s'])
         self.nf, self.nr = curve(F['corner_front']['n']), curve(F['corner_rear']['n'])
         self.sec = [(s['s'], curve(s['x'])) for s in F['sections']]
-        self.NC, self.K = 10, 4         # segments per corner, and segments across the hood and the backlight
+        self.NC, self.K = F.get('segments', (10, 4))    # per corner, and across the hood and the backlight
         self.grids = {}
         self.split = None               # share of the rear corner taken by the rear glass
         self.lower()
@@ -59,7 +59,7 @@ class Skin:
             at = [k/self.NC for k in range(self.NC+1)]
             if rear:
                 if self.split is None:      # measured once, on the top edge
-                    self.split = float(np.interp(F['backlight']['corner'][1]+F['base_inset'], p[:, 1], d))/d[-1]
+                    self.split = F['deck']['split'] if 'deck' in F else float(np.interp(F['backlight']['corner'][1]+F['base_inset'], p[:, 1], d))/d[-1]
                 g, K = self.split, self.K
                 at = [g*k/K for k in range(K)]+[g+(1-g)*k/(self.NC-K) for k in range(self.NC-K+1)]
             return [tuple(np.interp(d[-1]*k, d, p[:, j]) for j in (0, 1)) for k in at]
@@ -186,7 +186,7 @@ class Skin:
     def triangles(self):
         """Triangles with smooth normals. Normals join across grids of the same group."""
         group = {'lower': 0, 'hood': 0, 'shoulder': 0, 'fillet': 0, 'roof': 1, 'side': 1, 'windscreen': 1, 'backlight': 1}
-        tris, acc = [], {}
+        F, tris, acc = self.F, [], {}
         key = lambda g, p: (g, *(round(c, 5) for c in p))
         for name, g in self.grids.items():
             for i in range(len(g)-1):
@@ -199,10 +199,10 @@ class Skin:
                         if np.linalg.norm(n) < 1e-9:
                             continue
                         mid = sum(P)/3
-                        core = np.array([min(max(mid[0], .9), 3.5), 0, .55 if name == 'lower' else .7])
+                        core = np.array([min(max(mid[0], .9), 3.5), 0, .55 if name == 'lower' else F.get('core_z', .7)])
                         if n @ (mid-core) < 0:
                             P, n = P[::-1], -n
-                        tris.append({'P': P, 'n': n/np.linalg.norm(n), 'grid': name, 'col': j, 'tag': set()})
+                        tris.append({'P': P, 'n': n/np.linalg.norm(n), 'grid': name, 'row': i, 'col': j, 'tag': set()})
                         for k, p in enumerate(P):
                             e1, e2 = P[(k+1) % 3]-p, P[(k+2) % 3]-p
                             ang = math.acos(np.clip(e1 @ e2/np.linalg.norm(e1)/np.linalg.norm(e2), -1, 1))
@@ -216,12 +216,104 @@ class Skin:
                 v = acc[key(own, p)].copy()
                 other = acc.get(key(1-own, p))
                 if other is not None:       # the rear pillar flows into the haunch without a crease
-                    v += other*ease((p[0]-3.3)/.4)*ease((p[1]-.5)/.1)
+                    v += other*(ease((p[0]-F['blend'][0])/F['blend'][1]) if 'blend' in F else ease((p[0]-3.3)/.4)*ease((p[1]-.5)/.1))
                 if abs(p[1]) < 1e-6:
                     v[1] = 0            # the mirrored half continues the surface
                 N.append(v/np.linalg.norm(v))
             t['N'] = N
         return tris
+
+
+class Fastback(Skin):
+    """Wings higher than the hood, a wide shoulder between the crest and the cabin, and a roof that runs down
+    to the tail with the rear glass in it. The top edge of the body is the crest of wings and haunches."""
+
+    def upper(self):
+        F, K = self.F, self.K
+        E = self.grids['lower'][-1]
+        last = len(E)-1
+        kE, kR = self.NC+F['hood_columns'], last-K
+        (cs, cz), (ks, kx, kz) = F['cowl']['center'], F['cowl']['corner']
+        ease = lambda t: t*t*(3-2*t)
+        arc = lambda c, k, x: [(c+(k-c)*(j/K)**2, x*j/K) for j in range(K+1)]
+        # Hood: the centre line and the crest are given, hood_section goes from one (0) to the other (1)
+        cowl, side = arc(cs, ks, kx), [p[:2] for p in E[K:kE+1]]
+        n, s0 = len(side)-1, E[0][0]
+        side_in = side[:-1]+[cowl[-1]]
+        xe, center, section = np.array([p[:2] for p in E[:kE+1]]), curve(F['hood_center']), curve(F['hood_section'])
+
+        def hood_z(s, x):
+            a, b = center(s), self.edge(s)
+            return a+(b-a)*section(min(1, x/max(1e-6, np.interp(s, xe[:, 0], xe[:, 1]))))
+        g = self.patch([p[:2] for p in E[:K+1]], cowl, [(s0+(cs-s0)*(i/n), 0) for i in range(n+1)], side_in)
+        hood = [[(s, x, hood_z(s, x)) for s, x in map(tuple, r)] for r in g]
+        hood[0] = E[:K+1]
+        for i in range(n):
+            hood[i][-1] = E[K+i]
+        for i in range(n+1):            # the last columns lean to the height of the cabin foot
+            w = ease(max(0, (i/n-.6)/.4))
+            for j in range(K):
+                s, x, z = hood[i][j]
+                hood[i][j] = (s, x, z+w*((cz+(kz-cz)*(x/kx)**2)-z)) if i else hood[i][j]
+        hood[-1] = [(s, x, cz+(kz-cz)*(x/kx)**2) for s, x in cowl]
+        self.grids['hood'] = hood
+        # Shoulder from the crest to the foot of the cabin, then round behind the rear glass
+        foot, bow = curve(F['foot']), curve(F['shoulder_bow'])
+        se = F['foot'][-1][0]
+        base = [(s, *foot(s)) for s in (ks+(se-ks)*(E[c][0]-E[kE][0])/(E[kR][0]-E[kE][0]) for c in range(kE, kR+1))]
+        base[0] = (ks, kx, kz)
+        qc, qz = F['deck']['center']
+        back = [(qc+(se-qc)*(j/K)**2, base[-1][1]*j/K, qz+(base[-1][2]-qz)*(j/K)**2) for j in range(K, -1, -1)]
+        inner = base[:-1]+back
+        rows = []
+        for t in F['shoulder_rows']:
+            row = []
+            for a, b in zip(E[kE:], inner):
+                m = [a[k]+(b[k]-a[k])*t for k in (0, 1)]
+                row.append((*m, a[2]+(b[2]-a[2])*ease(t)+bow(a[0])*4*t*(1-t)))
+            rows.append(row)
+        rows[0], rows[-1] = E[kE:], inner
+        self.grids['shoulder'] = rows
+        self.grids['fillet'] = [[E[kE-1]]*len(rows), [r[0] for r in rows]]     # meets every point of the shoulder edge
+        # Roof and rear glass in one surface between the rails
+        rail, zc = curve(F['rail']), curve(F['roof_z'])
+        hc, (hs, hx) = F['header']['center'], F['header']['corner']
+        rc, (qs, qx) = F['rear_header']['center'], F['rear_header']['corner']
+
+        def roof_z(s, x):
+            xr, z = rail(s)
+            return z+(zc(s)-z)*(1-min(1, x/xr)**F['roof_crown'])
+        rs = [hs+(qs-hs)*(p[0]-ks)/(se-ks) for p in base]
+        g = self.patch(arc(hc, hs, hx), arc(rc, qs, qx), [(hc+(rc-hc)*(s-hs)/(qs-hs), 0) for s in rs], [(s, rail(s)[0]) for s in rs])
+        roof = [[(s, x, roof_z(s, x)) for s, x in map(tuple, r)] for r in g]
+        self.grids['roof'] = roof
+        B, m = F['bulge'], len(base)-1
+        self.grids['windscreen'] = self.loft(hood[-1], roof[0], [B['windscreen']]*K+[(B['windscreen']+B['side'])/2])
+        fade = [B['side']*(1-ease(min(1, max(0, (p[0]-F['blend'][0])/F['blend'][1])))) for p in base]
+        fade[0] = (B['windscreen']+B['side'])/2
+        g = self.grids['side'] = self.loft(base, [r[-1] for r in roof], fade)
+        g[1][-1], g[2][-1] = g[0][-1], g[3][-1]         # one edge, like the surface behind it
+        self.grids['backlight'] = self.loft(back, roof[-1][::-1], [0]*(K+1), (0, 1))
+        for r in self.grids['windscreen']:
+            r[0] = (r[0][0], 0.0, r[0][2])
+        for i in range(len(self.grids['side'])):
+            p = tuple((np.array(self.grids['windscreen'][i][-1])+np.array(self.grids['side'][i][0]))/2)
+            self.grids['windscreen'][i][-1] = self.grids['side'][i][0] = p
+
+
+def open_edges(tris):
+    """Edges with a triangle on one side only, away from the centre plane and the bottom. The skin must have none."""
+    n, key = {}, lambda p: tuple(round(float(c), 5) for c in p)
+    for t in tris:
+        for i in range(3):
+            k = tuple(sorted((key(t['P'][i]), key(t['P'][i-1]))))
+            n[k] = n.get(k, 0)+1
+    low = min(p[2] for e in n for p in e)
+    return [e for e, c in n.items() if c == 1 and max(p[1] for p in e) > 1e-4 and max(p[2] for p in e) > low+1e-4]
+
+
+def skin(F, profile):
+    return (Fastback if 'deck' in F else Skin)(F, profile)
 
 
 def inside(p, poly):

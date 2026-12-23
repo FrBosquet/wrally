@@ -34,8 +34,14 @@ for v in ('side', 'front', 'rear', 'top'):
     x += w
 subprocess.run(['magick', *[str(root/f'design/views/{v}.png') for v in crops], '+append', str(out/'design/design.png')], check=True)
 (out/'design/design.json').write_text(json.dumps({'length_mm': D['length'], 'width_mm': D['width'], 'height_mm': D['height'], 'views': crops}))
+detail = {'Faro': {'target': [-.65, .73, -1.88], 'offset': [-1.95, .49, -2.36]}, 'Piloto': {'target': [-.6, .89, 1.85], 'offset': [-2.2, .5, 2.8]}}
+if 'deck' in json.loads((root/'specs/form.json').read_text()):      # low cars: aim at the lamps of the drawings
+    sys.path.insert(0, str(repo/'.agents/skills/wrally-car-assets/scripts'))
+    import build
+    for label, face, lamp in (('Faro', 'front', 'headlight'), ('Piloto', 'rear', 'taillight')):
+        b, s = build.bounds(build.named(car, face)[lamp]), build.bounds(build.named(car, 'side')[lamp])
+        detail[label]['target'] = [round(q, 3) for q in (-(b[0]+b[2])/2*u/1000, (D['height']-(b[1]+b[3])/2*u)/1000, ((s[0]+s[2])/2*u-D['length']/2)/1000)]
 own = root/'specs/paints.json'
 paints = json.loads(own.read_text()) if own.exists() else [{'name': 'Color del diseño', 'color': car['paint'], 'finish': k} for k in ('metallic', 'solid', 'matte')]
-(out/'specs/review.json').write_text(json.dumps({'name': f"{car['name']} {car['year']}", 'previous': False, 'paints': paints, 'anchors': anchors, 'labels': {}, 'detailViews': {
-    'Faro': {'target': [-.65, .73, -1.88], 'offset': [-1.95, .49, -2.36]}, 'Piloto': {'target': [-.6, .89, 1.85], 'offset': [-2.2, .5, 2.8]}}}))
+(out/'specs/review.json').write_text(json.dumps({'name': f"{car['name']} {car['year']}", 'previous': False, 'paints': paints, 'anchors': anchors, 'labels': {'Spoiler': 'Alerón móvil'} if 'flap' in json.loads((root/'specs/form.json').read_text()) else {}, 'detailViews': detail}))
 print(f'/{name}/models/')

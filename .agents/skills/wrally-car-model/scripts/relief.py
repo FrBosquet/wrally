@@ -95,8 +95,10 @@ class Sheet:
         bpy.data.images.remove(self.img)
 
 
-def seams(owners, step=.03, tol=.004):
-    """Border edges of one part that run along the border of another, even when their corners do not match."""
+def seams(owners, step=.03, tol=.004, unseen=(), look=None):
+    """Border edges of one part that run along the border of another, even when their corners do not match.
+    unseen lists joints the design does not show, as [part, other part, side box or null]."""
+    quiet = lambda a, b, m: any({p, q} == {a, b} and (not box or (lambda c: box[0] <= c[0] <= box[2] and box[1] <= c[1] <= box[3])(look(m))) for p, q, box in unseen)
     A, B, who = [], [], []
     for (a, b), own in owners.items():
         parts = [o[0] for o in own]
@@ -115,7 +117,7 @@ def seams(owners, step=.03, tol=.004):
         q = np.clip(((m-A)*T).sum(1)/np.maximum((T*T).sum(1), 1e-12), 0, 1)
         d = np.linalg.norm(A+T*q[:, None]-m, axis=1)
         along = np.abs(T @ (b-a)) > .8*np.linalg.norm(T, axis=1)*np.linalg.norm(b-a)
-        if ((d < tol) & (who != w) & along).any():
+        if any(not quiet(w, o, m) for o in set(who[(d < tol) & (who != w) & along])):
             out.append((a, b, 1, 1, 1))
     return out
 

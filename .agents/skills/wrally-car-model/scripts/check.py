@@ -24,11 +24,86 @@ def load(path):
     return g, out
 
 
+def turn(axis, angle):
+    x, y, z = np.array(axis)/np.linalg.norm(axis)
+    K = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+    return np.eye(3)+np.sin(angle)*K+(1-np.cos(angle))*K@K
+
+
+def cloud(parts, step):
+    """Points no more than one step apart over the faces."""
+    out = []
+    for P, I in parts:
+        T = P[I]
+        size = np.linalg.norm(T-np.roll(T, 1, 1), axis=2).max(1)
+        for t, k in zip(T, np.maximum(1, np.ceil(size/step)).astype(int)):
+            i, j = (g.ravel() for g in np.meshgrid(range(k+1), range(k+1)))
+            i, j = i[i+j <= k], j[i+j <= k]
+            out.append((t[0]*i[:, None]+t[1]*j[:, None]+t[2]*(k-i-j)[:, None])/k)
+    return np.vstack(out)
+
+
+def moving(g, M):
+    """An inclined door must clear the body all the way, and a raised spoiler must still stand on its struts."""
+    bad, node = [], {x['name']: x for x in g['nodes']}
+    door = node.get('Door_FL', {})
+    if axis := door.get('extras', {}).get('axis'):
+        cell, pivot = .02, np.array(door['translation'])
+        skin = cloud([(P, I) for k in ('Body', 'Hood', 'Bumper_F', 'Glass', 'Skirt', 'Wheel_FL') for m, P, N, I in M.get(k, ()) if m not in ('cabin', 'dark')], .012)
+        side = np.full((300, 120), 9.)      # outermost x of the left side, seen from the side
+        i, j = np.round(skin[:, 2]/cell).astype(int)+150, np.round(skin[:, 1]/cell).astype(int)
+        np.minimum.at(side, (i, j.clip(0, 119)), skin[:, 0])
+
+        def sunk(P):
+            i, j = np.round(P[:, 2]/cell).astype(int)+150, np.round(P[:, 1]/cell).astype(int)
+            return P[:, 0]-side[i.clip(0, 299), j.clip(0, 119)]
+        # The hinge arm belongs inside. The lining has no seam to tuck under, so it gets the tighter limit.
+        for what, limit, keep in (('door', .02, lambda m: m not in ('dark', 'cabin')), ('door lining', .005, lambda m: m == 'cabin')):
+            leaf = cloud([(P, I) for m, P, N, I in M['Door_FL'] if keep(m)], .025)
+            leaf = leaf[sunk(leaf) < .004]      # the seams already tuck under the skin when shut
+            for a in (3, 6, 10, 15, 20, 30, 40, 50, 60):
+                Q = (leaf-pivot)@turn(axis, np.radians(a)).T+pivot
+                d = sunk(Q)
+                if d.max() > limit:
+                    bad.append(f'{what} sinks {d.max()*1000:.0f} mm into the body at {a} degrees near {Q[d.argmax()].round(2).tolist()}')
+                    break
+        cover = np.full((300, 120), 9.)     # outermost x of the door's own skin
+        own = cloud([(P, I) for m, P, N, I in M['Door_FL'] if m in ('side', 'top')], .012)
+        i, j = np.round(own[:, 2]/cell).astype(int)+150, np.round(own[:, 1]/cell).astype(int)
+        np.minimum.at(cover, (i, j.clip(0, 119)), own[:, 0])
+        inner = cloud([(P, I) for m, P, N, I in M['Door_FL'] if m in ('cabin', 'dark')], .02)
+        i, j = np.round(inner[:, 2]/cell).astype(int)+150, np.round(inner[:, 1]/cell).astype(int)
+        side = cover[i.clip(0, 299), j.clip(0, 119)]
+        proud = np.where(side < 9, side-inner[:, 0], -9)
+        if proud.max() > .005:
+            bad.append(f'door lining or hinge shows {proud.max()*1000:.0f} mm through the door skin near {inner[proud.argmax()].round(2).tolist()}')
+        arm = [(P, I) for m, P, N, I in M['Door_FL'] if m == 'dark']
+        if arm:         # it lives inside the wing, so look for the nearest skin instead
+            arm, wall = cloud(arm, .02), skin[(skin[:, 2] > -1.2) & (skin[:, 2] < .1) & (skin[:, 0] < -.3)]
+            for a in range(0, 61, 10):
+                Q = (arm-pivot)@turn(axis, np.radians(a)).T+pivot
+                gap = min(np.sqrt(((q[:, None]-wall[None])**2).sum(2).min(1)).min() for q in np.array_split(Q, 1+len(Q)//200))
+                if gap < .015:
+                    bad.append(f'hinge arm comes within {gap*1000:.0f} mm of the skin at {a} degrees')
+                    break
+    wing = node.get('Spoiler', {})
+    if travel := wing.get('extras', {}).get('lift'):
+        pivot = np.array(wing['translation'])
+        strut = np.vstack([P for m, P, N, I in M['Spoiler'] if m == 'trim'])
+        blade = np.vstack([P for m, P, N, I in M['Spoiler'] if m != 'trim'])
+        foot = ((strut-pivot)@turn((1, 0, 0), wing['extras']['tilt']).T+pivot)[:, 1].min()+travel
+        if foot > blade[:, 1].min():
+            bad.append(f'raised spoiler floats, its struts end at {foot:.2f} m')
+    return bad
+
+
 def main(root):
     root = Path(root)
     g, M = load(root/'models/model.glb')
     D = json.loads((root/'design/car.json').read_text())['dims']
-    bad = [f'missing part {n}' for n in REQUIRED if n not in M]
+    F = json.loads((root/'specs/form.json').read_text())
+    need = [n for n in REQUIRED if n not in F.get('absent_parts', ())]+[n for k, n in (('splitter', 'Splitter'), ('skirt', 'Skirt'), ('flap', 'Spoiler')) if k in F]
+    bad = [f'missing part {n}' for n in need if n not in M]
     n = {k: sum(len(p[3]) for p in v) for k, v in M.items()}
     if sum(n.values()) > 7000:
         bad.append(f'{sum(n.values())} triangles, limit 7000')
@@ -37,9 +112,17 @@ def main(root):
             bad.append(f'{k} has no window')
     if 'Headlight' in M:        # nothing in a lamp may stand proud of its cover
         lampv = {m: P for m, P, *_ in M['Headlight']}
-        if 'chrome' in lampv:
-            near = lambda q: lampv['cover'][np.argsort(np.linalg.norm(lampv['cover'][:, :2]-q[:2], axis=1))[:3]][:, 2].min()
-            if any(q[2] < near(q) for q in lampv['chrome']):
+        if inner := {'chrome', 'projector'} & set(lampv):
+            tri = next(P[I] for m, P, N, I in M['Headlight'] if m == 'cover')
+
+            def near(q):        # the cover straight in front of the point
+                a, b, c = tri[:, 0], tri[:, 1]-tri[:, 0], tri[:, 2]-tri[:, 0]
+                with np.errstate(divide='ignore', invalid='ignore'):
+                    k = b[:, 0]*c[:, 1]-c[:, 0]*b[:, 1]
+                    u, v = ((q[0]-a[:, 0])*c[:, 1]-c[:, 0]*(q[1]-a[:, 1]))/k, (b[:, 0]*(q[1]-a[:, 1])-(q[0]-a[:, 0])*b[:, 1])/k
+                    m = (u >= 0) & (v >= 0) & (u+v <= 1)
+                return (a[:, 2]+u*b[:, 2]+v*c[:, 2])[m].min() if m.any() else -9
+            if any(q[2] < near(q) for m in inner for q in lampv[m] if near(q) > -9):
                 bad.append('headlight projector sticks out')
     ext = np.vstack([p[1] for k, v in M.items() if not k.startswith(('Wheel', 'Door_F')) for p in v])
     allp = np.vstack([p[1] for v in M.values() for p in v])
@@ -61,6 +144,7 @@ def main(root):
     for m in painted:
         if m['name'] in ('front', 'rear') and 'metallicRoughnessTexture' not in m['pbrMetallicRoughness']:
             bad.append(f"{m['name']} has no paint mask")
+    bad += moving(g, M)
     for s in g.get('samplers', []):
         if s.get('magFilter') != 9728:
             bad.append('texture is not nearest-pixel')

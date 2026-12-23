@@ -15,7 +15,7 @@ The body is one smooth skin made from a few tables in `specs/form.json`. Doors, 
 - Style lines, light catchers, grilles and diffusers stay in the texture. Model only what `decisions.modelled` lists.
 - Wheel openings use alpha. Add flares as separate parts only if `decisions.wheel_flares` says so.
 - Smoothness beats matching the drawing. Never add a point to a table to fix one view. If two views disagree, keep the smoother shape.
-- A modelled lamp is hollow, with everything inside its flush cover. A painted one adds no geometry.
+- A modelled headlight is hollow, with everything inside its flush cover. A modelled tail lamp is an open recess with solid rings below its edge. A painted one adds no geometry.
 - Pillars keep one thickness. `wrally-car-assets` checks it.
 
 ## 0. Check the inputs
@@ -32,7 +32,7 @@ Work in a candidate folder outside the repository with `design/`, `specs/` and `
 2. Add only what the car needs: surfaces in `scripts/skin.py`, cabin, engine and extra parts in `scripts/model.py`, required parts in `scripts/check.py`. Choose by a table or value in `form.json`, never by the car's name.
 3. Rebuild an accepted car of each older type outside the repository. Its triangle count and look must not change.
 4. Show Fran the grey shape in the viewer and wait for approval before textures.
-5. When Fran accepts the car, save its form as `assets/<body>.json` and update the limits below.
+5. When Fran accepts the car, save its form as `assets/<body>.json` and update the limits below. Leave out what only this car has, such as scoops, ducts, a moving spoiler, exhaust tips or repainted highlights: they need shapes in its own drawings. List missing parts in `absent_parts`.
 
 ## 1. Shape
 
@@ -51,7 +51,31 @@ The first run copies the template of the body type to `specs/form.json`. Adjust 
 | `corner_front`, `corner_rear` | Roundness of the corners in plan. Higher `n` is squarer |
 | `cowl`, `header`, `rail`, `roof_z`, `rear_header`, `backlight` | Glasshouse |
 | `roof_line` (optional) | Roof gap from the windscreen corner to the tailgate corner. The number is how far it bows towards the centre, in metres |
-| `cuts` | Outlines of doors, bumpers and hatch, in drawing units |
+| `cuts` | Outlines of hood, doors, bumpers and hatch, in drawing units. Without `hood`, the hood reaches the crest of the wings |
+
+A form with `deck` builds a coupe instead: wings higher than the hood, a wide shoulder and a roof that runs to the tail with the rear glass in it. `edge_z` is then the crest of wings and haunches. It uses these tables too:
+
+| Table | Controls |
+| --- | --- |
+| `hood_center`, `hood_section` | Height of the hood on the centre line, and how it climbs to the crest: 0 at the centre, 1 at the crest |
+| `foot` | Foot of the cabin, `[s, half width, z]`, from the windscreen corner to behind the rear glass |
+| `shoulder_bow` | How far the shoulder swells between the crest and the foot, in metres |
+| `rail`, `roof_z` | Edge and centre line of roof and rear glass in one run |
+| `deck` | Where the surface behind the rear glass starts |
+| `blend` | Where the cabin side starts to melt into the haunch, and over which length |
+| `top_rows` | `[until s, row]`: rows of the wing painted from the top drawing. Keep them clear of the wheel opening, which only the side drawing cuts |
+| `unseen` | Joints between parts that the design does not show, `[part, part, side box or null]` |
+| `skip_lines`, `skip_shapes` | Drawn lines and shapes to leave out of one view when another view already paints them |
+| `repaint` | Shapes laid over the texture of a view, where the finished surface needs them. `mat` takes the car colour as in the drawings, `color` is a finished colour that never changes. `shine` is a painted reflection, a share from 0 to 1 of white over the car colour |
+| `lamp_disc`, `lamp_aim`, `lamp_depth` | One round lamp face `[x, y, radius]`, centre in units of the front drawing and radius in metres, with light ring and projector drawn on it. Keep the aim almost straight ahead, or the car looks cross-eyed |
+| `fuel` | Fuel cap `[s, half width, radius]`. It gets its own flat patch, so it stays round on a sloped panel |
+| `exhaust` | How far the tips stand out, in metres. Place and size come from the `exhaust` circle in the rear drawing |
+| `flap` | Moving spoiler: `thickness`, full `lift` in metres, `tilt` in degrees and `strut` `[s, x]`. `cuts.flap` is its outline from above |
+| `intake` | Depth at the front and at the back of a recessed duct in the shoulder, in metres. Its outline is `intake` in the `front` group of the top drawing |
+| `scoop` | Air scoop on the rear glass, rows of `[s, half width, height]` from the open mouth to the tail. Keep it under the height of the car |
+| `engine_mid` | `[front, back, top]` of an engine behind the seats. Give `cabin.bay` the height of the bay floor, so it shows through the glass |
+| `sill_fade` | Stations between which the windows leave the foot of the cabin and return to the drawn edge |
+| `splitter`, `skirt`, `mirror`, `cabin`, `engine`, `hinges`, `absent_parts` | Extra parts and their places. A tailgate hinge is `[s, z]`, at the top of the glass on a fastback. `Door_axis` `[out, up, aft]` inclines the door hinge, for doors that swing up and outwards. The model carries the axis and the game opens the door about it. `Door_pivot` `[s, half width, z]` is a point on that hinge. Put it ahead of the front edge of the door and level with the skin, or the corner of the door sinks into the wing. The model check measures it. `Door_arm` `[axis, elbow, door, half width, half thickness]` with points as `[s, x, z]` draws the hinge arm. It starts on the axis well inside the wing, bends in the footwell and comes out through the door opening, never through the skin. `Door_shell` `[front points, rear points]`, each from the belt down and inside the skin, closes the door into a solid leaf for the arm to bolt to. Keep the upper front points 5 to 8 cm behind the seam so they clear the wing. `check.py` fails if the lining or arm shows through the skin during the swing |
 
 Use few rows per table. Look at `models/preview.png` in grey: silhouette, shoulders, corners, roof and the rear pillar meeting the haunch must read as the car in the renders with clean reflections. Fix the shape before looking at textures.
 
@@ -62,6 +86,8 @@ python3 scripts/make.py "<car folder>"
 ```
 
 This redraws the textures without the separate parts, leaves their paint neutral grey, cuts the parts, shades the seams and style lines by distance on the surface (`relief.py`), adds wheels, interior and mechanics, and checks the result. `CHECK OK` is required.
+
+`OPEN EDGES` means that the skin has a crack, and the build fails. Fix the grids in `skin.py` before going on.
 
 `JOIN` lines give the drawing coordinates where the side texture meets the front and rear ones, one point per height. If a painted light or trim breaks there, change its path in `car.json` so both drawings reach the join at the same height.
 
@@ -83,7 +109,7 @@ Then write `specs/paints.json`, the range the player picks from in the garage:
 
 Ask Fran for the range of each new car: they decide the colours and want it short. Do not fill it up yourself. Finishes are `solid`, `metallic` and `matte`. Start with the design colour. Names are commercial and in Spanish, like Azul Cobalto or Rojo Magma, and never a real brand's paint name. `look.paint` in each version's spec is the id it leaves the factory with. Add `look.paints`, a list of ids, when a version does not come in the whole range. `src/models.ts` imports the file. The finishes themselves are in `src/paint.ts`.
 
-Look at the lightest, the darkest and a matte paint in the viewer. Trim that takes colour, or paint that keeps the old one, is a wrong shape or a fixed `color` in the drawings.
+Look at the lightest, the darkest and a matte paint in the viewer. Trim that takes colour, or paint that keeps the old one, is a wrong shape or a fixed `color` in the drawings or in `repaint`.
 
 ## 4. Show it
 
@@ -95,8 +121,8 @@ Serve the site folder and open the printed path. **Pintura** in the side panel s
 
 ## Parts
 
-One node per category, left and right together, except the wheels: `Body`, `Hood`, `Bumper_F`, `Bumper_R`, `Tailgate`, `Door_F` (`Door_FL`, `Door_FR`), `Door_R` (`Door_RL`, `Door_RR`), `Wheel_FL`, `Wheel_FR`, `Wheel_RL`, `Wheel_RR`, `Headlight`, `Taillight`, `Glass`, `Spoiler`, `Exhaust`, `Interior`, `Seat`, `Chassis`, `Shock`, `Engine`. Each door leaf carries its own window, inner panel and mirror, and opens on its own hinge. `Glass` holds only the fixed windows. Hinged parts and wheels have their pivot at the hinge or hub.
+One node per category, left and right together, except the wheels: `Body`, `Hood`, `Bumper_F`, `Bumper_R`, `Tailgate`, `Door_F` (`Door_FL`, `Door_FR`), `Door_R` (`Door_RL`, `Door_RR`), `Wheel_FL`, `Wheel_FR`, `Wheel_RL`, `Wheel_RR`, `Headlight`, `Taillight`, `Glass`, `Spoiler`, `Exhaust`, `Interior`, `Seat`, `Chassis`, `Shock`, `Engine`, and `Splitter` and `Skirt` when the design models them. Each door leaf carries its own window, inner panel and mirror, and opens on its own hinge. `Glass` holds only the fixed windows. Hinged parts and wheels have their pivot at the hinge or hub. A moving spoiler is the node `Spoiler`, closed at rest. Its extras hold the full travel for the game: add `lift` to `position.y` and set `rotation.x` to `tilt`, both times the opening from 0 to 1.
 
 ## Limits
 
-Only five-door hatchbacks have a starting form. For any other, follow [the steps for a new body type](#a-new-body-type). Flares, wings and splitters are not built yet. Add them in `extras` in `scripts/model.py`. Follow `cars/AGENTS.md` before replacing an active model.
+There are starting forms for five-door hatchbacks (`hatch5`) and two-door fastback coupes (`coupe2`). For any other, follow [the steps for a new body type](#a-new-body-type). Flares and wings are not built yet. Add them in `extras` in `scripts/model.py`. Follow `cars/AGENTS.md` before replacing an active model.

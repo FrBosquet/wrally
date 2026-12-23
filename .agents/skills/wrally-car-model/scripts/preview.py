@@ -2,7 +2,7 @@
 import json, math, sys
 from pathlib import Path
 import bpy
-from mathutils import Vector
+from mathutils import Quaternion, Vector
 A = sys.argv[sys.argv.index('--')+1:]
 root, grey = Path(A[0]), 'grey' in A
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -28,8 +28,13 @@ if grey:
     for o in sc.objects:
         if o.type == 'MESH':
             for k, s in enumerate(o.material_slots):
-                if s.material.name in ('side', 'front', 'rear', 'top', 'paint', 'glass'):
+                if s.material.name in ('front', 'rear', 'top', 'fuel', 'paint', 'glass'):
                     s.material = m
+                elif s.material.name == 'side':     # keeps its alpha, so the wheel openings stay open
+                    t, b = s.material.node_tree, next(n for n in s.material.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+                    for k in [k for k in t.links if k.to_socket == b.inputs['Base Color']]:
+                        t.links.remove(k)
+                    b.inputs['Base Color'].default_value, b.inputs['Roughness'].default_value, b.inputs['Metallic'].default_value = (.35, .35, .37, 1), .28, 0
 for i in bpy.data.images:
     for m in bpy.data.materials:
         if m.use_nodes:
@@ -77,8 +82,9 @@ for k, (p, lens) in VIEWS.items():
     if k == 'o':                    # doors open, to see that glass and panel travel with them
         for o in sc.objects:
             if o.name[:5] == 'Door_' and o.name[-1] in 'LR' and len(o.name) == 7:
-                o.rotation_mode = 'XYZ'
-                o.rotation_euler.z += math.radians(55 if o.name[-1] == 'R' else -55)
+                x, y, z = o.get('axis') or (0, 1 if o.name[-1] == 'R' else -1, 0)       # glTF axes
+                o.rotation_mode = 'QUATERNION'
+                o.rotation_quaternion = Quaternion((x, -z, y), math.radians(60))
     cam.rotation_euler = (Vector((-.65, 1.9, .72) if k == 'l' else (0, 0, .68))-Vector(p)).to_track_quat('-Z', 'Y').to_euler()
     sc.render.filepath = str(root/f'models/.p_{k}.png')
     bpy.ops.render.render(write_still=True)

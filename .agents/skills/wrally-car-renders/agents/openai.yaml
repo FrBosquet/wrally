@@ -1,0 +1,4 @@
+interface:
+  display_name: "WRALLY Car Renders"
+  short_description: "Turn a car sketch, photo or concept into the approved pair of WRALLY studio renders"
+  default_prompt: "Use $wrally-car-renders to make the front and rear three-quarter renders of this car."

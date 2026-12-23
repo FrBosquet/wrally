@@ -4,11 +4,12 @@ from pathlib import Path
 import bpy
 import numpy as np
 from mathutils import Vector
+from mathutils.geometry import delaunay_2d_cdt
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[2]/'wrally-car-assets/scripts'), str(Path(__file__).resolve().parents[4]/'scripts')]
 import build
 import car_paint
 import relief
-from skin import Skin, curve, cut
+from skin import skin as make_skin, curve, cut, open_edges
 
 ROOT = Path(sys.argv[sys.argv.index('--')+1])
 CAR, F = json.loads((ROOT/'design/car.json').read_text()), json.loads((ROOT/'specs/form.json').read_text())
@@ -17,6 +18,8 @@ UV = json.loads((TEX/'uv.json').read_text())
 D, U = {k: v/1000 for k, v in CAR['dims'].items()}, CAR['unit_mm']/1000
 L, H = D['length'], D['height']
 PARTS, PIVOT = {}, {}
+HOLLOW_TAIL = str(CAR['decisions']['taillight'].get('value', '')).startswith('modelled') if isinstance(CAR['decisions']['taillight'], dict) else False
+RIM = (build.bounds(next(s['d'] for s in CAR['parts']['wheel']['shapes'] if s['id'] == 'rim'))[2] if any(s['id'] == 'rim_in' for s in CAR['parts']['wheel']['shapes']) else 64)*U
 SIDE = lambda p: (p[0]/U, (H-p[2])/U)
 FACE = lambda p: (p[1]/U, (H-p[2])/U)
 PROJ = {'side': SIDE, 'front': FACE, 'rear': FACE, 'top': lambda p: (p[0]/U, p[1]/U)}
@@ -47,8 +50,9 @@ def view_uv(v, p):
     return ((q[0]-b[0])/b[2], 1-(q[1]-b[1])/b[3])
 
 
-def outline(v, name, tol=.5):
+def outline(v, name, tol=None):
     """Named drawing outline with only the points its shape needs."""
+    tol = tol or F.get('outline_tol', {}).get(name, .5)
     d = name if name[:1] == 'M' else build.named(CAR, v)[name]
     p = build.sample(d, 10)[0]
     p = p[:-1] if p[0] == p[-1] else p
@@ -66,17 +70,66 @@ def outline(v, name, tol=.5):
 
 
 # ---- body -----------------------------------------------------------------
-LID = lid_box() if any(l['id'] == 'fuel_cap' for l in CAR['views']['side']['lines']) else None
+LID = lid_box() if 'fuel' not in F and any(l['id'] == 'fuel_cap' for l in CAR['views']['side']['lines']) else None
+
+
+def lid_patch(tris):
+    """Fuel cap placed by the form as [s, x, radius]. Its square patch lies flat on the surface there, so the cap stays round."""
+    s, x, r = F['fuel']
+    c, n = top_point(tris, s, x)
+    e = V3(1, 0, 0)-n*n[0]
+    e = e/np.linalg.norm(e)
+    px = UV['top'][2]/bpy.data.images.load(str(TEX/'top.png'), check_existing=True).size[0]*.6        # finer than the paint around it, so a small circle reads round
+    half = math.ceil((r/U+4)/px)
+    return {'c': c, 'n': n, 'e': e, 'f': np.cross(n, e), 'h': half*px, 'texels': half*2, 'r': r/U}
+
+
+def top_point(tris, s, x):
+    """Point and normal of the upper surface seen from above."""
+    for t in tris:
+        a, b, c = (p[:2] for p in t['P'])
+        M = np.array([b-a, c-a]).T
+        if t['grid'] in ('roof', 'side', 'shoulder') and abs(np.linalg.det(M)) > 1e-12:
+            u, v = np.linalg.solve(M, [s-a[0], x-a[1]])
+            if min(u, v, 1-u-v) > -1e-6:
+                c, n = (sum(k*np.array(q) for k, q in zip((1-u-v, u, v), t[key])) for key in ('P', 'N'))
+                return c, n/np.linalg.norm(n)
+
+
+def lid_uv(p, L):
+    q = (np.array(p)-L['c'])/U
+    return (q @ L['e'], q @ L['f'])
+
+
+def to_sill(poly, push):
+    """Lower edge of a side window moved onto the foot of the cabin, so no strip of paint and no black spill is left there."""
+    foot, belt, out = curve(F['foot']), list(zip(*F['belt'])), []
+    for a, b in zip(poly, poly[1:]+poly[:1]):
+        low = all(p[1] > np.interp(p[0], *belt)-8 for p in (a, b))
+        n = max(1, math.ceil(abs(b[0]-a[0])/28)) if low else 1
+        out += [(a[0]+(b[0]-a[0])*k/n, a[1]+(b[1]-a[1])*k/n) for k in range(n)]
+    res, (s0, s1) = [], F.get('sill_fade', (2.8, 3.15))
+    for x, y in out:
+        up = np.interp(x, *belt)-y                      # height over the drawn belt
+        w = min(max((x*U-s0)/(s1-s0), 0), 1)
+        w = 1-w*w*(3-2*w)                               # towards the rear the drawn edge takes over
+        k = w*min(max((20-up)/12, 0), 1)
+        res.append((x, y+k*((H-foot(x*U)[1])/U-np.interp(x, *belt)+push)))
+    return res
 
 
 def body():
+    global FUEL
     prof = build.sample(build.named(CAR, 'side')['silhouette'], 12)[0]
     top = sorted({round(x*U, 4): H-y*U for x, y in prof if y < 200 and x < 320}.items())
-    skin = Skin(F, lambda s: float(np.interp(s, *zip(*top))))
+    skin = make_skin(F, lambda s: float(np.interp(s, *zip(*top))))
     tris = skin.triangles()
+    if gaps := open_edges(tris):
+        print('OPEN EDGES', len(gaps), gaps[:6])
     # JOIN lines printed below are where the side drawing meets the front and rear ones.
     # Change drawing on one whole column at each corner, so the join is a straight line.
-    g, faces = skin.grids['lower'], {}
+    g, faces, deck = skin.grids['lower'], {}, 'deck' in F
+    sail = next(j for j, p in enumerate(skin.grids['side'][0]) if p[0] >= F['blend'][0]-.2) if deck else 0
     for j in range(len(g[0])-1):
         a, b = np.array(g[3][j]), np.array(g[3][j+1])
         faces[j] = 'side' if abs(b[0]-a[0]) > abs(b[1]-a[1]) else 'front' if a[0] < L/2 else 'rear'
@@ -84,42 +137,73 @@ def body():
         n, g = np.abs(t['n']), t['grid']
         t['view'] = {'hood': 'top', 'roof': 'top', 'fillet': 'top', 'windscreen': 'front', 'backlight': 'rear', 'side': 'side'}.get(g) or \
             ('top' if g == 'shoulder' and n[2] > .8 else faces[t['col']] if g == 'lower' else 'side' if n[1] > n[0]*.9 else 'rear')
+        # Whole rows and columns change drawing, never single triangles, so no patchwork appears.
+        if deck and (g in ('backlight', 'shoulder') or g == 'side' and t['col'] >= sail or
+                     g == 'lower' and any(t['row'] >= r and max(p[0] for p in t['P']) <= s+1e-6 for s, r in F['top_rows'])):
+            t['view'] = 'top'
     for j in range(1, len(faces)):
         if faces[j] != faces[j-1]:
             print('JOIN', faces[j-1], faces[j], [(round(r[j][0]/U), round(r[j][1]/U), round((H-r[j][2])/U)) for r in skin.grids['lower'][::2]])
     mid = lambda t: sum(t['P'])/3
     on = lambda grids, a=-9, b=9: lambda t: t['grid'] in grids and a < mid(t)[0] < b
-    for v, name, use in (('front', 'headlight', on(['lower'], -1, 1.0)), ('front', 'headlight_drl', on(['lower'], -1, 1.0)), ('front', 'foglight', on(['lower'], -1, .52)),
+    for v, name, use in (('front', 'headlight', on(['lower'], -1, 1.0)), *(() if 'lamp_disc' in F else (('front', 'headlight_drl', on(['lower'], -1, 1.0)),)), ('front', 'foglight', on(['lower'], -1, .52)),
                          ('rear', 'taillight_panel', lambda t: t['view'] == 'rear' and on(['lower'], 3.5)(t)),
                          ('side', 'taillight', lambda t: t['view'] == 'side' and on(['lower'], 3.5)(t)), ('rear', 'reflector', on(['lower'], 3.9)),
-                         ('side', 'dlo', on(['side', 'shoulder'])), ('side', 'glass_front', on(['side'])), ('side', 'glass_rear', on(['side'])), ('side', 'glass_quarter', on(['side'])),
-                         ('front', 'windscreen', on(['windscreen'])), ('rear', 'backlight', on(['backlight']))):
-        tris = cut(tris, outline(v, name), PROJ[v], use, name)
+                         ('side', 'dlo', on(['side'] if deck else ['side', 'shoulder'])), ('side', 'glass_front', on(['side'])), ('side', 'glass_rear', on(['side'])), ('side', 'glass_quarter', on(['side'])),
+                         ('front', 'windscreen', on(['windscreen'])), ('top', 'backlight', on(['roof'])) if deck else ('rear', 'backlight', on(['backlight']))):
+        if name not in build.named(CAR, v) or HOLLOW_TAIL and name == 'taillight':
+            continue
+        poly = outline(v, name)
+        if deck and v == 'side' and name.startswith(('dlo', 'glass_')):
+            poly = to_sill(poly, 1.5 if name == 'dlo' else 0)
+        tris = cut(tris, poly, PROJ[v], use, name)
+    if 'intake' in F:
+        tris = cut(tris, outline('top', next(q['d'] for q in CAR['views']['top']['front'] if q['id'] == 'intake'), .6), PROJ['top'], on(['shoulder'], 2.5), 'intake')
+    if 'exhaust' in F:
+        x0, y0, x1, y1 = build.bounds(build.named(CAR, 'rear')['exhaust'])
+        r, n = (x1-x0)/2*1.16, 10
+        hole = [((x0+x1)/2+r*math.cos(2*math.pi*k/n), (y0+y1)/2+r*math.sin(2*math.pi*k/n)) for k in range(n)]
+        tris = cut(tris, hole, FACE, lambda t: on(['lower'], 3.9)(t) and t['n'][0] > .3, 'exhaust')
     # Black plastic from the hood to the glass, across to the pillars
     g = build.bounds(build.named(CAR, 'front')['windscreen'])
     tris = cut(tris, [(0, g[3]), (g[2], g[3]), (g[2]+12, g[3]+22), (g[2]+12, g[3]+60), (0, g[3]+60)], PROJ['front'], on(['windscreen']), 'cowl')
     C = F['cuts']
-    belt = sorted(p for p in outline('side', 'dlo') if p[1] > 95)
+    belt = F.get('belt') or sorted(p for p in outline('side', 'dlo') if p[1] > 95)
     above = lambda t: SIDE(mid(t))[1] < np.interp(SIDE(mid(t))[0], *zip(*belt))+.6
-    for name, v, use in (('bumper_front', 'side', on(['lower'], -1, 1.0)), ('bumper_rear', 'side', on(['lower'], 3.5)),
-                         ('hatch', 'rear', on(['lower', 'shoulder', 'backlight'], 3.7)),
+    for name, v, use in (('hood', 'top', on(['hood'])), ('bumper_front', 'side', on(['lower'], -1, 1.0)), ('bumper_rear', 'side', on(['lower'], 3.5)),
+                         ('hatch', 'rear', on(['lower', 'shoulder', 'backlight'], 3.7)), ('hatch_top', 'top', on(['roof', 'shoulder', 'side', 'backlight'], 2.8)), ('flap', 'top', on(['shoulder'], 3.9)),
                          ('door_front', 'side', on(['lower', 'shoulder', 'side'], 1, 3.3)), ('door_rear', 'side', on(['lower', 'shoulder', 'side'], 2, 3.8))):
         if name in C:
             tris = cut(tris, outline(v, C[name], .8), PROJ[v], use, name)
     if LID:
         x, y, w, h = LID[1]
         tris = cut(tris, [(x, y), (x+w, y), (x+w, y+h), (x, y+h)], SIDE, lambda t: t['view'] == 'side' and on(['lower', 'shoulder'], 3.4)(t), 'fuel')
+    FUEL = lid_patch(tris) if 'fuel' in F else None
+    if FUEL:
+        h = FUEL['h']
+        tris = cut(tris, [(-h, -h), (h, -h), (h, h), (-h, h)], lambda p: lid_uv(p, FUEL),
+                   lambda t: np.linalg.norm(mid(t)-FUEL['c']) < .25 and t['n'] @ FUEL['n'] > .4, 'fuel')
     for t in tris:
         tag, g = t['tag'], t['grid']
-        if g in ('side', 'shoulder') and 'dlo' not in tag and above(t):
+        if g == 'side' and 'dlo' not in tag if deck else g in ('side', 'shoulder') and 'dlo' not in tag and above(t):
             tag = t['tag'] = tag-{'door_front', 'door_rear'}      # roof rail and pillars stay on the body
         wrap = next((w for w in ('headlight', 'foglight', 'taillight_panel', 'taillight', 'reflector') if w in tag), None)
         glass = [w for w in tag if w.startswith('glass_') or w in ('windscreen', 'backlight')]
-        part = {'glass_front': 'Door_F', 'glass_rear': 'Door_R'}.get(glass[0], 'Glass') if glass else 'Hood' if g == 'hood' else 'Headlight' if wrap == 'headlight' else 'Taillight' if wrap in ('taillight', 'taillight_panel') else \
-            'Tailgate' if 'hatch' in tag or g == 'backlight' else 'Bumper_F' if 'bumper_front' in tag else 'Bumper_R' if 'bumper_rear' in tag else \
+        part = 'Tailgate' if deck and 'backlight' in glass else {'glass_front': 'Door_F', 'glass_rear': 'Door_R'}.get(glass[0], 'Glass') if glass else 'Hood' if g == 'hood' and ('hood' in tag or 'hood' not in C) else 'Headlight' if wrap == 'headlight' else 'Taillight' if wrap in ('taillight', 'taillight_panel') else \
+            'Tailgate' if tag & {'hatch', 'hatch_top'} or g == 'backlight' else 'Bumper_F' if 'bumper_front' in tag else 'Bumper_R' if 'bumper_rear' in tag else \
             'Door_F' if 'door_front' in tag else 'Door_R' if 'door_rear' in tag else 'Body'
         if part == 'Headlight':
             lamp(t)
+        elif part == 'Taillight' and HOLLOW_TAIL:
+            tail_lamp(t)
+        elif 'intake' in tag:
+            DUCT.append(t)
+        elif 'exhaust' in tag:
+            add(part, 'dark', [p-V3(PIPE, 0, 0) for p in t['P']], t['N'])
+            HOLES.append(t)
+        elif part == 'Tailgate' and 'flap' in tag:
+            add('Spoiler', t['view'], t['P'], t['N'], [view_uv(t['view'], p) for p in t['P']])
+            FLAP.append(t)
         elif glass:
             add(part, 'glass', t['P'], t['N'])
         elif 'dlo' in tag or 'cowl' in tag:
@@ -127,24 +211,47 @@ def body():
         elif wrap:
             b, look = UV[wrap], SIDE if wrap == 'taillight' else FACE
             add(part, wrap, t['P'], t['N'], [((look(p)[0]-b[0])/b[2], 1-(look(p)[1]-b[1])/b[3]) for p in t['P']])
+        elif 'fuel' in tag and FUEL:
+            k, h = {'right': 1, 'left': -1}[CAR['fuel_side']], FUEL['h']
+            add(part, 'fuel', t['P'], t['N'], [((u+h)/(2*h), (v+h)/(2*h)) for u, v in (lid_uv(p, FUEL) for p in t['P'])], only=k)
+            add(part, t['view'], t['P'], t['N'], [view_uv(t['view'], p) for p in t['P']], only=-k)
         elif 'fuel' in tag:         # the cap is on one side only, so that side gets its own patch of texture
             k, (x, y, w, h) = {'right': 1, 'left': -1}[CAR['fuel_side']], LID[1]
             add(part, 'fuel', t['P'], t['N'], [((SIDE(p)[0]-x)/w, 1-(SIDE(p)[1]-y)/h) for p in t['P']], only=k)
             add(part, 'side', t['P'], t['N'], [view_uv('side', p) for p in t['P']], only=-k)
         else:
             add(part, t['view'], t['P'], t['N'], [view_uv(t['view'], p) for p in t['P']])
+    global SURFACE
+    SURFACE = body_x(tris)
     rims(tris)
+    if HOLLOW_TAIL:
+        tail_rims()
+    if HOLES:
+        exhaust(hole)
+    if DUCT:                    # the floor slopes down towards the back, where the air goes in
+        s0, s1 = (f(p[0] for t in DUCT for p in t['P']) for f in (min, max))
+        a, b = F['intake']
+        tray('Body', DUCT, lambda p: V3(0, 0, -a-(b-a)*(p[0]-s0)/(s1-s0)), 'lampbed', PROJ['top'])
+    if 'scoop' in F:
+        scoop(tris)
+    if FLAP:
+        flap()
     return skin
 
 
-LAMP = []
-AIM = V3(-1, .7, 0)/np.hypot(1, .7)     # where the lamp looks
-DEEP = -AIM*.1                           # the bowl goes straight back, so its roof never covers the projector
+LAMP, TAIL, HOLES, FLAP, DUCT, FUEL = [], [], [], [], [], None
+PIPE = .1                               # depth of the exhaust openings
+AIM = V3(*F.get('lamp_aim', (-1, .7, 0)))
+AIM = AIM/np.linalg.norm(AIM)           # where the lamp looks
+DEEP = -AIM*F.get('lamp_depth', .1)                           # the bowl goes straight back, so its roof never covers the projector
 
 
 def lamp(t):
     """Clear cover flush with the body, a light strip just behind it and an open bowl below."""
     add('Headlight', 'cover', t['P'], t['N'])
+    if 'lamp_disc' in F:
+        LAMP.append(t)
+        return
     if 'headlight_drl' in t['tag']:
         add('Headlight', 'light', [p-n*.004 for p, n in zip(t['P'], t['N'])], t['N'])
         return
@@ -154,10 +261,29 @@ def lamp(t):
     LAMP.append(t)
 
 
-def rims(tris):
-    """Walls of the bowl, and the projector standing inside it."""
-    outlines, top = [outline('front', 'headlight'), outline('front', 'headlight_drl')], curve(F['edge_z'])
+def tail_lamp(t):
+    """Open recess. The panel drawing lies on its floor."""
+    TAIL.append(t)
 
+
+def tail_rims():
+    """Walls of the recess, and the light rings standing on its floor."""
+    deep = V3(-F['tail_depth'], 0, 0)
+    b = UV['taillight_panel']
+    tray('Taillight', TAIL, lambda p: deep, 'taillight_panel', FACE, lambda p: ((FACE(p)[0]-b[0])/b[2], 1-(FACE(p)[1]-b[1])/b[3]))
+    x0, y0, x1, y1 = build.bounds(build.named(CAR, 'rear')['taillight'])
+    hole = build.bounds(build.named(CAR, 'rear')['taillight_hole'])
+    x, z, r, q = (x0+x1)/2*U, H-(y0+y1)/2*U, (x1-x0)/2*U, (hole[2]-hole[0])/2*U
+    P = np.vstack([t['P'] for t in TAIL])
+    at = lambda x: min(P[np.argsort(np.hypot(P[:, 1]-x, P[:, 2]-z))[:3]][:, 0])
+    a = V3(1, (at(x-r)-at(x+r))/(2*r), 0)       # square to the tail, so the ring stays below its edge
+    c = V3(at(x)-.014, x, z)
+    lathe('Taillight', c, a, [(r*.97, -.03), (r*.97, 0), ((r+q)/2, .004), (q, 0), (q, -.03)], 12, ['stop', 'glow', 'glow', 'stop'])
+    lathe('Taillight', c, a, [(q, -.022), (0, -.022)], 12, ['bowl'])
+
+
+def walls(part, tris, outlines, deep, also=lambda m: False):
+    """Close the sides of a recess along its drawn outline."""
     def near(p, poly):
         p = np.array(p)
         for a, b in zip(poly, poly[1:]+poly[:1]):
@@ -167,7 +293,7 @@ def rims(tris):
                 return True
         return False
     edges = {}
-    for t in LAMP:
+    for t in tris:
         for i in range(3):
             a, b = t['P'][i], t['P'][(i+1) % 3]
             k = tuple(sorted((tuple(np.round(a, 5)), tuple(np.round(b, 5)))))
@@ -176,8 +302,120 @@ def rims(tris):
         a, b = e[0]
         m = (a+b)/2
         # Only the outer outline gets a wall: a drawn edge, or the top edge of the body.
-        if len(e) == 1 and (any(near(FACE(m), o) for o in outlines) or abs(m[2]-top(m[0])) < .004):
-            add('Headlight', 'bowl', [a, b, b+DEEP, a+DEEP])
+        if len(e) == 1 and (any(near(FACE(m), o) for o in outlines) or also(m)):
+            add(part, 'bowl', [a, b, b+deep, a+deep])
+
+
+def exhaust(hole):
+    """One round tip on each side, standing in an opening of the diffuser."""
+    walls('Bumper_R', HOLES, [hole], V3(-PIPE, 0, 0))
+    x0, y0, x1, y1 = build.bounds(build.named(CAR, 'rear')['exhaust'])
+    x, z, r = (x0+x1)/2*U, H-(y0+y1)/2*U, (x1-x0)/2*U
+    c = V3(max(p[0] for t in HOLES for p in t['P'])+F['exhaust'], x, z)
+    lathe('Exhaust', c, V3(1, 0, 0), [(r, -.09), (r, -.006), (r*.94, 0), (r*.84, -.004), (r*.8, -.075), (0, -.075)], 10, ['metal', 'chrome', 'chrome', 'pipe', 'pipe'])
+
+
+def border(tris, tol):
+    """Outer edge of a patch in order, with only the points it needs. The centre plane is left open."""
+    n, key = {}, lambda p: tuple(np.round(p, 5))
+    for t in tris:
+        for i in range(3):
+            a, b = t['P'][i], t['P'][(i+1) % 3]
+            n.setdefault(tuple(sorted((key(a), key(b)))), []).append((a, b))
+    go = {key(e[0][0]): e[0] for e in n.values() if len(e) == 1 and max(e[0][0][1], e[0][1][1]) > 1e-4}
+
+    def thin(q):
+        a, t = q[0], q[-1]-q[0]
+        off = [np.linalg.norm(np.cross(p-a, t))/max(1e-9, np.linalg.norm(t)) for p in q[1:-1]]
+        i = int(np.argmax(off)) if off else 0
+        return [q[0], q[-1]] if not off or off[i] < tol else thin(q[:i+2])[:-1]+thin(q[i+1:])
+    out = []
+    while go:
+        ends = {key(b) for _, b in go.values()}
+        k, path = next((k for k in go if k not in ends), next(iter(go))), []
+        while k in go:
+            a, last = go.pop(k)
+            path.append(a)
+            k = key(last)
+        path.append(last)
+        far = int(np.argmax([np.linalg.norm(p-path[0]) for p in path]))
+        out.append(thin(path[:far+1])[:-1]+thin(path[far:]) if 0 < far < len(path)-1 else thin(path))
+    return max(out, key=lambda q: sum(np.linalg.norm(b-a) for a, b in zip(q, q[1:])))      # the rest are joints inside the patch
+
+
+def tray(part, tris, deep, floor, look, uv=None, blade=False, tol=.0015):
+    """Walls along the border of a patch and one simple floor at deep(p) below it. blade: the same shape seen from outside."""
+    N = {tuple(np.round(p, 5)): n for t in tris for p, n in zip(t['P'], t['N'])}
+    side = -1 if blade else 1
+    path = border(tris, tol)
+    mid = sum(path)/len(path)
+    if min(p[1] for p in path) < 1e-4:
+        mid = mid*V3(1, 0, 1)
+    for a, b in zip(path, path[1:]):
+        da, db = deep(a), deep(b)
+        n = np.cross(b-a, da+db)
+        n = n/np.linalg.norm(n)*side*(1 if n @ (mid-(a+b)/2) > 0 else -1)
+        add(part, 'bowl', [a, b, b+db, a+da], [n]*4)
+    q = path[:-1] if np.linalg.norm(path[0]-path[-1]) < 1e-5 else path
+    _, _, faces, *_ = delaunay_2d_cdt([Vector(look(p)) for p in q], [(i, (i+1) % len(q)) for i in range(len(q))], [], 1, 1e-6)
+    for f in faces:
+        P = [q[i]+deep(q[i]) for i in f]
+        add(part, floor, P, [N[tuple(np.round(q[i], 5))]*side for i in f], uv and [uv(p) for p in P])
+
+
+def scoop(tris):
+    """Air scoop on the rear glass. Rows of [s, half width, height] over the surface, the first one is the open mouth."""
+    def ring(s, w, h, k=1, base=-.006):
+        z = lambda x: top_point(tris, s, x)[0][2]
+        return [V3(s, w*k, z(w)+base), V3(s, w*.97*k, z(w)+h*.62), V3(s, w*.7*k, z(0)+h*.95-(1-k)*.05), V3(s, 0, z(0)+h-(1-k)*.05)]
+    R = [ring(*q) for q in F['scoop']]
+    out = [V3(0, 1, .1), V3(0, .9, .45), V3(0, .4, .9), V3(0, 0, 1)]
+    out = [n/np.linalg.norm(n) for n in out]
+    for a, b in zip(R, R[1:]):
+        for k in range(3):
+            add('Tailgate', 'gloss', [a[k], b[k], b[k+1], a[k+1]], [out[k], out[k], out[k+1], out[k+1]])
+    s, w, h = F['scoop'][0]
+    lip, end = ring(s, w, h, .87, .008), ring(s+.1, w, h-.012, .8, .004)
+    for k in range(3):
+        add('Tailgate', 'gloss', [R[0][k], R[0][k+1], lip[k+1], lip[k]], [V3(-1, 0, 0)]*4)
+        add('Tailgate', 'bowl', [lip[k], lip[k+1], end[k+1], end[k]], [-out[k], -out[k+1], -out[k+1], -out[k]])
+    add('Tailgate', 'gloss', [R[0][0], lip[0], lip[0]*V3(1, 0, 1), R[0][0]*V3(1, 0, 1)], [V3(-1, 0, 0)]*4)
+    add('Tailgate', 'bowl', [lip[0], end[0], end[0]*V3(1, 0, 1), lip[0]*V3(1, 0, 1)], [V3(0, 0, 1)]*4)
+    add('Tailgate', 'pipe', [end[0], end[1], end[2], end[3], end[0]*V3(1, 0, 1)], [V3(-1, 0, 0)]*5)
+
+
+def flap():
+    """Moving spoiler cut out of the tailgate: a closed blade on two struts, over a tray that shows when it rises."""
+    M = F['flap']
+    under, deep = V3(-.008, 0, -M['thickness']), V3(-.012, 0, -M['thickness']-.012)
+    tray('Spoiler', FLAP, lambda p: under, 'bowl', PROJ['top'], blade=True, tol=.002)
+    tray('Tailgate', FLAP, lambda p: deep, 'bowl', PROJ['top'], tol=.002)
+    s, x = M['strut']
+    z = min((p for t in FLAP for p in t['P']), key=lambda p: np.hypot(p[0]-s, p[1]-x))[2]
+    # Long enough to stay under the tray at full travel, so the blade never floats.
+    box('Spoiler', 'trim', (s-.025, x-.01, z-M['lift']-.11), (s+.025, x+.01, z-.006), skip=(0, 1))
+    PIVOT['Spoiler'] = V3(min(p[0] for t in FLAP for p in t['P']), 0, max(p[2] for t in FLAP for p in t['P']))
+
+
+def lamp_disc(cover, depth):
+    """One round face inside the lamp, with the light ring and the projector drawn on it."""
+    x, z, r = F['lamp_disc'][0]*U, H-F['lamp_disc'][1]*U, F['lamp_disc'][2]
+    e = np.cross(AIM, V3(0, 0, 1))
+    e = e/np.linalg.norm(e)
+    f = np.cross(e, AIM)
+    c = V3(depth([e*math.cos(k*math.pi/8)*r+f*math.sin(k*math.pi/8)*r for k in range(16)], x, z), x, z)
+    uv = lambda p: (.5+(p-c) @ e/(2*r), .5+(p-c) @ f/(2*r))
+    lathe('Headlight', c, AIM, [(r, -.03), (r, 0)], 16, ['trim'])
+    lathe('Headlight', c, AIM, [(r, 0), (r*.5, -.012), (0, -.004)], 16, ['projector'], uv=uv)
+
+
+def rims(tris):
+    """Walls of the bowl, and the projector standing inside it."""
+    top = curve(F['edge_z'])
+    if 'lamp_disc' in F:
+        tray('Headlight', LAMP, lambda p: DEEP, 'lampbed', FACE)
+    else:
+        walls('Headlight', LAMP, [outline('front', 'headlight'), outline('front', 'headlight_drl')], DEEP, lambda m: abs(m[2]-top(m[0])) < .004)
 
     def cover(x, z):
         """Station of the cover in front of a point, or None outside the lamp."""
@@ -189,14 +427,18 @@ def rims(tris):
                     u, v = np.linalg.solve(M, [x-p[1], z-p[2]])
                     if u > -1e-6 and v > -1e-6 and u+v < 1+1e-6:
                         return p[0]+u*(q[0]-p[0])+v*(r[0]-p[0])
+
+    def depth(ring, x, z):
+        """Stand far enough back for the whole ring to clear the cover."""
+        return max(cover(x+q[1], z+q[2])-q[0] for q in ring if cover(x+q[1], z+q[2]) is not None)+F.get('projector_gap', .012)
+    if 'lamp_disc' in F:
+        return lamp_disc(cover, depth)
     x0, y0, x1, y1 = build.bounds(build.named(CAR, 'front')['headlight_projector'])
     x, z, r = (x0+x1)/2*U, H-(y0+y1)/2*U, (x1-x0)/2*U*.85
     n = AIM
     e, f = np.cross(n, V3(0, 0, 1)), V3(0, 0, 1)
     ring = [e*math.cos(k*math.pi/5)*r+f*math.sin(k*math.pi/5)*r for k in range(10)]
-    # Stand far enough back for the whole ring to clear the cover.
-    depth = max(cover(x+q[1], z+q[2])-q[0] for q in ring if cover(x+q[1], z+q[2]) is not None)+.012
-    c = V3(depth, x, z)
+    c = V3(depth(ring, x, z), x, z)
     lathe('Headlight', c, n, [(r, -.05), (r, 0), (r*.8, .002), (r*.72, -.012)], 10, ['trim', 'chrome', 'trim'])
     lathe('Headlight', c, n, [(r*.72, -.012), (0, -.004)], 10, ['light'])
 
@@ -223,13 +465,15 @@ def lathe(part, c, axis, prof, n, mats, mirror=True, uv=None, smooth=True, phase
             add(part, mats[i % len(mats)], [P[j] for j in keep], [nn[j] for j in keep], tex, mirror)
 
 
-def box(part, mat, a, b, mirror=True, taper=(0, 0)):
-    """Box from corner a to corner b. taper moves the top face in s."""
+def box(part, mat, a, b, mirror=True, taper=(0, 0), skip=()):
+    """Box from corner a to corner b. taper moves the top face in s. skip leaves out hidden faces: 0 bottom, 1 top, 2 inner side."""
     (s0, x0, z0), (s1, x1, z1) = a, b
     q = [V3(s, x, z) for z in (z0, z1) for s, x in ((s0, x0), (s1, x0), (s1, x1), (s0, x1))]
     for i, k in ((4, 0), (5, 1), (6, 1), (7, 0)):
         q[i][0] += taper[k]
-    for f in ((3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+    for m, f in enumerate(((3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7))):
+        if m in skip:
+            continue
         P = [q[i] for i in f]
         n = np.cross(P[1]-P[0], P[2]-P[0])
         if n @ (sum(P)/4-sum(q)/8) < 0:
@@ -241,12 +485,27 @@ def flat(part, mat, P, mirror=True):
     add(part, mat, P, mirror=mirror)
 
 
+def body_x(tris):
+    """Half width of the body side at a station and height, or None outside it."""
+    T = np.array([t['P'] for t in tris if t['grid'] in ('lower', 'shoulder') and abs(t['n'][1]) > .05])
+    A, B, C = (T[:, k][:, [0, 2]] for k in range(3))
+    det = (B[:, 0]-A[:, 0])*(C[:, 1]-A[:, 1])-(C[:, 0]-A[:, 0])*(B[:, 1]-A[:, 1])
+
+    def at(s, z):
+        with np.errstate(divide='ignore', invalid='ignore'):
+            u = ((s-A[:, 0])*(C[:, 1]-A[:, 1])-(C[:, 0]-A[:, 0])*(z-A[:, 1]))/det
+            v = ((B[:, 0]-A[:, 0])*(z-A[:, 1])-(s-A[:, 0])*(B[:, 1]-A[:, 1]))/det
+        m = (u > -1e-4) & (v > -1e-4) & (u+v < 1+1e-4)
+        return float((T[:, 0, 1]+u*(T[:, 1, 1]-T[:, 0, 1])+v*(T[:, 2, 1]-T[:, 0, 1]))[m].max()) if m.any() else None
+    return at
+
+
 def running_gear():
-    R, w = D['tyre_diameter']/2, D['tyre_width']/2
-    rim = 64*U
+    R, rim = D['tyre_diameter']/2, RIM
     axles = {'F': D['front_overhang'], 'R': D['front_overhang']+D['wheelbase']}
     for k, s in axles.items():
         x = D['front_track' if k == 'F' else 'rear_track']/2
+        w = D['tyre_width' if k == 'F' else 'rear_tyre_width']/2 if 'rear_tyre_width' in D else D['tyre_width']/2
         for side, sg in (('L', -1), ('R', 1)):
             c, a, part = V3(s, sg*x, R), V3(0, sg, 0), f'Wheel_{k}{side}'
             PIVOT[part] = c
@@ -257,27 +516,49 @@ def running_gear():
             lathe(part, c, a, [(rim, w-.012), (.1, w-.04), (0, w-.034)], 20, ['rim'], False, uv)
         c = V3(s, x, R)
         uvb = lambda p: ((((p[0]-c[0])/U)-b[0])/b[2], 1-((c[2]-p[2])/U-b[1])/b[3])
-        lathe('Chassis', c, V3(0, 1, 0), [(.19, .02), (0, .02)], 12, ['brake'], True, uvb)
+        lathe('Chassis', c, V3(0, 1, 0), [(.19, .02), (0, .02)], 10 if 'cabin' in F else 12, ['brake'], True, uvb)
         d = -1 if k == 'F' else -1
-        box('Chassis', 'caliper', (s+d*.215, x-.01, R-.09), (s+d*.13, x+.04, R+.09))
+        box('Chassis', 'caliper', (s+d*.215, x-.01, R-.09), (s+d*.13, x+.04, R+.09), skip=(2,) if 'cabin' in F else ())
         for q in (-1,):
-            lathe('Shock', V3(s, x-.16, R), V3(0, -.12, 1), [(.045, 0), (.045, .3)], 6, ['metal'])
+            lathe('Shock', V3(s, x-.16, R), V3(0, -.12, 1), [(.045, 0), (.045, .3)], 4 if 'cabin' in F else 6, ['metal'])
         # Wheel tub
         r, z0 = R+.078, F['bottom']
-        xi, xo = x-.17, x+D['tyre_width']/2-.012
+        xi, xo = x-F.get('tub_depth', .17), x+w-.012
         ang = [math.pi*i/8 for i in range(9)]
         arc = [V3(s-math.cos(t)*r, 0, R+math.sin(t)*r) for t in ang]
         arc = [V3(arc[0][0], 0, z0)]+arc+[V3(arc[-1][0], 0, z0)]
+        side = (lambda p: V3(0, min(xo, (SURFACE(p[0], p[2]+.004) or xo)-.006), 0)) if 'deck' in F else (lambda p: V3(0, xo, 0))   # the tub ends at the skin
         for p, q in zip(arc, arc[1:]):
-            flat('Chassis', 'dark', [p+V3(0, xi, 0), q+V3(0, xi, 0), q+V3(0, xo, 0), p+V3(0, xo, 0)])
+            flat('Chassis', 'dark', [p+V3(0, xi, 0), q+V3(0, xi, 0), q+side(q), p+side(p)])
         for p, q in zip(arc, arc[1:]):
             flat('Chassis', 'dark', [p+V3(0, xi, 0), q+V3(0, xi, 0), V3(s, xi, z0)])
     z = F['bottom']+.012
     for a, b, x in ((.16, axles['F']-.38, .5), (axles['F']-.38, axles['F']+.38, .58), (axles['F']+.38, axles['R']-.38, .80), (axles['R']-.38, axles['R']+.38, .58), (axles['R']+.38, L-.16, .5)):
         flat('Chassis', 'dark', [V3(a, 0, z), V3(b, 0, z), V3(b, x, z), V3(a, x, z)])
-    box('Engine', 'metal', (.55, -.38, .32), (1.0, .38, .66), False)
-    box('Engine', 'dark', (.6, -.26, .66), (.95, .26, .73), False)
-    box('Exhaust', 'metal', (3.95, -.4, .2), (4.18, .4, .3), False)
+    if 'engine_mid' in F:
+        engine_mid()
+    else:
+        s0, s1, z1 = F.get('engine', (.55, 1.0, .66))
+        box('Engine', 'metal', (s0, -.38, .32), (s1, .38, z1), False)
+        box('Engine', 'dark', (s0+.05, -.26, z1), (s1-.05, .26, z1+.07), False)
+    if 'exhaust' not in F and 'Exhaust' not in F.get('absent_parts', ()):
+        box('Exhaust', 'metal', (3.95, -.4, .2), (4.18, .4, .3), False)
+
+
+def engine_mid():
+    """V engine behind the seats, seen through the rear glass: block, two banks and the intake plenum between them."""
+    s0, s1, z = F['engine_mid']                 # front, back and top
+    box('Engine', 'metal', (s0, -.2, .3), (s1, .2, z-.16), False)
+    bank = [(.09, z-.03), (.27, z-.1), (.21, z-.24), (.03, z-.17)]
+    a, b = ([V3(s, *q) for q in bank] for s in (s0+.03, s1-.03))
+    for k in range(3):
+        flat('Engine', 'head', [a[k], b[k], b[k+1], a[k+1]])
+    flat('Engine', 'head', a)
+    flat('Engine', 'head', b[::-1])
+    box('Engine', 'dark', (s0+.07, -.075, z-.12), (s1-.07, .075, z), False)
+    for q in (.2, .5, .8):                      # three runners a side
+        s = s0+.07+(s1-s0-.14)*q
+        flat('Engine', 'metal', [V3(s-.025, .07, z-.012), V3(s+.025, .07, z-.012), V3(s+.025, .17, z-.05), V3(s-.025, .17, z-.05)])
 
 
 def cabin():
@@ -305,9 +586,105 @@ def cabin():
     box('Seat', 'seat', (3.40, .2, 1.05), (3.47, .42, 1.18), taper=(.03, .02))
 
 
+def cabin_two():
+    """Two bucket seats, console and a shelf under the rear glass. Heights and stations come from the form."""
+    C = F['cabin']
+    dash, top, floor, wide, back, shelf = (C[k] for k in ('dash', 'top', 'floor', 'half_width', 'back', 'shelf'))
+    # The floor runs out to the sill and the door card leans with the skin, so an open door looks solid.
+    sill = wide+.18
+    flat('Interior', 'cabin', [V3(dash+.05, -sill, floor), V3(back+.1, -sill, floor), V3(back+.1, sill, floor), V3(dash+.05, sill, floor)], False)
+    flat('Interior', 'dash', [V3(dash-.22, 0, top-.005), V3(dash+.40, 0, top), V3(dash+.40, wide, top-.02), V3(dash+.02, wide-.03, top-.02)])
+    flat('Interior', 'cabin', [V3(dash+.40, -wide, top-.02), V3(dash+.34, -wide, floor), V3(dash+.34, wide, floor), V3(dash+.40, wide, top-.02)], False)
+    flat('Door_F', 'cabin', [V3(dash+.22, wide+.01, top-.015), V3(back-.05, wide+.01, top+.01), V3(back-.45, sill, floor), V3(dash+.22, sill, floor)])
+    flat('Interior', 'cabin', [V3(back+.02, 0, shelf[0][1]), V3(back+.1, 0, floor), V3(back+.1, wide, floor), V3(back+.02, wide-.02, shelf[0][1])])
+    if 'Door_shell' in F.get('hinges', {}):     # closes the door between its card and the skin, so it is solid when open
+        fore, aft = ([V3(*q) for q in e] for e in F['hinges']['Door_shell'])
+        card, foot = V3(dash+.22, wide+.01, top-.015), V3(dash+.22, sill, floor)
+        for tip, edge in ((foot, [card, *fore]), (V3(back-.45, sill, floor), [V3(back-.05, wide+.01, F['cabin']['top']+.01), *aft])):
+            for p, q in zip(edge, edge[1:]):
+                flat('Door_F', 'cabin', [tip, p, q])
+        flat('Door_F', 'cabin', [fore[-1], foot, V3(back-.45, sill, floor), aft[-1]])
+    if 'Door_arm' in F.get('hinges', {}):       # elbowed hinge arm: axis inside the wing, elbow in the footwell, inside of the door
+        *path, wide_, thick = F['hinges']['Door_arm']
+        a, k, d = (V3(*q) for q in path)
+        # A block on the wheel tub holds the axis. Only its rear and inner sides can be seen.
+        s, x, z = a
+        box('Chassis', 'cowl', (s-.04, x-.11, z-.24), (s+.095, x+.03, z+.015), skip=(0, 1, 4, 5))
+        unit = lambda v: v/np.linalg.norm(v)
+        flat_n, e, f = unit(np.cross(k-a, d-k)), unit(k-a), unit(d-k)
+        side = [np.cross(flat_n, e), unit(np.cross(flat_n, e+f))/np.cos(np.arccos(np.clip(e@f, -1, 1))/2), np.cross(flat_n, f)]
+        rings = [[q+n*w*u+flat_n*thick*v for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for q, n, w in zip((a, k, d), side, (wide_*.8, wide_, wide_*1.5))]
+        for p, q in zip(rings, rings[1:]):
+            for i in range(4):
+                j = (i+1) % 4
+                P = [p[i], q[i], q[j], p[j]]
+                n = unit(np.cross(P[1]-P[0], P[3]-P[0]))
+                n = n if n @ (sum(P)-(sum(p)+sum(q))/2) > 0 else -n
+                add('Door_F', 'dark', P, [n]*4)
+    low = C.get('bay')          # height of the engine bay floor, or a closed shelf
+    for (a, za, xa), (b, zb, xb) in zip(shelf, shelf[1:]):
+        flat('Interior', 'dark' if low else 'cabin', [V3(a, 0, low or za), V3(b, 0, low or zb), V3(b, xb, low or zb), V3(a, xa, low or za)])
+        if low:
+            flat('Interior', 'dark', [V3(a, xa, low), V3(b, xb, low), V3(b, xb, zb), V3(a, xa, za)])
+    if low:
+        for s, z, x in (shelf[0], shelf[-1]):
+            flat('Interior', 'dark', [V3(s, 0, low), V3(s, x, low), V3(s, x, z), V3(s, 0, z)])
+    box('Interior', 'dash', (dash+.38, -.1, floor), (back, .1, floor+.27), False)
+    w = V3(dash+.52, -.36, top-.02)
+    lathe('Interior', w, V3(1, 0, .4), [(.18, 0), (.145, .02)], 12, ['trim'], False)
+    flat('Interior', 'trim', [w+V3(0, -.16, -.02), w+V3(0, .16, -.02), w+V3(0, .16, .02), w+V3(0, -.16, .02)], False)
+    s, z, head = C['seat']
+    box('Seat', 'seat', (s, .14, z), (s+.5, .58, z+.15), taper=(0, .02))
+    box('Seat', 'seat', (s+.42, .15, z+.13), (s+.56, .57, head-.16), taper=(.2, .16))
+    box('Seat', 'seat', (s+.64, .25, head-.15), (s+.73, .47, head), taper=(.03, .02))
+
+
+def splitter():
+    """Plate under the nose, along the drawn plan outline, with one slanted fin on each side."""
+    p, u = F['splitter'], build.sample(build.named(CAR, 'top')['splitter'], 1)[0]
+    far = max(range(len(u)), key=lambda i: u[i][1])
+    out = [V3(s*U, x*U, 0) for s, x in u[:far+1]]
+    dirs = [out[min(i+1, far)]-out[max(i-1, 0)] for i in range(far+1)]
+    dirs = [V3(1, 0, 0) if i == 0 else V3(q[1], -q[0], 0)/np.linalg.norm(q) for i, q in enumerate(dirs)]
+    ins = [a+q*p['depth'] for a, q in zip(out, dirs)]
+    at = lambda q, z: q+V3(0, 0, z)
+    for i in range(far):
+        a, b, c, d = out[i], out[i+1], ins[i+1], ins[i]
+        a2, b2 = a+dirs[i]*.012, b+dirs[i+1]*.012
+        flat('Splitter', 'carbon', [at(a2, p['top']), at(b2, p['top']), at(c, p['top']+.012), at(d, p['top']+.012)])
+        flat('Splitter', 'edge', [at(a, p['top']-.008), at(b, p['top']-.008), at(b2, p['top']), at(a2, p['top'])])
+        flat('Splitter', 'carbon', [at(a, p['bottom']), at(b, p['bottom']), at(b, p['top']-.008), at(a, p['top']-.008)])
+        flat('Splitter', 'carbon', [at(d, p['bottom']), at(c, p['bottom']), at(b, p['bottom']), at(a, p['bottom'])])
+    a, b = out[far], ins[far]
+    flat('Splitter', 'carbon', [at(a, p['bottom']), at(b, p['bottom']), at(b, p['top']+.012), at(a, p['top']-.008)])
+    q = [V3(*k) for k in p['fin']]              # upper end, lower outer end, lower inner end
+    for k, m in ((V3(0, 0, 0), 'graph'), (V3(.012, -.004, -.004), 'carbon')):
+        P = [v+k for v in q]
+        flat('Splitter', m, P if m == 'graph' else P[::-1])
+    e = V3(-.004, .0, .006)
+    flat('Splitter', 'edge', [q[0], q[1], q[1]+e+V3(0, .014, 0), q[0]+e])
+
+
+def skirts():
+    """Side blades: rows of [s, outer half width, inner half width, top, bottom]."""
+    R = F['skirt']
+    for (s0, o0, i0, t0, b0), (s1, o1, i1, t1, b1) in zip(R, R[1:]):
+        A = lambda o, i, t, b: [(i, t+.022), (o-.012, t), (o, t-.008), (o-.004, b), (i, b)]
+        for k, m in enumerate(('carbon', 'edge', 'carbon', 'carbon')):
+            p, q = A(o0, i0, t0, b0), A(o1, i1, t1, b1)
+            P = [V3(s0, *p[k]), V3(s1, *q[k]), V3(s1, *q[k+1]), V3(s0, *p[k+1])]
+            n = np.cross(P[1]-P[0], P[2]-P[0])
+            want = ((0, .3, 1), (0, .6, 1), (0, 1, 0), (0, 0, -1))[k]
+            flat('Skirt', m, P if n @ V3(*want) > 0 else P[::-1])
+    for (s, o, i, t, b), d in ((R[0], -1), (R[-1], 1)):
+        P = [V3(s, *q) for q in ((i, t+.022), (o-.012, t), (o, t-.008), (o-.004, b), (i, b))]
+        flat('Skirt', 'carbon', P if np.cross(P[1]-P[0], P[2]-P[0])[0]*d > 0 else P[::-1])
+
+
 def extras(skin):
     # Mirror housing: outline from the side drawing, depth from the front one
-    c, r = V3(1.70, .905, .985), V3(.115, .115, .072)
+    M = F.get('mirror', {'at': (1.70, .905, .985), 'size': (.115, .115, .072)})
+    c, r = V3(*M['at']), V3(*M['size'])
     rows = [(-1, .45, .55), (-.35, .95, .95), (.6, 1, 1), (1, .9, .9)]
     ring = lambda t, a, b: [c+V3(t*r[0]*.8, r[1]*a*math.cos(q), r[2]*b*(math.sin(q) if math.sin(q) > 0 else math.sin(q)*.75)) for q in [math.pi/4*k for k in range(8)]]
     R = [ring(*q) for q in rows]
@@ -318,7 +695,18 @@ def extras(skin):
             add('Door_F', 'paint' if k < 4 else 'trim', P, [n/np.linalg.norm(n) for n in N])
     add('Door_F', 'paint', R[0])
     add('Door_F', 'mirror', R[-1][::-1])
-    box('Door_F', 'trim', (1.68, .76, .925), (1.76, .85, .955))
+    if 'foot' in M:                 # slanted stalk from the housing down to the door
+        a, b, k, g = V3(*M['foot']), c-V3(0, r[1]*.35, r[2]*.45), V3(.032, 0, 0), V3(0, .006, .012)
+        for P in ([a-k-g, b-k-g, b-k+g, a-k+g], [a+k+g, b+k+g, b+k-g, a+k-g], [a-k+g, b-k+g, b+k+g, a+k+g], [a+k-g, b+k-g, b-k-g, a-k-g]):
+            flat('Door_F', 'trim', P)
+    else:
+        box('Door_F', 'trim', (1.68, .76, .925), (1.76, .85, .955))
+    if 'splitter' in F:
+        splitter()
+    if 'skirt' in F:
+        skirts()
+    if 'spoiler' not in F:
+        return
     # Roof spoiler
     S = F['spoiler']
     edge = skin.grids['roof'][-1]
@@ -336,14 +724,17 @@ def extras(skin):
 
 
 # ---- Blender --------------------------------------------------------------
-FLAT = {'frame': ('#0d0e10', .9, 0), 'cowl': ('#0b0c0d', 1, 0), 'bowl': ('#15181d', .7, 0), 'trim': ('#121314', .5, 0), 'dark': ('#0d0e0f', .95, 0), 'tyre': ('#191919', .85, 0), 'tread': ('#101010', .95, 0), 'barrel': ('#1c1e20', .6, .4),
+FLAT = {'carbon': ('#1a1d21', .6, 0), 'edge': ('#737a81', .5, .2), 'graph': ('#30343a', .6, 0), 'glow': ('#ff4a38', .3, 0), 'frame': ('#0d0e10', .9, 0), 'cowl': ('#0b0c0d', 1, 0), 'bowl': ('#15181d', .7, 0), 'trim': ('#121314', .5, 0), 'dark': ('#0d0e0f', .95, 0), 'tyre': ('#191919', .85, 0), 'tread': ('#101010', .95, 0), 'barrel': ('#1c1e20', .6, .4),
         'metal': ('#74787c', .5, .5), 'chrome': ('#b4bac0', .25, .8), 'light': ('#d5e2ea', .2, 0), 'caliper': ('#b01c24', .5, 0), 'cabin': ('#191b1f', .9, 0),
-        'dash': ('#24272c', .85, 0), 'seat': ('#2c2f35', .9, 0), 'stop': ('#a5202a', .35, 0), 'mirror': ('#8d9aa5', .08, .9)}
+        'pipe': ('#08090a', 1, 0), 'head': ('#8a6f53', .45, .4), 'gloss': (CAR.get('materials', {}).get('gloss', '#14171b'), .3, 0), 'dash': ('#24272c', .85, 0), 'seat': ('#2c2f35', .9, 0), 'stop': ('#a5202a', .35, 0), 'mirror': ('#8d9aa5', .08, .9)}
 
 # Paint is neutral here, like the textures. The game and the viewers give it the car colour.
 FLAT['paint'] = ('#'+f'{build.PAINT:02x}'*3, .36, .3)
 FLAT['lampbed'] = ('#'+f'{int(build.PAINT*.42):02x}'*3, .5, .2)     # car colour in the shade
 PAINTED = {'paint': True, 'lampbed': True, **{v: f'{v}_mask.png' for v in ('side', 'front', 'rear', 'top', 'fuel')}}
+
+if (q := next((s['mat'] for s in CAR['parts']['wheel']['shapes'] if s['id'] == 'caliper'), None)) in CAR.get('materials', {}):
+    FLAT['caliper'] = (CAR['materials'][q], .5, 0)
 
 
 def material(name):
@@ -354,7 +745,7 @@ def material(name):
     I = b.inputs
     if name in ('glass', 'cover'):
         I['Base Color'].default_value = (.02, .03, .04, 1) if name == 'glass' else (.05, .06, .07, 1)
-        I['Alpha'].default_value = .62 if name == 'glass' else .14
+        I['Alpha'].default_value = F.get('glass_alpha', .62) if name == 'glass' else .14
         I['Roughness'].default_value = .08
         m.surface_render_method = 'BLENDED'
         return m
@@ -402,11 +793,11 @@ def relief_lines():
             Q = [back((abs(p[0]), *p[1:])) for p in P]
             if uv and mat in (*PROJ, 'taillight', 'taillight_panel', 'foglight', 'reflector', 'fuel'):
                 polys.setdefault(mat, []).append((Q, uv))
-            if part in ('Interior', 'Seat', 'Chassis', 'Spoiler') or mat in ('light', 'bowl'):
+            if part in ('Interior', 'Seat', 'Chassis', *(() if FLAP else ('Spoiler',))) or mat in ('light', 'bowl'):
                 continue
             for a, b in zip(Q, Q[1:]+Q[:1]):
                 owners.setdefault(tuple(sorted((tuple(np.round(a, 4)), tuple(np.round(b, 4))))), []).append((part, mat))
-    seams = relief.seams(owners)
+    seams = relief.seams(owners, unseen=F.get('unseen', ()), look=SIDE)
     if LID:                     # the patch starts as a copy of the plain side texture
         i, src = LID[0], bpy.data.images.load(str(TEX/'side.png'), check_existing=True)
         px = np.array(src.pixels[:], np.float32).reshape(src.size[1], src.size[0], 4)
@@ -416,10 +807,29 @@ def relief_lines():
         im.filepath_raw, im.file_format = str(TEX/'fuel.png'), 'PNG'
         im.save()
         fuel_mask('side', np.s_[src.size[1]-i[3]:src.size[1]-i[1], i[0]:i[2]])
+    if FUEL:
+        im = bpy.data.images.new('fuel', FUEL['texels'], FUEL['texels'], alpha=True)
+        im.pixels.foreach_set(np.ones(FUEL['texels']**2*4, np.float32))
+        im.filepath_raw, im.file_format = str(TEX/'fuel.png'), 'PNG'
+        im.save()
     sheets = {m: relief.Sheet(TEX/f'{m}.png', q) for m, q in polys.items()}
     lines = []
+    if FUEL:                    # paint under the cap copied point by point, then its round gap
+        sh, top = sheets['fuel'], sheets['top']
+        row, col = np.zeros((2, sh.h, sh.w), int)
+        for y in range(sh.h):
+            for x in range(sh.w):
+                u, v = view_uv('top', sh.P[y, x])
+                row[y, x], col[y, x] = min(int(v*top.h), top.h-1), min(int(u*top.w), top.w-1)
+        sh.px[:] = top.px[row, col]
+        fuel_mask('top', (row, col))
+        h, ring = FUEL['h'], [(FUEL['r']*math.cos(a), FUEL['r']*math.sin(a)) for a in np.linspace(0, 2*math.pi, 49)]
+        for P in relief.trace(sh, ring, lambda q: ((q[0]+h)/(2*h), (q[1]+h)/(2*h))):
+            lines.append({'id': 'fuel_cap', 'kind': 'seam', 'width': 1, 'P': P})
     for v in PROJ:
         for l in CAR['views'][v]['lines']:
+            if l['id'] in F.get('skip_lines', {}).get(v, ()) or FUEL and l['id'] == 'fuel_cap':
+                continue
             if l.get('draw', True) and 'color' not in l and not l['id'].startswith(('seam_', 'door_')):
                 for run in build.sample(l['d'], 14):
                     lid = l['id'] == 'fuel_cap'
@@ -448,8 +858,12 @@ def export():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     relief_lines()
     mats, report, total = {}, {}, 0
-    PIVOT.update({'Hood': V3(F['cowl']['corner'][0], 0, F['cowl']['corner'][2]), 'Tailgate': V3(F['rear_header']['center'], 0, F['roof_z'][-1][1]),
-                  **{f'Door_{a}{b}': V3(s, k*.8, .6) for a, s in (('F', 1.43), ('R', 2.47)) for b, k in (('L', -1), ('R', 1))}})
+    hinge = F.get('hinges', {})
+    PIVOT.update({'Hood': V3(F['cowl']['corner'][0], 0, F['cowl']['corner'][2]), 'Tailgate': V3(hinge['Tailgate'][0], 0, hinge['Tailgate'][1]) if 'Tailgate' in hinge else V3(F['rear_header']['center'], 0, F['roof_z'][-1][1]),
+                  **{f'Door_{a}{b}': V3(s, k*.8, .6) for a, s in (('F', hinge.get('Door_F', 1.43)), ('R', hinge.get('Door_R', 2.47))) for b, k in (('L', -1), ('R', 1))}})
+    if 'Door_pivot' in hinge:
+        s, x, z = hinge['Door_pivot']
+        PIVOT.update({'Door_FL': V3(s, -x, z), 'Door_FR': V3(s, x, z)})
     # Door_F and Door_R group two leaves that open on their own hinges.
     pairs = {g: bpy.data.objects.new(g, None) for g in ('Door_F', 'Door_R') if g+'L' in PARTS}
     for g in pairs.values():
@@ -489,13 +903,18 @@ def export():
         me.normals_split_custom_set([Vector(n).normalized() for n in norms])
         ob = bpy.data.objects.new(part, me)
         ob.location = o
+        if part == 'Spoiler' and FLAP:      # full travel for the game: metres up, then radians about x
+            ob['lift'], ob['tilt'] = F['flap']['lift'], -math.radians(F['flap']['tilt'])
+        if part[:6] == 'Door_F' and 'Door_axis' in hinge:      # inclined hinge: a positive turn about it opens the door
+            k, (out_, up, aft) = 1 if part[-1] == 'L' else -1, Vector(hinge['Door_axis']).normalized()
+            ob['axis'] = [-out_, -k*up, -k*aft]
         ob.parent = pairs.get(part[:-1])
         bpy.context.collection.objects.link(ob)
         me.calc_loop_triangles()
         report[part] = len(me.loop_triangles)
     out = ROOT/'models'
     bpy.ops.wm.save_as_mainfile(filepath=str(out/'car.blend'), check_existing=False)
-    bpy.ops.export_scene.gltf(filepath=str(out/'model.glb'), export_format='GLB', export_yup=True, export_apply=True)
+    bpy.ops.export_scene.gltf(filepath=str(out/'model.glb'), export_format='GLB', export_yup=True, export_apply=True, **({'export_extras': True} if FLAP or 'Door_axis' in hinge else {}))
     (out/'paint.json').write_text(json.dumps({'materials': {m: PAINTED[m] for m in sorted(mats) if m in PAINTED}}, indent=1))
     car_paint.finish(out, out/'model.glb')
     (out/'parts.json').write_text(json.dumps(report, indent=1))
@@ -504,6 +923,6 @@ def export():
 
 skin = body()
 running_gear()
-cabin()
+cabin_two() if 'cabin' in F else cabin()
 extras(skin)
 export()

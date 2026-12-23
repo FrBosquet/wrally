@@ -113,7 +113,12 @@ new ResizeObserver(()=>{
 }).observe(canvas)
 function render(){renderer.render(scene,camera)}
 controls.addEventListener('change',render)
-renderer.setAnimationLoop(()=>{if(controls.autoRotate)controls.update()})
+// Drawn on demand, plus twice a second, because a browser can drop the first frame of a page that was hidden.
+let drawn=0
+renderer.setAnimationLoop(time=>{
+  if(controls.autoRotate)controls.update()
+  if(time-drawn>500){drawn=time;render()}
+})
 const stage=new URLSearchParams(location.search).get('stage')
 const files=['3.1','3.2','3.3','3.4','3.5'].includes(stage)
   ? ['./stages/'+(stage==='3.2'?'3.1':stage)+'/model.glb']
@@ -218,7 +223,7 @@ const parts={
   Wheel_RL:'Rueda trasera izq.',Wheel_RR:'Rueda trasera der.',
   Headlight:'Faros delanteros',Taillight:'Pilotos traseros',Glass:'Lunas',Exhaust:'Escapes',
   Interior:'Interior',Seat:'Asientos',Chassis:'Chasis',Shock:'Amortiguadores',Engine:'Motor',
-  Roof:'Techo',Wing:'Alerón',Splitter:'Splitter',Spoiler:'Spoiler',Canard:'Canards',
+  Roof:'Techo',Wing:'Alerón',Splitter:'Splitter',Spoiler:'Spoiler',Canard:'Canards',Skirt:'Estribos',
   Diffuser:'Difusor',RollCage:'Jaula antivuelco'
 }
 for(const key of new Set([...versions].reverse().flatMap(car=>car.children.map(o=>o.name)))){
@@ -238,6 +243,35 @@ for(const key of new Set([...versions].reverse().flatMap(car=>car.children.map(o
   partRows.set(key,row)
 }
 versionButtons.at(-1).click()
+// Doors swing on an upright hinge, or about the inclined axis carried in the model.
+const leaves=['L','R'].map(k=>[model.getObjectByName('Door_F'+k),k==='L'?-1:1]).filter(([o])=>o)
+if(leaves.length){
+  let at=0,goal=0,run=0
+  const step=()=>{
+    at+=Math.sign(goal-at)*Math.min(Math.abs(goal-at),.04)
+    for(const [leaf,side] of leaves){
+      const axis=leaf.userData.axis??[0,side,0]
+      leaf.quaternion.setFromAxisAngle(new T.Vector3(...axis),1.05*at)
+    }
+    render()
+    run=at===goal?0:requestAnimationFrame(step)
+  }
+  toggle('tools','Puertas abiertas',false,on=>{goal=on?1:0;if(!run)run=requestAnimationFrame(step)})
+}
+// A moving spoiler carries its full travel in the model: metres up and radians about x.
+const wing=model.getObjectByName('Spoiler')
+if(wing?.userData.lift){
+  const rest=wing.position.y
+  let at=0,goal=0,run=0
+  const step=()=>{
+    at+=Math.sign(goal-at)*Math.min(Math.abs(goal-at),.05)
+    wing.position.y=rest+wing.userData.lift*at
+    wing.rotation.x=wing.userData.tilt*at
+    render()
+    run=at===goal?0:requestAnimationFrame(step)
+  }
+  toggle('tools','Alerón desplegado',false,on=>{goal=on?1:0;if(!run)run=requestAnimationFrame(step)})
+}
 const picker=document.createElement('label'),range=document.createElement('select')
 const finish={solid:'sólido',metallic:'metalizado',matte:'mate'}
 for(const [i,paint] of cfg.paints.entries())range.add(new Option(paint.name+' · '+finish[paint.finish],i))
