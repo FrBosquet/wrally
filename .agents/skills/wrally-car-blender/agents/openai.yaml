@@ -1,4 +1,0 @@
-interface:
-  display_name: "WRALLY · Blender"
-  short_description: "Caracteriza, traza y modela coches de WRALLY"
-  default_prompt: "Usa $wrally-car-blender para identificar los rasgos del coche y mostrarme las líneas maestras antes de modelar."
