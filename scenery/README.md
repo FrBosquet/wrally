@@ -26,19 +26,26 @@ The export stops, names the road and keeps the previous files when:
 
 Select an object in **Edificios**. Use **G, Shift Z** to move it horizontally, **R, Z** to turn it and **Shift D** to duplicate it. Copies made with **Alt D** share the mesh. Press **Tab** to model. The exporter reads the triangulated faces, the modifiers and each material's viewport display colour. It ignores textures and shader nodes.
 
-Each building must be a single mesh with its origin at ground level and some foundation below. The game places the origin at terrain height and derives a rectangular collider from the extents of the mesh, eaves included. Use a positive scale and rotate only around Z. Keep the name of the building **Posada**, which the game uses to place its entrance.
+Each building must be a single mesh with its origin at ground level and some foundation below. The game places the origin at terrain height and derives a rectangular collider from the extents of the mesh, eaves included. Use a positive scale and rotate only around Z. Keep the names of the buildings that can be entered, such as **Posada**. The game uses them to place the entrance.
 
 ## Woodland
 
 Each circular empty in **Bosques** marks a pine wood. Move it horizontally, use **S** to change its radius or **Shift D** to create another. The radius is the display size times the uniform scale, between 1 and 400 m. Woods may overlap. The pines appear in the game when their tile loads. The first five metres beside roads and the space around buildings stay clear. Changing a road also reshuffles the scattered pines and boulders in the tiles it crosses.
 
-## Inside the Posada
+## Inside the buildings
 
-[Posada.blend](Posada.blend) is the room behind the Posada's door, in metres. Numpad 0 shows it from the game's isometric angle. The two walls facing the camera are left out.
+Each building that can be entered has a scene in [interiors](interiors), in metres. In [posada.blend](interiors/posada.blend), Numpad 0 shows the room from the game's isometric angle. The two walls facing the camera are left out.
 
 - **Model.** Move, edit or add any mesh. Give every mesh a material. The game reads only its base colour and emission, and lights the room itself.
-- **Spots.** The empties in **Puntos** mark where the labels appear. Keep the names `tendero`, `estantes`, `tablon` and `puerta`, which [posada.ts](../src/posada.ts) links to their conversations.
-- **Export.** Save the file, run `npm run export:posada` and reload the game. It writes [posada.glb](../public/models/posada.glb), to be committed with the Blender file.
+- **Spots.** An empty marks where each label appears. Its name must match a spot in the building's file in [src/rooms](../src/rooms).
+- **Export.** Save the files, run `npm run export:interiors` and reload the game. One command exports every building. Add names to export only some, as in `npm run export:interiors posada`. A room with an error keeps its previous model and does not stop the others. Commit the models in [public/models/interiors](../public/models/interiors) with the Blender files.
+
+To open another building to the player:
+
+1. Copy `posada.blend` to `interiors/<id>.blend` and model the room.
+2. Copy [posada.ts](../src/rooms/posada.ts) to `src/rooms/<id>.ts`. Set the same `id`, the name of its object in **Edificios** and its spots and conversations.
+3. Add it to the list in [src/rooms/index.ts](../src/rooms/index.ts).
+4. Run `npm run export:interiors` and `npm test`. The tests check the model, the spots and the conversations of every building.
 
 ## Trying it out
 

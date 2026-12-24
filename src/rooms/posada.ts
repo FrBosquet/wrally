@@ -1,27 +1,21 @@
-import type { Finish } from './paint.ts'
-import { euros, prize, stock, target } from './shop.ts'
-import type { Wallet } from './wallet.ts'
+import type { Finish } from '../paint.ts'
+import { euros, prize, stock, target } from '../shop.ts'
+import type { Wallet } from '../wallet.ts'
+import type { Room, Talk } from './room.ts'
 
-// What the driver can look at and hear in the Posada. Each spot belongs to an
-// empty of the same name in scenery/Posada.blend.
-// A reply opens another talk, buys something or ends the conversation.
-export type Reply = {label:string,to?:string,buy?:string}
-export type Talk = {who?:string,text:string,replies?:Reply[]}
-
-export const posada = {
+export const posada:Room = {
+  id:'posada',
+  building:'Posada',
   title:'Posada',
   name:'la Posada',
-  // Reading order of the spots. `talk` opens a conversation, the last one leaves.
   spots:[
     {id:'tendero',label:'Tendero',talk:'saludo'},
     {id:'estantes',label:'Estantes',talk:'estantes'},
     {id:'tablon',label:'Tablón',talk:'tablon'},
     {id:'puerta',label:'Salir'}
-  ] as {id:string,label:string,talk?:string}[],
-  // What is said depends on the money the driver has and what is already sold.
-  talk:(id:string,wallet:Wallet):Talk=>id==='venta' ? offer(wallet) : talks[id]
+  ],
+  talk:(id,wallet)=>id==='venta' ? offer(wallet) : talks[id]
 }
-export type Room = typeof posada
 
 const talks:Record<string,Talk> = {
   saludo:{who:'Tendero',text:'Buenas. Deja el coche donde está, que ahí no molesta.',replies:[
@@ -58,7 +52,7 @@ function offer({money,owned}:Wallet):Talk {
     {label:'Ya volveré'}
   ]}
   return {who:'Tendero',text:pitch,replies:[
-    {label:'Comprar por '+euros(price),buy:paint.id},
+    {label:'Comprar por '+euros(price),buy:paint.id,to:'vendido'},
     {label:'Ahora no'}
   ]}
 }

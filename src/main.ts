@@ -28,7 +28,6 @@ import { renderQuality } from './render-quality.ts'
 import { chooseSession } from './home.ts'
 import { loadWorld, type World } from './world.ts'
 import { createInterior } from './interior.ts'
-import { posada } from './posada.ts'
 import { euros, paintsFor, prizeFor, stock, target } from './shop.ts'
 import { createPurse } from './wallet-store.ts'
 
@@ -211,7 +210,7 @@ pauseDialog.addEventListener('close',() => {
 garageDialog.addEventListener('close',() => {
   if(garageDialog.returnValue==='track' || settings.model!==driven) pauseDialog.close()
 })
-const interior = createInterior(renderer,posada,'/models/posada.glb',{
+const interior = createInterior(renderer,{
   wallet:()=>purse.wallet,
   async buy(id) {
     const item = stock.find(({paint})=>paint.id===id)
@@ -234,7 +233,7 @@ function usePlace() {
   const here = world.place?.(car)
   if(here?.kind==='stage') {
     if(world.stage?.begin(car)) place(false)
-  } else if(here?.ready) void interior.open()
+  } else if(here?.ready) void interior.open(here.room)
 }
 const menu = () => interior.opened ? 'interior' : garageDialog.open ? 'garage' : pauseDialog.open ? 'pause' : undefined
 const keys = listenKeys(menu, action => {
@@ -387,6 +386,8 @@ renderer.setAnimationLoop(time => {
   eye.z = camera.position.z
   eye.fx = -look[8]
   eye.fz = -look[10]
+  const here = phase==='driving' ? world.place?.(car) : undefined
+  interior.approach(here?.kind==='interior' ? here.room : undefined)
   world.draw?.(car,eye,interpolate ? pending/dt : 1,phase==='driving')
   if(world.refreshShadows?.()) renderer.shadowMap.needsUpdate = true
   records?.update(laps,isPaved,settings.model.id,time)
@@ -395,10 +396,7 @@ renderer.setAnimationLoop(time => {
 })
 // Fetch the garage once the first frames are on screen, so its first open is instant.
 painted().then(() => {
-  const prefetch = () => {
-    garage.prefetch()
-    if(circuit.freeRoam) interior.prefetch()
-  }
+  const prefetch = () => { garage.prefetch() }
   if('requestIdleCallback' in window) requestIdleCallback(prefetch,{timeout:3000})
   else setTimeout(prefetch,1000)
 })

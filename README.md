@@ -45,7 +45,7 @@ In exploration you start on Alameda at the central crossroads. Drive north on as
 
 For **La Cantera**, press **Enter** or gamepad **X / □** within 14 m of the Alameda start line. The spawn is in range. The car lines up for a three-second countdown, then the clock starts. Follow the arrows and highlighted route through Puerto and Ladera to Mina. Temporary barriers close other branches. **R** returns to the last cleared gate without resetting time. **Enter** abandons the run and **Start** pauses it. The finish restores free exploration and displays the time for seven seconds. Beating 1:40 pays 500 €, every time.
 
-To visit the **Posada**, stop beside it, up Alameda on the right, and press **Enter** or **X / □**. The drive stands still while you are inside. Pick a spot to talk to the shopkeeper, look at the shelves or read the board. **Esc** or **B / ○** closes the conversation, then returns to the car. [Places](src/places.ts) lists what the driver can do and where. [Posada](src/posada.ts) holds the spots and conversations, and [interior](src/interior.ts) draws the room on the game canvas under a dialog.
+To visit the **Posada**, stop beside it, up Alameda on the right, and press **Enter** or **X / □**. The drive stands still while you are inside. Pick a spot to talk to the shopkeeper, look at the shelves or read the board. **Esc** or **B / ○** closes the conversation, then returns to the car. [Places](src/places.ts) decides what the driver can do and where. Each building to walk into has a file in [src/rooms](src/rooms), like [the Posada's](src/rooms/posada.ts), with its spots and conversations. [Interior](src/interior.ts) draws the room on the game canvas under a dialog. It fetches a room when the car reaches the building and keeps only the last one in memory.
 
 The shopkeeper sells **Morado Vendimia**, a paint for every car, for 1,500 €. Once bought it appears under **Pintura** in the garage. [shop.json](src/shop.json) sets the prize, the time to beat and the paints on sale. The money and purchases are saved in this browser next to the lap records. [Wallet](src/wallet.ts) holds the rules and [wallet store](src/wallet-store.ts) reads and spends the money in one IndexedDB transaction.
 
@@ -53,7 +53,7 @@ The shopkeeper sells **Morado Vendimia**, a paint for every car, for 1,500 €. 
 
 [World](src/world.ts) selects a scenario at startup. [Valley land](src/valley-land.ts) generates terrain, pine trees, boulders and collisions per 300 m tile. The same seed restores the same obstacles on return. A 345 m radius covers the fog range and chase camera. The loader looks two seconds ahead, builds at most one speculative tile per frame and releases tiles beyond 410 m from both positions. Mesh generation is synchronous. The lap mode retains its separate closed circuit.
 
-[Editing Valley in Blender](scenery/README.md) covers roads, buildings, woodland markers, the inside of the Posada and the export commands.
+[Editing Valley in Blender](scenery/README.md) covers roads, buildings, woodland markers, the inside of the buildings and the export commands.
 
 ## Checks
 

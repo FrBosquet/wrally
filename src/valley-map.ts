@@ -77,7 +77,7 @@ export function valleyMap(network:Network,active:ReadonlyMap<number,unknown>) {
       ctx.fillStyle = '#ffffff'
       // On the side away from the start flag.
       ctx.textAlign = 'right'
-      ctx.fillText(shop.title.toUpperCase(),x-5,z+3)
+      ctx.fillText(shop.room.title.toUpperCase(),x-5,z+3)
     }
     ctx.textAlign = 'left'
     ctx.translate(car.x*scale,car.z*scale)

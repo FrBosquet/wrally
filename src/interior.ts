@@ -1,7 +1,7 @@
 import './interior.css'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import type { Reply, Room } from './posada.ts'
+import type { Reply, Room } from './rooms/room.ts'
 import { euros } from './shop.ts'
 import type { Wallet } from './wallet.ts'
 
@@ -15,7 +15,8 @@ const direction = new T.Vector3(1,1,1).normalize()
 // The driver's money, as seen from the counter. `buy` resolves to whether it is theirs now.
 export type Till = {wallet():Wallet, buy(id:string):Promise<boolean>}
 
-async function build(renderer:T.WebGLRenderer,room:Room,url:string) {
+async function build(renderer:T.WebGLRenderer,room:Room) {
+  const url = `/models/interiors/${room.id}.glb`
   const model = (await new GLTFLoader().loadAsync(url)).scene
   const scene = new T.Scene()
   scene.background = new T.Color(0x1d1815)
@@ -36,12 +37,14 @@ async function build(renderer:T.WebGLRenderer,room:Room,url:string) {
   scene.add(model,new T.HemisphereLight(0xfff4e6,0xa88468,2.6))
   const box = new T.Box3().setFromObject(model)
   const centre = box.getCenter(new T.Vector3())
+  // The shadows cover the room whatever its size.
+  const radius = box.getSize(new T.Vector3()).length()/2
   const sun = new T.DirectionalLight(0xffe2b8,3.1)
-  sun.position.set(3,8,5).add(centre)
+  sun.position.set(3,8,5).setLength(radius+1).add(centre)
   sun.target.position.copy(centre)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048,2048)
-  Object.assign(sun.shadow.camera,{left:-6,right:6,bottom:-6,top:6,near:.5,far:20})
+  Object.assign(sun.shadow.camera,{left:-radius,right:radius,bottom:-radius,top:radius,near:.5,far:2*radius+2})
   sun.shadow.normalBias = .02
   sun.shadow.radius = 2
   scene.add(sun,sun.target)
@@ -78,28 +81,47 @@ async function build(renderer:T.WebGLRenderer,room:Room,url:string) {
     })
   }
   await renderer.compileAsync(scene,camera)
-  return {scene,camera,frame}
+  function dispose() {
+    model.traverse(part=>{ if(part instanceof T.Mesh) part.geometry.dispose() })
+    for(const [source,material] of materials) {
+      source.dispose()
+      material.dispose()
+    }
+    sun.dispose()
+  }
+  return {scene,camera,frame,dispose}
 }
 
-// The inside of a building. While its dialog is open the drive stands still,
+// The inside of the buildings, one at a time. While its dialog is open the drive stands still,
 // and the car stays where it was. `render` draws the room once it covers the view.
-export function createInterior(renderer:T.WebGLRenderer,room:Room,url:string,till:Till) {
+export function createInterior(renderer:T.WebGLRenderer,till:Till) {
   const dialog = element('room') as HTMLDialogElement
   const spots = element('roomSpots'), talk = element('roomTalk')
   const who = element('roomWho'), text = element('roomText'), replies = element('roomReplies')
   const status = element('roomStatus'), money = element('roomMoney'), giveUp = element('roomGiveUp')
-  let pending:ReturnType<typeof build>|undefined
-  let built:Awaited<ReturnType<typeof build>>|undefined
+  type Built = Awaited<ReturnType<typeof build>>
+  // Only the last room stays in memory.
+  let held:{room:Room,loading:Promise<Built>,built?:Built}|undefined
+  let room:Room, nearby:Room|undefined
+  let buttons:HTMLButtonElement[] = []
   let visit = 0, inside = false, laidOut = '', last = 0
 
-  function load() {
-    return pending ??= build(renderer,room,url).then(ready=>built = ready,error=>{
+  function load(next:Room) {
+    if(held?.room===next) return held.loading
+    held?.built?.dispose()
+    const entry:NonNullable<typeof held> = {room:next,loading:build(renderer,next).then(built=>{
+      if(held===entry) entry.built = built
+      else built.dispose()
+      return built
+    },error=>{
       // Try again on the next visit.
-      pending = undefined
+      if(held===entry) held = undefined
       throw error
-    })
+    })}
+    held = entry
+    return entry.loading
   }
-  const buttons = room.spots.map((spot,i)=>{
+  const label = ()=>room.spots.map((spot,i)=>{
     const button = document.createElement('button')
     button.type = 'button'
     button.textContent = spot.label
@@ -109,22 +131,21 @@ export function createInterior(renderer:T.WebGLRenderer,room:Room,url:string,til
       if(spot.talk) say(spot.talk)
       else void leave()
     }
-    spots.append(button)
     return button
   })
   function count() {
     money.textContent = euros(till.wallet().money)
   }
-  async function pay(id:string) {
+  async function pay(id:string,done:string,again:string) {
     const current = visit
     // One press, one purchase.
     talk.inert = true
     const sold = await till.buy(id).finally(()=>{ talk.inert = false })
     count()
-    if(current===visit && inside) say(sold ? 'vendido' : 'venta')
+    if(current===visit && inside) say(sold ? done : again)
   }
   function say(id:string) {
-    const {who:name,text:words,replies:options} = room.talk(id,till.wallet())
+    const {who:name,text:words,replies:options} = room.talk(id,till.wallet())!
     who.textContent = name ?? ''
     who.hidden = !name
     text.textContent = words
@@ -132,7 +153,7 @@ export function createInterior(renderer:T.WebGLRenderer,room:Room,url:string,til
       const button = document.createElement('button')
       button.type = 'button'
       button.textContent = label
-      button.onclick = ()=>buy ? void pay(buy) : to ? say(to) : hush()
+      button.onclick = ()=>buy ? void pay(buy,to ?? id,id) : to ? say(to) : hush()
       return button
     }))
     // A pad or the Tab key stays within the conversation.
@@ -151,9 +172,13 @@ export function createInterior(renderer:T.WebGLRenderer,room:Room,url:string,til
     inside = value
     dialog.classList.toggle('inside',value)
   }
-  async function open() {
+  async function open(next:Room) {
     if(dialog.open) return
     const current = ++visit
+    room = next
+    buttons = label()
+    spots.replaceChildren(...buttons)
+    talk.hidden = true
     status.textContent = 'Entrando en '+room.name
     giveUp.hidden = true
     dialog.setAttribute('aria-label',room.title)
@@ -162,7 +187,7 @@ export function createInterior(renderer:T.WebGLRenderer,room:Room,url:string,til
     void dialog.offsetWidth
     dialog.classList.add('covered')
     try {
-      await Promise.all([load(),wait(fade)])
+      await Promise.all([load(room),wait(fade)])
     } catch(error) {
       console.error(error)
       if(current!==visit) return
@@ -230,9 +255,15 @@ export function createInterior(renderer:T.WebGLRenderer,room:Room,url:string,til
     get opened() { return dialog.open },
     open,
     back,
-    prefetch() { load().catch(error=>console.warn(error)) },
+    // Fetch a room once when the car reaches its building, before the driver asks to go in.
+    approach(next:Room|undefined) {
+      if(next===nearby) return
+      nearby = next
+      if(next) load(next).catch(error=>console.warn(error))
+    },
     // False while the valley is still in view.
     render() {
+      const built = held?.built
       if(!inside || !built) return false
       const size = innerWidth+'x'+innerHeight
       if(size!==laidOut) {
