@@ -1,4 +1,5 @@
 import { defaultModel, modelById, modelForEngine, paintsOf } from './models.ts'
+import { soldPaint } from './shop.ts'
 
 // The saved driver preferences after migration and validation: every field is
 // present and of the right type, so the settings can apply it as is.
@@ -81,7 +82,7 @@ export function validate(record:StoredRecord):DriverPreferences {
   if(isRecord(record.paints)) {
     for(const [id,paint] of Object.entries(record.paints)) {
       const model = modelById(id)
-      if(model && typeof paint==='string' && paintsOf(model).some(entry=>entry.id===paint)) paints[id] = paint
+      if(model && typeof paint==='string' && (soldPaint(paint) || paintsOf(model).some(entry=>entry.id===paint))) paints[id] = paint
     }
   }
   return {

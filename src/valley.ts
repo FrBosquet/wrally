@@ -7,6 +7,7 @@ import { createNetwork } from './road-network.ts'
 import { surfaceTexture } from './surfaces.ts'
 import { createLand, grade, key, limit, size } from './valley-land.ts'
 import { valleyMap } from './valley-map.ts'
+import { placeAt } from './places.ts'
 import * as T from 'three'
 import { createSimulation } from './simulation.ts'
 import type { World } from './world.ts'
@@ -36,6 +37,7 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets()):World 
   const needles = needleEffects(scene,land.forest)
   const stage = network && valleyStage(network)
   const drawStage = stage && typeof document!=='undefined' ? stageView(scene,stage) : undefined
+  let note = ''
   const simulation = createSimulation({
     road:network?.road ?? road, sample:network?.sample ?? sample, heading:network?.heading ?? heading,
     roadAt:network?.at,halfWidth,shoulder,grade,groundHeight:grade,drivingHeight:grade,
@@ -87,6 +89,8 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets()):World 
   return {
     simulation, probe:new T.Vector3(start.x,start.y+1.5,start.z), coastRecords:false,
     stage,focus:assets.focus,setTuftDensity:land.forest.setTuftDensity,
+    place:stage && (car=>placeAt(car,stage)),
+    note(text) { note = text },
     setLongShadows:sun.setLongShadows,refreshShadows:sun.refresh,
     reset() {
       stage?.reset()
@@ -98,7 +102,7 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets()):World 
       needles.update(elapsed,height)
     },
     draw(car,_eye,_alpha,driving) {
-      drawStage?.(car,!!driving)
+      drawStage?.(car,driving ? placeAt(car,stage!) : undefined,note)
       land.update(car)
       sun.follow(car)
       if(course) course.group.visible = land.active.has(key(0,0))

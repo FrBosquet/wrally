@@ -238,6 +238,16 @@
     </div>
     <div id="showroom"><div><span id="modelMake"></span><b id="modelName"></b><span id="modelDescription"></span></div><p>Arrastra para girar el coche</p></div>
   </dialog>
+  <dialog id="room">
+    <div id="roomSpots"></div>
+    <p id="roomMoney" aria-label="Dinero"></p>
+    <div id="roomTalk" hidden>
+      <p id="roomWho"></p>
+      <p id="roomText" aria-live="polite"></p>
+      <div id="roomReplies"></div>
+    </div>
+    <div id="roomCover"><p id="roomStatus" role="status"></p><button id="roomGiveUp" type="button" hidden>Volver al coche</button></div>
+  </dialog>
   <dialog id="pause" aria-labelledby="pauseTitle">
     <div id="pausePanel">
     <div id="pauseMenu">
@@ -258,7 +268,7 @@
           <dt>Q / L1 / LB</dt><dd>Mantén pulsado para conservar la marcha.</dd>
           <dt>R</dt><dd>Volver a pista</dd>
           <dt class="lapOnly">Intro</dt><dd class="lapOnly">Reiniciar</dd>
-          <dt class="exploreOnly">Intro / Start</dt><dd class="exploreOnly">Iniciar tramo en la salida</dd>
+          <dt class="exploreOnly">Intro / X / □</dt><dd class="exploreOnly">Iniciar tramo en la salida o entrar en un edificio</dd>
           <dt class="exploreOnly">B</dt><dd class="exploreOnly">Mapa y límites de zonas</dd>
           <dt>Esc</dt><dd>Pausa y opciones</dd>
           <dt>M</dt><dd>Garaje</dd>

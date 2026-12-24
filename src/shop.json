@@ -1,0 +1,6 @@
+{
+  "prize": {"seconds": 100, "money": 500},
+  "paints": [
+    {"price": 1500, "paint": {"id": "morado-vendimia", "name": "Morado Vendimia", "color": "#4b1f5e", "finish": "metallic"}}
+  ]
+}

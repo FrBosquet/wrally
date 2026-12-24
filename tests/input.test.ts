@@ -10,9 +10,9 @@ test('driving keys are held without an action',()=>{
   }
 })
 
-test('R recovers, Enter restarts and T switches surface, all while held',()=>{
+test('R recovers, Enter acts and T switches surface, all while held',()=>{
   assert.deepEqual(keyDown(key('KeyR'),undefined),{action:'recover',hold:true})
-  assert.deepEqual(keyDown(key('Enter'),undefined),{action:'restart',hold:true})
+  assert.deepEqual(keyDown(key('Enter'),undefined),{action:'enter',hold:true})
   assert.deepEqual(keyDown(key('KeyT'),undefined),{action:'surface',hold:true})
   // Repeats and shortcuts with modifiers do nothing.
   assert.deepEqual(keyDown(key('KeyR',{repeat:true}),undefined),{hold:false})
@@ -37,7 +37,10 @@ test('menus swallow the driving keys, and the garage handles its own Escape',()=
   for(const code of ['KeyW','KeyR','Enter','Space','KeyT','KeyQ']) {
     assert.deepEqual(keyDown(key(code),'pause'),{hold:false})
     assert.deepEqual(keyDown(key(code),'garage'),{hold:false})
+    assert.deepEqual(keyDown(key(code),'interior'),{hold:false})
   }
+  // A room also keeps the garage and its own Escape to itself.
+  for(const code of ['KeyM','Escape']) assert.deepEqual(keyDown(key(code),'interior'),{hold:false})
   assert.deepEqual(keyDown(key('Escape'),'garage'),{hold:false})
 })
 

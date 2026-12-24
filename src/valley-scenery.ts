@@ -40,7 +40,7 @@ export const buildings = data.houses.map(({model,name,x,z,angle,scale})=>{
     mesh.castShadow = mesh.receiveShadow = true
     group.add(mesh)
   }
-  return {x,z,radius,place,walls}
+  return {name,x,z,radius,place,walls}
 })
 
 export function nearBuilding(x:number,z:number) {

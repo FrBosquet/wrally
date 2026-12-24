@@ -26,11 +26,19 @@ The export stops, names the road and keeps the previous files when:
 
 Select an object in **Edificios**. Use **G, Shift Z** to move it horizontally, **R, Z** to turn it and **Shift D** to duplicate it. Copies made with **Alt D** share the mesh. Press **Tab** to model. The exporter reads the triangulated faces, the modifiers and each material's viewport display colour. It ignores textures and shader nodes.
 
-Each building must be a single mesh with its origin at ground level and some foundation below. The game places the origin at terrain height and derives a rectangular collider from the extents of the mesh, eaves included. Use a positive scale and rotate only around Z. Interiors cannot be entered.
+Each building must be a single mesh with its origin at ground level and some foundation below. The game places the origin at terrain height and derives a rectangular collider from the extents of the mesh, eaves included. Use a positive scale and rotate only around Z. Keep the name of the building **Posada**, which the game uses to place its entrance.
 
 ## Woodland
 
 Each circular empty in **Bosques** marks a pine wood. Move it horizontally, use **S** to change its radius or **Shift D** to create another. The radius is the display size times the uniform scale, between 1 and 400 m. Woods may overlap. The pines appear in the game when their tile loads. The first five metres beside roads and the space around buildings stay clear. Changing a road also reshuffles the scattered pines and boulders in the tiles it crosses.
+
+## Inside the Posada
+
+[Posada.blend](Posada.blend) is the room behind the Posada's door, in metres. Numpad 0 shows it from the game's isometric angle. The two walls facing the camera are left out.
+
+- **Model.** Move, edit or add any mesh. Give every mesh a material. The game reads only its base colour and emission, and lights the room itself.
+- **Spots.** The empties in **Puntos** mark where the labels appear. Keep the names `tendero`, `estantes`, `tablon` and `puerta`, which [posada.ts](../src/posada.ts) links to their conversations.
+- **Export.** Save the file, run `npm run export:posada` and reload the game. It writes [posada.glb](../public/models/posada.glb), to be committed with the Blender file.
 
 ## Trying it out
 

@@ -1,14 +1,21 @@
 import type { Scene, Vector3 } from 'three'
 import type { Simulation, Car } from './simulation.ts'
 import type { Contact } from './roadside.ts'
+import type { Place } from './places.ts'
 
 export type World = {
   stage?:{
     begin(car:Car):boolean
     recover():number|undefined
     readonly phase:'free'|'countdown'|'racing'|'finished'
+    // Time so far, and the result once finished.
+    readonly ms:number
     tick(car:Car):void
   }
+  // What Enter does where the car is, in exploration.
+  place?(car:Car):Place|undefined
+  // A line under the result of the last stage.
+  note?(text:string):void
   simulation:Simulation
   probe:Vector3
   focus?:Vector3

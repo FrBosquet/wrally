@@ -27,6 +27,10 @@ import { listenKeys } from './input.ts'
 import { renderQuality } from './render-quality.ts'
 import { chooseSession } from './home.ts'
 import { loadWorld, type World } from './world.ts'
+import { createInterior } from './interior.ts'
+import { posada } from './posada.ts'
+import { euros, paintsFor, prizeFor, stock, target } from './shop.ts'
+import { createPurse } from './wallet-store.ts'
 
 let mounted:{world:World,trails:ReturnType<typeof createTrails>}|undefined
 const renderer = new WebGLRenderer({antialias:true})
@@ -92,9 +96,14 @@ await settings.load()
 // Records share the database that loading the preferences opened.
 const book = createRecordBook()
 await book.load()
+const purse = createPurse()
+await purse.load()
 const garage = garageLoader(async () => {
   const {createGarage} = await import('./garage.ts')
-  const built = createGarage(displayCars,shadow,scene.environment,settings)
+  const built = createGarage(displayCars,shadow,scene.environment,{
+    chooseModel:settings.chooseModel,choosePaint:settings.choosePaint,paintFor:settings.paintFor,
+    paintsFor:model=>paintsFor(model,purse.wallet)
+  })
   // A failed compile only costs a stall on the first open.
   await built.compile(renderer).catch(error => console.warn(error))
   return built
@@ -202,7 +211,32 @@ pauseDialog.addEventListener('close',() => {
 garageDialog.addEventListener('close',() => {
   if(garageDialog.returnValue==='track' || settings.model!==driven) pauseDialog.close()
 })
-const menu = () => garageDialog.open ? 'garage' : pauseDialog.open ? 'pause' : undefined
+const interior = createInterior(renderer,posada,'/models/posada.glb',{
+  wallet:()=>purse.wallet,
+  async buy(id) {
+    const item = stock.find(({paint})=>paint.id===id)
+    const sold = !!item && await purse.buy(id,item.price)
+    // Show the new paint the next time the garage opens.
+    if(sold) garage.select(settings.model)
+    return sold
+  }
+})
+// Pay for a finished stage, and say under the time what it was worth.
+async function settle(ms:number) {
+  world.note?.('')
+  const won = prizeFor(ms)
+  if(!won) return world.note?.('Sin premio: hay que bajar de '+target)
+  const {money} = await purse.earn(won)
+  world.note?.('+'+euros(won)+' · Tienes '+euros(money))
+}
+// Start La Cantera or walk into a building, where the car stands.
+function usePlace() {
+  const here = world.place?.(car)
+  if(here?.kind==='stage') {
+    if(world.stage?.begin(car)) place(false)
+  } else if(here?.ready) void interior.open()
+}
+const menu = () => interior.opened ? 'interior' : garageDialog.open ? 'garage' : pauseDialog.open ? 'pause' : undefined
 const keys = listenKeys(menu, action => {
   if(action==='pause') togglePause()
   else if(action==='garage') toggleGarage()
@@ -210,8 +244,10 @@ const keys = listenKeys(menu, action => {
   else if(action==='surface') {
     if(!circuit.roadAt) settings.toggleSurface()
   }
-  else if(action==='restart' && world.stage?.begin(car)) place(false)
-  else place(action==='restart')
+  else if(action==='recover') place(false)
+  // In exploration Enter only abandons a stage under way.
+  else if(circuit.freeRoam && world.stage?.phase==='free') usePlace()
+  else place(true)
 },()=>phase==='driving')
 // The button that accepts in a menu is the handbrake on track. It stays off
 // until it is released.
@@ -219,15 +255,16 @@ let accepting = true
 function pressPad(press:MenuPress) {
   const open = menu()
   if(press==='start') {
-    if(!open && phase==='driving' && world.stage?.begin(car)) place(false)
+    if(open==='interior') interior.back()
     else if(open==='garage') toggleGarage()
     else togglePause()
   } else if(open) {
-    const dialog = open==='garage' ? garageDialog : pauseDialog
+    const dialog = open==='interior' ? interior.dialog : open==='garage' ? garageDialog : pauseDialog
     if(press==='accept') accepting = true
-    if(press==='back') dialog.requestClose()
+    if(press==='back' && open==='interior') interior.back()
+    else if(press==='back') dialog.requestClose()
     else navigate(dialog,press)
-  }
+  } else if(press==='use' && phase==='driving') usePlace()
 }
 // Never leave the motors running while the game cannot see the pad.
 window.addEventListener('blur',rumble.stop)
@@ -254,7 +291,7 @@ renderer.setAnimationLoop(time => {
     pending = 0
     if(phase==='driving') audio.update(idle,isPaved,undefined,setup.engine)
     if(paused==='garage') garage.render(renderer)
-    else {
+    else if(!interior.render()) {
       // The track stands still behind the menu, with any new surface.
       hud.hints(!!pad,audio.active)
       hud.update(car,setup,phase==='driving',circuit.freeRoam ? undefined : laps)
@@ -295,7 +332,9 @@ renderer.setAnimationLoop(time => {
       revUnloaded(car,input.slide ? input.throttle : 0,setup)
     } else step(car,input,setup,contact)
     pop = Math.max(pop,afterfire.tick(car,input.throttle,setup,driven.exhaust.afterfire))
+    const racing = world.stage?.phase==='racing'
     world.stage?.tick(car)
+    if(racing && world.stage?.phase==='finished') void settle(world.stage.ms)
     if(held) {
       pending -= dt
       continue
@@ -356,7 +395,10 @@ renderer.setAnimationLoop(time => {
 })
 // Fetch the garage once the first frames are on screen, so its first open is instant.
 painted().then(() => {
-  const prefetch = () => { garage.prefetch() }
+  const prefetch = () => {
+    garage.prefetch()
+    if(circuit.freeRoam) interior.prefetch()
+  }
   if('requestIdleCallback' in window) requestIdleCallback(prefetch,{timeout:3000})
   else setTimeout(prefetch,1000)
 })

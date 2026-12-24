@@ -1,0 +1,28 @@
+/* The room is drawn on the game canvas, under this transparent dialog. */
+#room { position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; box-sizing:border-box; border:0; margin:0; padding:0; background:none; color:#fff9ed; overflow:hidden }
+#room::backdrop { background:none }
+#roomCover { position:absolute; inset:0; display:grid; place-content:center; justify-items:center; gap:16px; background:#14110f; font:italic 900 clamp(26px,4vw,44px) Arial,sans-serif; opacity:0; pointer-events:none; transition:opacity .25s }
+#room.covered #roomCover { opacity:1; pointer-events:auto }
+#roomCover p { margin:0 }
+#roomCover button { background:#ff552b; color:#18191a }
+#roomCover button[hidden] { display:none }
+#roomSpots button { position:absolute; transform:translate(-50%,-50%); padding:8px 12px; background:#18191aeb; border-left:4px solid #ff542c; font-size:14px; white-space:nowrap }
+#roomSpots button:is(:hover,:focus) { background:#ff552b; color:#18191a }
+/* The conversation has the floor. */
+#roomSpots[inert] { visibility:hidden }
+#roomSpots kbd { margin:0 0 0 8px; font:bold 11px Arial,sans-serif; border-color:currentColor }
+#roomTalk { position:absolute; left:50%; bottom:3vh; transform:translateX(-50%); box-sizing:border-box; width:min(680px,94vw); max-height:44vh; overflow:auto; padding:16px 20px; background:#18191af2; border-top:5px solid #ff4624 }
+#roomMoney { position:absolute; top:4%; right:3%; margin:0; padding:10px 14px; background:#18191aeb; border-right:5px solid #ff4624; font:700 18px monospace; color:#ffce80 }
+#roomTalk[hidden],#room:not(.inside) :is(#roomSpots,#roomTalk,#roomMoney) { display:none }
+#roomWho { margin:0 0 4px; color:#ffba86; font-size:11px; text-transform:uppercase; letter-spacing:2px }
+#roomText { margin:0 0 12px; font:17px/1.45 Arial,sans-serif }
+#roomReplies { display:flex; flex-wrap:wrap; gap:8px }
+#roomReplies button { background:#33353a }
+#roomReplies button:hover { background:#45474d }
+/* The driving instruments stay in the car. */
+body:has(#room.inside) :is(aside,section,#valleyMap,#stageBanner) { visibility:hidden }
+@media(max-width:620px) {
+  #roomSpots button { padding:6px 8px; font-size:12px }
+  #roomText { font-size:15px }
+}
+@media(prefers-reduced-motion:reduce) { #roomCover { transition:none } }

@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.test.json",
     "preview": "vite preview",
     "export:valley": "node scripts/export-valley.js",
+    "export:posada": "node scripts/export-posada.js",
     "export-car": "node scripts/export-car.js"
   },
   "dependencies": {

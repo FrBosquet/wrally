@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { formatTime } from './laps.ts'
 import { grade } from './valley-land.ts'
+import type { Place } from './places.ts'
 import type { ValleyStage } from './valley-stage.ts'
 
 type Point = {x:number,z:number}
@@ -89,7 +90,7 @@ export function stageView(scene:T.Scene,s:ValleyStage) {
   function show(el:Element,text:string) {
     if(el.textContent!==text) el.textContent = text
   }
-  return (car:Point,driving:boolean)=>{
+  return (car:Point,place?:Place,note='')=>{
     start.visible = s.phase==='free' || s.phase==='countdown'
     race.visible = s.active()
     show(lap,s.active() ? 'La Cantera' : 'Exploración libre')
@@ -101,11 +102,9 @@ export function stageView(scene:T.Scene,s:ValleyStage) {
       const cue = turn===undefined ? 'Meta' : arrow(turn)+' '+(turn>0 ? 'Derecha' : turn<0 ? 'Izquierda' : 'Recto')
       detail = formatTime(s.ms)+'\n'+(missed ? 'Fuera de ruta · R para volver' : cue+' · '+(metres ? metres+' m' : 'Ahora'))
     } else if(s.phase==='finished') {
-      detail = 'La Cantera · Tiempo final'
+      detail = 'La Cantera · Tiempo final'+(note && '\n'+note)
       message = formatTime(s.ms)
-    } else if(driving && s.phase==='free' && s.ready(car)) {
-      detail = 'La Cantera · '+(s.length/1000).toFixed(2).replace('.',',')+' km\nEnter / Start para salir'
-    }
+    } else if(place) detail = place.title+'\n'+place.detail
     show(info,detail)
     show(banner,message)
   }

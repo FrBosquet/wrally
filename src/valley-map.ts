@@ -1,6 +1,7 @@
 import type { Network } from './road-network.ts'
 import type { ValleyStage } from './valley-stage.ts'
 import type { Car } from './simulation.ts'
+import { shops } from './places.ts'
 import { cell, key, tiles, size } from './valley-land.ts'
 
 // North is -Z. World positions and tile boxes share one metres-to-pixels scale.
@@ -66,6 +67,19 @@ export function valleyMap(network:Network,active:ReadonlyMap<number,unknown>) {
       ctx.fillStyle = '#ffffff'
       ctx.fillText(stage.active() ? 'META' : 'SALIDA',flag.x*scale+6,flag.z*scale+4)
     }
+    ctx.font = 'bold 9px Arial'
+    for(const shop of shops) {
+      const x = shop.x*scale, z = shop.z*scale
+      ctx.fillStyle = '#ffce67'
+      ctx.beginPath()
+      ctx.arc(x,z,3,0,2*Math.PI)
+      ctx.fill()
+      ctx.fillStyle = '#ffffff'
+      // On the side away from the start flag.
+      ctx.textAlign = 'right'
+      ctx.fillText(shop.title.toUpperCase(),x-5,z+3)
+    }
+    ctx.textAlign = 'left'
     ctx.translate(car.x*scale,car.z*scale)
     ctx.rotate(car.yaw)
     ctx.fillStyle = '#ffce67'

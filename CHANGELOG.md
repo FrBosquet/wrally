@@ -1,4 +1,5 @@
-- 2026-12-23 Turn the car slowly in the main menu and label the garage button Seleccionar coche
+- 2026-12-24 Add the Posada shop, a La Cantera prize and a paint to buy for every car
+- 2026-12-23 `dc384ab` Turn the car slowly in the main menu and label the garage button Seleccionar coche
 - 2026-12-23 `307386f` Loop a song in the main menu and fade it out before the start sequence
 - 2026-12-23 `44a61eb` Make the Valle roads editable in Blender as Bezier curves and validate the layout on export
 - 2026-12-23 `f9361d5` Ignore Python bytecode caches

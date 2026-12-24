@@ -1,6 +1,7 @@
 import { defaultModel, modelById, paintOf, type CarModel } from './models.ts'
 import type { Paint } from './paint.ts'
 import { defaultPreferences, type DriverPreferences } from './preference-schema.ts'
+import { soldPaint } from './shop.ts'
 import { loadPreferences, savePreferences } from './preferences.ts'
 import { setupFor } from './vehicle.ts'
 
@@ -135,7 +136,7 @@ export function createSettings(hooks:SettingsHooks) {
     get paved() { return isPaved },
     get model() { return model },
     // The paint a model wears: the driver's choice or the factory one.
-    paintFor(model:CarModel) { return paintOf(model,paints[model.id]) },
+    paintFor(model:CarModel) { return soldPaint(paints[model.id]) ?? paintOf(model,paints[model.id]) },
     // Gamepad vibration strength, 0 to 1.
     get vibration() { return vibration.valueAsNumber/100 },
     // Show the ghost car replaying the session's best lap.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { padPresses, sliderSteps } from '../src/menu-pad.ts'
 import { fakeGamepad } from './helpers.ts'
 
-const A = 0, B = 1, START = 9, UP = 12, DOWN = 13
+const A = 0, B = 1, X = 2, START = 9, UP = 12, DOWN = 13
 
 test('a held button counts once, until it is released',()=>{
   const read = padPresses(), start = fakeGamepad({buttons:{[START]:1}})
@@ -16,6 +16,12 @@ test('a held button counts once, until it is released',()=>{
 
 test('A accepts and B goes back, also in the same frame',()=>{
   assert.deepEqual(padPresses()(fakeGamepad({buttons:{[A]:1,[B]:1}}),0),['accept','back'])
+})
+
+test('X acts on the track once per press',()=>{
+  const read = padPresses(), use = fakeGamepad({buttons:{[X]:1}})
+  assert.deepEqual(read(use,0),['use'])
+  assert.deepEqual(read(use,16),[])
 })
 
 test('a held direction waits, then repeats at a steady pace',()=>{

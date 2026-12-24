@@ -1,9 +1,9 @@
 // Menus with a gamepad. Reading presses is pure, so the tests run it on fake pads.
 
-export type MenuPress = 'start'|'accept'|'back'|'up'|'down'|'left'|'right'
+export type MenuPress = 'start'|'accept'|'back'|'use'|'up'|'down'|'left'|'right'
 
-// Standard mapping: A / cross, B / circle and Start / Options.
-const buttons:[number,MenuPress][] = [[9,'start'],[0,'accept'],[1,'back']]
+// Standard mapping: A / cross, B / circle, X / square and Start / Options.
+const buttons:[number,MenuPress][] = [[9,'start'],[0,'accept'],[1,'back'],[2,'use']]
 const dpad:[number,MenuPress][] = [[12,'up'],[13,'down'],[14,'left'],[15,'right']]
 const tilt = .55
 // A held direction repeats, in milliseconds.
@@ -49,6 +49,8 @@ function changed(control:HTMLElement) {
 
 // Move the focus around an open dialog, or work the focused control.
 export function navigate(menu:HTMLElement, press:MenuPress) {
+  // Only acts on the track.
+  if(press==='use') return
   const controls = Array.from(menu.querySelectorAll<HTMLButtonElement|HTMLInputElement|HTMLSelectElement>('button,input,select'))
     .filter(control => !control.disabled && control.getClientRects().length)
   if(!controls.length) return

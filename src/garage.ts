@@ -3,7 +3,7 @@ import * as T from 'three'
 import { transmissions } from './transmissions.ts'
 import { curve, type Engine } from './engines.ts'
 import { outfit, type Bodies } from './car-assets.ts'
-import { brands, familyOf, models, paintsOf, type CarModel, type Family } from './models.ts'
+import { brands, familyOf, models, type CarModel, type Family } from './models.ts'
 import type { Finish, Paint } from './paint.ts'
 
 const element = (id:string)=>document.getElementById(id)!
@@ -72,6 +72,8 @@ type Driver = {
   chooseModel(model:CarModel):void
   choosePaint(paint:Paint):void
   paintFor(model:CarModel):Paint
+  // Every paint on offer for a model, bought ones included.
+  paintsFor(model:CarModel):readonly Paint[]
 }
 
 // The model garage dialog and its rotating preview of the car. main.ts loads
@@ -175,7 +177,7 @@ export function createGarage(cars:Bodies,ground:T.Mesh<T.BufferGeometry,T.Materi
     }
   }
   function range(model:CarModel) {
-    swatches.replaceChildren(...paintsOf(model).map(paint=>{
+    swatches.replaceChildren(...driver.paintsFor(model).map(paint=>{
       const button = document.createElement('button')
       button.className = paint.finish
       button.style.setProperty('--paint',paint.color)
@@ -189,11 +191,13 @@ export function createGarage(cars:Bodies,ground:T.Mesh<T.BufferGeometry,T.Materi
     if(active?.engine!==model.engine) plot(model.engine)
     const family = familyOf(model)
     if(!active || familyOf(active)!==family) versions(family)
-    if(active!==model) range(model)
+    // A purchase adds a paint to the model on show.
+    const paints = driver.paintsFor(model)
+    if(active!==model || swatches.childElementCount!==paints.length) range(model)
     active = model
     family.versions.forEach((version,i)=>choices.children[i].setAttribute('aria-pressed',String(model===version)))
     const paint = driver.paintFor(model)
-    paintsOf(model).forEach((entry,i)=>swatches.children[i].setAttribute('aria-pressed',String(entry===paint)))
+    paints.forEach((entry,i)=>swatches.children[i].setAttribute('aria-pressed',String(entry===paint)))
     element('paintName').textContent = paint.name
     element('paintFinish').textContent = finishNames[paint.finish]
     const make = brands.find(entry=>entry.cars.some(car=>car===family))!
