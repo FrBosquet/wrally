@@ -237,25 +237,34 @@ class Fastback(Skin):
         ease = lambda t: t*t*(3-2*t)
         arc = lambda c, k, x: [(c+(k-c)*(j/K)**2, x*j/K) for j in range(K+1)]
         # Hood: the centre line and the crest are given, hood_section goes from one (0) to the other (1)
+        base_z = [cz+(kz-cz)*(j/K)**2 for j in range(K+1)]
         cowl, side = arc(cs, ks, kx), [p[:2] for p in E[K:kE+1]]
+        if 'points' in F['cowl']:       # a screen that wraps round, given point by point
+            cowl, base_z = [tuple(p[:2]) for p in F['cowl']['points']], [p[2] for p in F['cowl']['points']]
         n, s0 = len(side)-1, E[0][0]
         side_in = side[:-1]+[cowl[-1]]
         xe, center, section = np.array([p[:2] for p in E[:kE+1]]), curve(F['hood_center']), curve(F['hood_section'])
 
+        side_foot = curve(F['cowl']['points']) if 'points' in F['cowl'] else None
+
         def hood_z(s, x):
-            a, b = center(s), self.edge(s)
-            return a+(b-a)*section(min(1, x/max(1e-6, np.interp(s, xe[:, 0], xe[:, 1]))))
+            a, b, w = center(s), self.edge(s), np.interp(s, xe[:, 0], xe[:, 1])
+            z = lambda q: a+(b-a)*section(min(1, q/max(1e-6, w)))
+            if side_foot is None or s <= cs:
+                return z(x)
+            xb, zb = side_foot(s)       # beside the screen: lifted to meet its foot, fading out towards the crest
+            return z(x)+(zb-z(xb))*(1-ease(min(1, max(0, (x-xb)/max(1e-6, w-xb)))))
         g = self.patch([p[:2] for p in E[:K+1]], cowl, [(s0+(cs-s0)*(i/n), 0) for i in range(n+1)], side_in)
         hood = [[(s, x, hood_z(s, x)) for s, x in map(tuple, r)] for r in g]
         hood[0] = E[:K+1]
         for i in range(n):
             hood[i][-1] = E[K+i]
         for i in range(n+1):            # the last columns lean to the height of the cabin foot
-            w = ease(max(0, (i/n-.6)/.4))
+            w = ease(max(0, (i/n-.6)/.4)) if 'points' not in F['cowl'] else 0
             for j in range(K):
                 s, x, z = hood[i][j]
                 hood[i][j] = (s, x, z+w*((cz+(kz-cz)*(x/kx)**2)-z)) if i else hood[i][j]
-        hood[-1] = [(s, x, cz+(kz-cz)*(x/kx)**2) for s, x in cowl]
+        hood[-1] = [(s, x, z) for (s, x), z in zip(cowl, base_z)]
         self.grids['hood'] = hood
         # Shoulder from the crest to the foot of the cabin, then round behind the rear glass
         foot, bow = curve(F['foot']), curve(F['shoulder_bow'])
@@ -284,7 +293,8 @@ class Fastback(Skin):
             xr, z = rail(s)
             return z+(zc(s)-z)*(1-min(1, x/xr)**F['roof_crown'])
         rs = [hs+(qs-hs)*(p[0]-ks)/(se-ks) for p in base]
-        g = self.patch(arc(hc, hs, hx), arc(rc, qs, qx), [(hc+(rc-hc)*(s-hs)/(qs-hs), 0) for s in rs], [(s, rail(s)[0]) for s in rs])
+        front = [tuple(p) for p in F['header']['points']] if 'points' in F['header'] else arc(hc, hs, hx)
+        g = self.patch(front, arc(rc, qs, qx), [(hc+(rc-hc)*(s-hs)/(qs-hs), 0) for s in rs], [(s, rail(s)[0]) for s in rs])
         roof = [[(s, x, roof_z(s, x)) for s, x in map(tuple, r)] for r in g]
         self.grids['roof'] = roof
         B, m = F['bulge'], len(base)-1

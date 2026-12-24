@@ -6,7 +6,7 @@ import type {WebGLProgramParametersWithUniforms,WebGLRenderer} from 'three'
 import {brands,familyOf,modelById,models,paintOf,paintsOf,parsePaints} from '../src/models.ts'
 import {paintRig,surfaces} from '../src/paint.ts'
 import {imperoUrl} from '../src/impero.ts'
-import {crusaderUrl,fjordalUrl,scolaUrl} from '../src/car-assets.ts'
+import {crusaderUrl,fjordalUrl,scolaUrl,shrikeUrl} from '../src/car-assets.ts'
 import {defined,stub} from './helpers.ts'
 
 type Marked = {name:string,extras?:{paint?:number[]},pbrMetallicRoughness:{metallicRoughnessTexture?:{index:number}}}
@@ -53,7 +53,7 @@ test('a paint with a missing, unknown or repeated field is rejected',()=>{
 test('every export marks its paint and keeps a mask where trim shares the texture',()=>{
   // Textures that hold a grille, glass, a handle or a lamp opening besides paint.
   const mixed = {[imperoUrl]:['DoorPaint'],[crusaderUrl]:['FrontPaint','RearPaint','valance'],
-    [scolaUrl]:['front','rear','side'],[fjordalUrl]:['front','rear','side','top']}
+    [scolaUrl]:['front','rear','side'],[fjordalUrl]:['front','rear','side','top'],[shrikeUrl]:['front','rear','side','top']}
   for(const [url,names] of Object.entries(mixed)) {
     const bytes = readFileSync(new URL(url))
     const {materials} = JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12))) as {materials:Marked[]}

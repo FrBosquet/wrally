@@ -19,6 +19,8 @@ D, U = {k: v/1000 for k, v in CAR['dims'].items()}, CAR['unit_mm']/1000
 L, H = D['length'], D['height']
 PARTS, PIVOT = {}, {}
 HOLLOW_TAIL = str(CAR['decisions']['taillight'].get('value', '')).startswith('modelled') if isinstance(CAR['decisions']['taillight'], dict) else False
+PAINTED_LAMP = isinstance(CAR['decisions'].get('headlight'), dict) and str(CAR['decisions']['headlight'].get('value', '')).startswith('painted')
+SCREEN = F.get('screen_view', 'front')      # drawing that cuts the windscreen
 RIM = (build.bounds(next(s['d'] for s in CAR['parts']['wheel']['shapes'] if s['id'] == 'rim'))[2] if any(s['id'] == 'rim_in' for s in CAR['parts']['wheel']['shapes']) else 64)*U
 SIDE = lambda p: (p[0]/U, (H-p[2])/U)
 FACE = lambda p: (p[1]/U, (H-p[2])/U)
@@ -135,7 +137,7 @@ def body():
         faces[j] = 'side' if abs(b[0]-a[0]) > abs(b[1]-a[1]) else 'front' if a[0] < L/2 else 'rear'
     for t in tris:
         n, g = np.abs(t['n']), t['grid']
-        t['view'] = {'hood': 'top', 'roof': 'top', 'fillet': 'top', 'windscreen': 'front', 'backlight': 'rear', 'side': 'side'}.get(g) or \
+        t['view'] = {'hood': 'top', 'roof': 'top', 'fillet': 'top', 'windscreen': SCREEN, 'backlight': 'rear', 'side': 'side'}.get(g) or \
             ('top' if g == 'shoulder' and n[2] > .8 else faces[t['col']] if g == 'lower' else 'side' if n[1] > n[0]*.9 else 'rear')
         # Whole rows and columns change drawing, never single triangles, so no patchwork appears.
         if deck and (g in ('backlight', 'shoulder') or g == 'side' and t['col'] >= sail or
@@ -145,12 +147,14 @@ def body():
         if faces[j] != faces[j-1]:
             print('JOIN', faces[j-1], faces[j], [(round(r[j][0]/U), round(r[j][1]/U), round((H-r[j][2])/U)) for r in skin.grids['lower'][::2]])
     mid = lambda t: sum(t['P'])/3
+    if 'tail_edge' in F:
+        tris = cut(tris, outline('rear', F['tail_edge']['path'], .25), FACE, lambda t: t['grid'] == 'lower' and mid(t)[0] > 3.9 and t['n'][0] > .2, 'tail_face')
     on = lambda grids, a=-9, b=9: lambda t: t['grid'] in grids and a < mid(t)[0] < b
-    for v, name, use in (('front', 'headlight', on(['lower'], -1, 1.0)), *(() if 'lamp_disc' in F else (('front', 'headlight_drl', on(['lower'], -1, 1.0)),)), ('front', 'foglight', on(['lower'], -1, .52)),
+    for v, name, use in (('front', 'headlight', on(['lower'], -1, 1.0)), *(() if 'lamp_disc' in F or PAINTED_LAMP else (('front', 'headlight_drl', on(['lower'], -1, 1.0)),)), ('front', 'foglight', on(['lower'], -1, .52)),
                          ('rear', 'taillight_panel', lambda t: t['view'] == 'rear' and on(['lower'], 3.5)(t)),
                          ('side', 'taillight', lambda t: t['view'] == 'side' and on(['lower'], 3.5)(t)), ('rear', 'reflector', on(['lower'], 3.9)),
                          ('side', 'dlo', on(['side'] if deck else ['side', 'shoulder'])), ('side', 'glass_front', on(['side'])), ('side', 'glass_rear', on(['side'])), ('side', 'glass_quarter', on(['side'])),
-                         ('front', 'windscreen', on(['windscreen'])), ('top', 'backlight', on(['roof'])) if deck else ('rear', 'backlight', on(['backlight']))):
+                         (SCREEN, 'windscreen', on(['windscreen'])), ('top', 'backlight', on(['roof'])) if deck else ('rear', 'backlight', on(['backlight']))):
         if name not in build.named(CAR, v) or HOLLOW_TAIL and name == 'taillight':
             continue
         poly = outline(v, name)
@@ -166,15 +170,18 @@ def body():
         tris = cut(tris, hole, FACE, lambda t: on(['lower'], 3.9)(t) and t['n'][0] > .3, 'exhaust')
     # Black plastic from the hood to the glass, across to the pillars
     g = build.bounds(build.named(CAR, 'front')['windscreen'])
-    tris = cut(tris, [(0, g[3]), (g[2], g[3]), (g[2]+12, g[3]+22), (g[2]+12, g[3]+60), (0, g[3]+60)], PROJ['front'], on(['windscreen']), 'cowl')
+    tris = tris if SCREEN == 'top' else cut(tris, [(0, g[3]), (g[2], g[3]), (g[2]+12, g[3]+22), (g[2]+12, g[3]+60), (0, g[3]+60)], PROJ['front'], on(['windscreen']), 'cowl')
     C = F['cuts']
     belt = F.get('belt') or sorted(p for p in outline('side', 'dlo') if p[1] > 95)
     above = lambda t: SIDE(mid(t))[1] < np.interp(SIDE(mid(t))[0], *zip(*belt))+.6
     for name, v, use in (('hood', 'top', on(['hood'])), ('bumper_front', 'side', on(['lower'], -1, 1.0)), ('bumper_rear', 'side', on(['lower'], 3.5)),
-                         ('hatch', 'rear', on(['lower', 'shoulder', 'backlight'], 3.7)), ('hatch_top', 'top', on(['roof', 'shoulder', 'side', 'backlight'], 2.8)), ('flap', 'top', on(['shoulder'], 3.9)),
-                         ('door_front', 'side', on(['lower', 'shoulder', 'side'], 1, 3.3)), ('door_rear', 'side', on(['lower', 'shoulder', 'side'], 2, 3.8))):
+                         ('hatch', 'rear', on(['lower', 'shoulder', 'backlight'], 3.7)), ('hatch_top', 'top', on(['roof', 'shoulder', 'side', 'backlight'], 2.8)), ('rear_frame', 'top', on(['roof', 'shoulder', 'side', 'backlight'], 2.6)), ('flap', 'top', on(['shoulder'], 3.9)), ('flap_gap', 'top', on(['shoulder'], 3.9)),
+                         ('door_front', 'side', on(['lower', 'shoulder', 'side'], 1, 3.3)), ('door_wing', 'side', on(['lower', 'shoulder'], 1, 3.3)), ('door_rear', 'side', on(['lower', 'shoulder', 'side'], 2, 3.8)),
+                         ('door_cab', 'side', on(['side'], 1, 3.3)), ('door_roof', 'top', on(['roof'], 1, 3.3))):
         if name in C:
             tris = cut(tris, outline(v, C[name], .8), PROJ[v], use, name)
+    for name in ('side_duct_rim', 'side_duct') if 'side_duct' in F else ():
+        tris = cut(tris, outline('side', name, .3), SIDE, on(['lower'], 2.2, 3.5), name)
     if LID:
         x, y, w, h = LID[1]
         tris = cut(tris, [(x, y), (x+w, y), (x+w, y+h), (x, y+h)], SIDE, lambda t: t['view'] == 'side' and on(['lower', 'shoulder'], 3.4)(t), 'fuel')
@@ -185,29 +192,50 @@ def body():
                    lambda t: np.linalg.norm(mid(t)-FUEL['c']) < .25 and t['n'] @ FUEL['n'] > .4, 'fuel')
     for t in tris:
         tag, g = t['tag'], t['grid']
-        if g == 'side' and 'dlo' not in tag if deck else g in ('side', 'shoulder') and 'dlo' not in tag and above(t):
+        if GULL:                # the cabin side has its own cut, and the strip at its foot goes with the door
+            tag = t['tag'] = tag-{'door_front', 'door_rear'} if g == 'side' else tag
+        elif g == 'side' and 'dlo' not in tag if deck else g in ('side', 'shoulder') and 'dlo' not in tag and above(t):
             tag = t['tag'] = tag-{'door_front', 'door_rear'}      # roof rail and pillars stay on the body
+        if 'door_wing' in tag:      # wing beside the front corner of the window, which seen from the side lies in the door
+            tag = t['tag'] = tag-{'door_front'}
         wrap = next((w for w in ('headlight', 'foglight', 'taillight_panel', 'taillight', 'reflector') if w in tag), None)
         glass = [w for w in tag if w.startswith('glass_') or w in ('windscreen', 'backlight')]
-        part = 'Tailgate' if deck and 'backlight' in glass else {'glass_front': 'Door_F', 'glass_rear': 'Door_R'}.get(glass[0], 'Glass') if glass else 'Hood' if g == 'hood' and ('hood' in tag or 'hood' not in C) else 'Headlight' if wrap == 'headlight' else 'Taillight' if wrap in ('taillight', 'taillight_panel') else \
-            'Tailgate' if tag & {'hatch', 'hatch_top'} or g == 'backlight' else 'Bumper_F' if 'bumper_front' in tag else 'Bumper_R' if 'bumper_rear' in tag else \
+        part = 'Door_F' if not glass and tag & {'door_cab', 'door_roof'} else 'Tailgate' if deck and 'backlight' in glass else {'glass_front': 'Door_F', 'glass_rear': 'Door_R'}.get(glass[0], 'Glass') if glass else 'Hood' if g == 'hood' and ('hood' in tag or 'hood' not in C) else 'Headlight' if wrap == 'headlight' else 'Taillight' if wrap in ('taillight', 'taillight_panel') else \
+            'Tailgate' if tag & {'hatch', 'hatch_top'} or g == 'backlight' and 'rear_frame' not in C else 'Bumper_F' if 'bumper_front' in tag else 'Bumper_R' if 'bumper_rear' in tag else \
             'Door_F' if 'door_front' in tag else 'Door_R' if 'door_rear' in tag else 'Body'
-        if part == 'Headlight':
+        t['own'] = tag, g, wrap, glass, part
+    EDGE = []
+    if 'tail_edge' in F:
+        tris = healed(tris, 3.9)
+        EDGE = lip(tris)
+    if 'thin' in F:
+        tris = thinned(tris, **F['thin'])
+    for t in tris:
+        tag, g, wrap, glass, part = t['own']
+        if GULL and part == 'Door_F':
+            LEAF.append(t)
+        if part == 'Headlight' and not PAINTED_LAMP:
             lamp(t)
         elif part == 'Taillight' and HOLLOW_TAIL:
             tail_lamp(t)
         elif 'intake' in tag:
             DUCT.append(t)
+        elif 'side_duct' in tag:
+            SIDE_DUCT.append(t)
+        elif 'side_duct_rim' in tag:
+            add(part, 'carbon', t['P'], t['N'])
         elif 'exhaust' in tag:
             add(part, 'dark', [p-V3(PIPE, 0, 0) for p in t['P']], t['N'])
             HOLES.append(t)
-        elif part == 'Tailgate' and 'flap' in tag:
+        elif 'flap' in tag and part == F['flap'].get('base', 'Tailgate'):
             add('Spoiler', t['view'], t['P'], t['N'], [view_uv(t['view'], p) for p in t['P']])
             FLAP.append(t)
+        elif 'flap_gap' in tag:     # the open joint round the moving spoiler
+            add(part, 'frame', t['P'], t['N'])
         elif glass:
             add(part, 'glass', t['P'], t['N'])
-        elif 'dlo' in tag or 'cowl' in tag:
-            add(part, 'frame' if 'dlo' in tag else 'cowl', t['P'], t['N'])
+        elif 'dlo' in tag or 'cowl' in tag or 'rear_frame' in tag:
+            add(part, 'cowl' if 'cowl' in tag else 'frame', t['P'], t['N'])
         elif wrap:
             b, look = UV[wrap], SIDE if wrap == 'taillight' else FACE
             add(part, wrap, t['P'], t['N'], [((look(p)[0]-b[0])/b[2], 1-(look(p)[1]-b[1])/b[3]) for p in t['P']])
@@ -223,7 +251,8 @@ def body():
             add(part, t['view'], t['P'], t['N'], [view_uv(t['view'], p) for p in t['P']])
     global SURFACE
     SURFACE = body_x(tris)
-    rims(tris)
+    if not PAINTED_LAMP:
+        rims(tris)
     if HOLLOW_TAIL:
         tail_rims()
     if HOLES:
@@ -232,14 +261,27 @@ def body():
         s0, s1 = (f(p[0] for t in DUCT for p in t['P']) for f in (min, max))
         a, b = F['intake']
         tray('Body', DUCT, lambda p: V3(0, 0, -a-(b-a)*(p[0]-s0)/(s1-s0)), 'lampbed', PROJ['top'])
+    if SIDE_DUCT:               # shallow at the front tip and deep at the back, where it meets the wheel arch
+        s0, s1 = (f(p[0] for t in SIDE_DUCT for p in t['P']) for f in (min, max))
+        a, b = F['side_duct']
+        tray('Body', SIDE_DUCT, lambda p: V3(0, -a-(b-a)*(p[0]-s0)/(s1-s0), 0), 'side', SIDE, uv=lambda p: view_uv('side', p))
+    for q in EDGE:
+        add(*q)
     if 'scoop' in F:
         scoop(tris)
     if FLAP:
         flap()
+    if GULL:
+        gullwing()
+    if 'slats' in F:
+        slats(tris)
+    if 'fins' in F:
+        fins(tris)
     return skin
 
 
-LAMP, TAIL, HOLES, FLAP, DUCT, FUEL = [], [], [], [], [], None
+LAMP, TAIL, HOLES, FLAP, DUCT, SIDE_DUCT, LEAF, FUEL = [], [], [], [], [], [], [], None
+GULL = 'door_roof' in F['cuts']         # doors that take a piece of the roof with them
 PIPE = .1                               # depth of the exhaust openings
 AIM = V3(*F.get('lamp_aim', (-1, .7, 0)))
 AIM = AIM/np.linalg.norm(AIM)           # where the lamp looks
@@ -343,6 +385,114 @@ def border(tris, tol):
     return max(out, key=lambda q: sum(np.linalg.norm(b-a) for a, b in zip(q, q[1:])))      # the rest are joints inside the patch
 
 
+def healed(tris, s0, gap=4e-4):
+    """Join the corners aft of s0 that the cuts left apart: they drop needles, so an edge can face two shorter ones."""
+    key, near = lambda p: tuple(np.round(p, 5)), [t for t in tris if max(p[0] for p in t['P']) > s0]
+    far = [t for t in tris if max(p[0] for p in t['P']) <= s0]
+
+    def loose():
+        n = {}
+        for t in near:
+            for i in range(3):
+                a, b = t['P'][i], t['P'][(i+1) % 3]
+                n.setdefault(tuple(sorted((key(a), key(b)))), []).append((t, i))
+        return [e[0] for k, e in n.items() if len(e) == 1 and max(k[0][1], k[1][1]) > 1e-4]
+    knots, to = [], {}
+    for t, i in loose():
+        for p in (t['P'][i], t['P'][(i+1) % 3]):
+            if key(p) not in to:
+                q = next((k for k in knots if np.linalg.norm(k-p) < gap), None)
+                if q is None:
+                    knots.append(p)
+                to[key(p)] = p if q is None else q
+    for t in near:
+        t['P'] = [to.get(key(p), p) for p in t['P']]
+    near = [t for t in near if len({key(p) for p in t['P']}) == 3]
+    for _ in range(6):
+        K, cuts = np.array(knots), {}
+        for t, i in loose():
+            a, b = t['P'][i], t['P'][(i+1) % 3]
+            u = np.clip(((K-a) @ (b-a))/((b-a) @ (b-a)), 0, 1)
+            on = [j for j in np.flatnonzero(np.linalg.norm(K-a-u[:, None]*(b-a), axis=1) < gap) if min(np.linalg.norm(K[j]-a), np.linalg.norm(K[j]-b)) > gap]
+            if on and id(t) not in cuts:
+                cuts[id(t)] = i, K[on[0]], u[on[0]]
+        if not cuts:
+            break
+        out = []
+        for t in near:
+            if id(t) not in cuts:
+                out.append(t)
+                continue
+            i, p, u = cuts[id(t)]
+            (a, b, c), (na, nb, nc) = ([t[k][(i+j) % 3] for j in range(3)] for k in 'PN')
+            n = na*(1-u)+nb*u
+            n = n/np.linalg.norm(n)
+            for P, N in (([a, p, c], [na, n, nc]), ([p, b, c], [n, nb, nc])):
+                if len({key(q) for q in P}) == 3 and np.linalg.norm(np.cross(P[1]-P[0], P[2]-P[0])) > 1e-10:
+                    out.append({**t, 'P': P, 'N': N, 'tag': set(t['tag'])})
+        near = out
+    return far+near
+
+
+def lip(tris):
+    """Sharp edge round the tail panel: the panel sinks behind the drawn edge, and a small bevel and a wall join both.
+    Moves the panel and splits the normals along the edge. Returns the bevel and the wall, ready to add."""
+    M, key, unit = F['tail_edge'], lambda p: tuple(np.round(p, 5)), lambda v: v/max(1e-12, np.linalg.norm(v))
+    low, high = (H-y*U for y in M['fade'])
+
+    def share(p):               # the panel comes back to the surface at the bottom, over the diffuser
+        k = min(1, max(0, (p[2]-low)/(high-low)))
+        return k*k*(3-2*k)
+    count, outer = {}, {}
+    for t in tris:
+        for i in range(3):
+            a, b, c = (t['P'][(i+k) % 3] for k in range(3))
+            k = tuple(sorted((key(a), key(b))))
+            if 'tail_face' in t['tag']:
+                count.setdefault(k, []).append((a, b, c))
+            else:
+                outer[k] = t
+    edges = [(*e[0], outer.get(k)) for k, e in count.items() if len(e) == 1 and max(e[0][0][1], e[0][1][1]) > 1e-4 and share(e[0][0])+share(e[0][1]) > 1e-3]
+    if lost := [tuple(np.round(e[0], 3)) for e in edges if e[3] is None]:
+        print('TAIL EDGE has no neighbour at', lost[:6])
+    edges = [e for e in edges if e[3] is not None]
+    into, top = {}, set()
+    for a, b, c, t in edges:
+        n = V3(0, -(b-a)[2], (b-a)[1])
+        n = unit(n*(1 if n @ (c-a) > 0 else -1))
+        for p in (a, b):
+            into[key(p)] = into.get(key(p), 0)+n*np.linalg.norm(b-a)
+            if t['grid'] == 'shoulder':
+                top.add(key(p))
+    into = {k: unit(v*V3(0, k[1] > 1e-4, 1)) for k, v in into.items()}
+    sums = {}                   # where deck and panel meet, each one keeps its own direction
+    for t in tris:
+        side = 'tail_face' in t['tag']
+        for i, p in enumerate(t['P']):
+            if key(p) in top and (side or t['grid'] == 'shoulder'):
+                u, v = unit(t['P'][(i+1) % 3]-p), unit(t['P'][(i+2) % 3]-p)
+                q = (key(p), side)
+                sums[q] = sums.get(q, 0)+t['n']*math.acos(max(-1, min(1, u @ v)))
+    for t in tris:
+        side = 'tail_face' in t['tag']
+        if any(key(p) in top for p in t['P']):
+            t['N'] = [unit(sums[key(p), side]*V3(1, p[1] > 1e-4, 1)) if (key(p), side) in sums and (side or t['grid'] == 'shoulder') else n for p, n in zip(t['P'], t['N'])]
+        # further down the surface is one curve, so the light has to break at the edge
+        t['N'] = [unit(n+into[key(p)]*(M['break']*share(p)*(1 if side else -1))) if key(p) in into and key(p) not in top else n for p, n in zip(t['P'], t['N'])]
+        if side:
+            t['P'] = [p-V3(M['depth']*share(p), 0, 0) for p in t['P']]
+    out, (aft, wide) = [], M['bevel']
+    for a, b, c, t in edges:
+        part, Q = 'Bumper_R' if 'bumper_rear' in t['tag'] else 'Body', []
+        for p in (a, b):
+            n, k = into[key(p)], share(p)
+            Q.append((p, p+(V3(aft, 0, 0)+n*wide)*k, p-V3(M['depth']*k, 0, 0), unit(V3(wide, 0, 0)-n*aft), n))
+        (a, a1, a2, na, wa), (b, b1, b2, nb, wb) = Q
+        out += [(part, 'lip', [a, b, b1, a1], [na, nb, nb, na]), (part, 'lampbed', [a1, b1, b2, a2], [wa, wb, wb, wa])]
+    print('TAIL EDGE', len(edges))
+    return out
+
+
 def tray(part, tris, deep, floor, look, uv=None, blade=False, tol=.0015):
     """Walls along the border of a patch and one simple floor at deep(p) below it. blade: the same shape seen from outside."""
     N = {tuple(np.round(p, 5)): n for t in tris for p, n in zip(t['P'], t['N'])}
@@ -384,16 +534,276 @@ def scoop(tris):
     add('Tailgate', 'pipe', [end[0], end[1], end[2], end[3], end[0]*V3(1, 0, 1)], [V3(-1, 0, 0)]*5)
 
 
+def fins(tris):
+    """Upright plates on the diffuser. Each line is [x, y] in the rear drawing, from top to bottom."""
+    M = F['fins']
+    T = [t['P'] for t in tris if t['grid'] == 'lower' and t['n'][0] > .2 and t['P'][0][0] > L/2]
+
+    def tail(x, z):
+        for p, q, r in T:
+            A = np.array([[q[1]-p[1], r[1]-p[1]], [q[2]-p[2], r[2]-p[2]]])
+            if abs(np.linalg.det(A)) > 1e-12:
+                u, v = np.linalg.solve(A, [x-p[1], z-p[2]])
+                if min(u, v, 1-u-v) > -1e-4:
+                    return p[0]+u*(q[0]-p[0])+v*(r[0]-p[0])
+    side = V3(0, M['thick']/2, 0)
+    for line in M['lines']:
+        P = [(x*U, H-y*U) for x, y in line]
+        root = [V3(tail(x, z)-.006, x, z) for x, z in P]
+        tip = [r+V3(.006+M['depth']*k, 0, 0) for r, k in zip(root, M['taper'])]
+        for a, b, c, d in zip(root, root[1:], tip[1:], tip):
+            add('Bumper_R', 'carbon', [a+side, b+side, c+side, d+side], [V3(0, 1, 0)]*4)
+            add('Bumper_R', 'carbon', [a-side, d-side, c-side, b-side], [V3(0, -1, 0)]*4)
+            add('Bumper_R', 'edge', [d-side, d+side, c+side, c-side], [V3(1, 0, 0)]*4)
+
+
+def thinned(tris, mm, deg):
+    """Remove corners that add no shape: the cuts leave many. Borders between parts, materials and drawings stay where they are."""
+    key, unit = lambda p: tuple(np.round(p, 5)), lambda v: v/max(1e-12, np.linalg.norm(v))
+    marks = ('dlo', 'cowl', 'rear_frame', 'fuel', 'intake', 'exhaust', 'flap', 'flap_gap', 'side_duct', 'side_duct_rim', 'tail_face')
+    ids, pos, T, NN, lab = {}, [], [], [], []
+    for t in tris:
+        q = []
+        for p in t['P']:
+            k = ids.setdefault(key(p), len(pos))
+            if k == len(pos):
+                pos.append(np.array(p, float))
+            q.append(k)
+        T.append(q)
+        NN.append([np.array(n, float) for n in t['N']])
+        tag, g, wrap, glass, part = t['own']
+        lab.append((part, bool(glass), wrap, t['view'], *(m in tag for m in marks)))
+    live, at = [len(set(q)) == 3 for q in T], {}
+    for i, q in enumerate(T):
+        if live[i]:
+            for v in q:
+                at.setdefault(v, set()).add(i)
+    start, cos_n, cos_f = sum(live), math.cos(math.radians(deg)), math.cos(math.radians(14))
+
+    def attempt(v):
+        faces = at[v]
+        N = [NN[i][T[i].index(v)] for i in faces]
+        if min(N[0] @ n for n in N) < .996:
+            return None
+        edge = {}
+        for i in faces:
+            for u in T[i]:
+                if u != v:
+                    edge.setdefault(u, []).append(i)
+        feature = [u for u, f in edge.items() if len(f) != 2 or lab[f[0]] != lab[f[1]]]
+        if any(len(edge[u]) != 2 and not (pos[u][1] < 1e-4 and pos[v][1] < 1e-4) for u in feature) or len(feature) not in (0, 2):
+            return None
+        if feature:
+            a, b = (pos[u] for u in feature)
+            if (a-pos[v]) @ (b-pos[v]) > 0 or np.linalg.norm(np.cross(pos[v]-a, unit(b-a))) > mm*.0007:
+                return None
+            if len({tuple(sorted(map(str, {lab[i] for i in edge[u]}))) for u in feature}) > 1:
+                return None
+        best = None
+        for u in feature or edge:
+            around = {w for i in at[u] for w in T[i]}-{u, v}
+            if len(around & (set(edge)-{u})) != len(edge[u]):
+                continue
+            keep, hit, ok = [i for i in faces if u not in T[i]], None, True
+            for i in keep:
+                Q = [pos[u if w == v else w] for w in T[i]]
+                old = np.cross(pos[T[i][1]]-pos[T[i][0]], pos[T[i][2]]-pos[T[i][0]])
+                n = np.cross(Q[1]-Q[0], Q[2]-Q[0])
+                size, long = np.linalg.norm(n), max(np.linalg.norm(Q[k]-Q[k-1]) for k in range(3))
+                if size < 1e-9 or unit(n) @ unit(old) < cos_f or size/long < .004:
+                    ok = False
+                    break
+                n = n/size
+                d = (pos[v]-Q[0]) @ n
+                p = pos[v]-n*d
+                M = np.array([Q[1]-Q[0], Q[2]-Q[0]]).T
+                b, c = np.linalg.lstsq(M, p-Q[0], rcond=None)[0]
+                if min(b, c, 1-b-c) > -.02:
+                    nu = next(NN[j][T[j].index(u)] for j in edge[u] if lab[j] == lab[i]) if any(lab[j] == lab[i] for j in edge[u]) else None
+                    if nu is None:
+                        ok = False
+                        break
+                    W = [nu if w == v else NN[i][k] for k, w in enumerate(T[i])]
+                    turn = unit(W[0]*(1-b-c)+W[1]*b+W[2]*c) @ N[0]
+                    if hit is None or abs(d) < hit[0]:
+                        hit = (abs(d), turn)
+            if ok and hit and hit[0] < mm/1000 and hit[1] > cos_n:
+                cost = hit[0]*1000/mm+(1-hit[1])/(1-cos_n)
+                if best is None or cost < best[0]:
+                    best = (cost, u, keep, edge[u])
+        return best
+    for _ in range(12):
+        todo = sorted(((r[0], v) for v in list(at) if at[v] and (r := attempt(v))), key=lambda q: q[0])
+        done, touched = 0, set()
+        for _, v in todo:
+            if v in touched or not (r := attempt(v)):
+                continue
+            _, u, keep, gone = r
+            nu = {lab[j]: NN[j][T[j].index(u)] for j in gone}
+            if any(lab[i] not in nu for i in keep):
+                continue
+            touched |= {w for i in at[v] for w in T[i]}
+            for i in gone:
+                live[i] = False
+                for w in T[i]:
+                    at[w].discard(i)
+            for i in keep:
+                k = T[i].index(v)
+                T[i][k], NN[i][k] = u, nu[lab[i]]
+                at[u].add(i)
+            at[v] = set()
+            done += 1
+        if not done:
+            break
+    print('THINNED', start, sum(live))
+    out = []
+    for i, t in enumerate(tris):
+        if live[i]:
+            P = [pos[k] for k in T[i]]
+            n = np.cross(P[1]-P[0], P[2]-P[0])
+            out.append({**t, 'P': P, 'N': NN[i], 'n': n/np.linalg.norm(n)})
+    return out
+
+
+def rim(tris, tol, gap=.003):
+    """Outer edge of a patch made of several surfaces, whose edges meet without sharing every corner."""
+    n, key = {}, lambda p: tuple(np.round(p, 5))
+    for t in tris:
+        for i in range(3):
+            a, b = t['P'][i], t['P'][(i+1) % 3]
+            n.setdefault(tuple(sorted((key(a), key(b)))), []).append((a, b))
+    loose = [e[0] for e in n.values() if len(e) == 1]
+    knots = []
+    for p in (q for e in loose for q in e):
+        if not any(np.linalg.norm(p-k) < gap for k in knots):
+            knots.append(p)
+    K, count = np.array(knots), {}
+    for a, b in loose:              # split at every corner that lies on the edge, then drop what is there twice
+        t = b-a
+        u = ((K-a) @ t)/max(1e-12, t @ t)
+        on = np.flatnonzero((np.linalg.norm(K-a-np.clip(u, 0, 1)[:, None]*t, axis=1) < gap))
+        on = on[np.argsort(u[on])]
+        for i, j in zip(on, on[1:]):
+            count[tuple(sorted((i, j)))] = count.get(tuple(sorted((i, j))), 0)+1
+    go = {}
+    for (i, j), c in count.items():
+        if c % 2:
+            go.setdefault(i, set()).add(j)
+            go.setdefault(j, set()).add(i)
+    loops = []
+    while go:
+        i = next(iter(go))
+        path = [i]
+        while go.get(i):
+            j = go[i].pop()
+            go[j].discard(i)
+            path.append(j)
+            i = j
+        go = {k: v for k, v in go.items() if v}
+        loops.append(K[path])
+    size = lambda q: np.linalg.norm(np.diff(q, axis=0), axis=1).sum()
+    loops.sort(key=size, reverse=True)
+    print('RIM', [(len(q), round(float(size(q)), 2), q[0].round(3).tolist(), q[-1].round(3).tolist()) for q in loops[:6]])
+
+    def thin(q):
+        a, t = q[0], q[-1]-q[0]
+        off = [np.linalg.norm(np.cross(p-a, t))/max(1e-9, np.linalg.norm(t)) for p in q[1:-1]]
+        i = int(np.argmax(off)) if off else 0
+        return [q[0], q[-1]] if not off or off[i] < tol else thin(q[:i+2])[:-1]+thin(q[i+1:])
+    q = list(loops[0][:-1])
+    k = int(np.argmin([p[2]+p[0]*.01 for p in q]))         # start at the sill, so both halves have a real corner
+    q = q[k:]+q[:k+1]
+    far = int(np.argmax([np.linalg.norm(p-q[0]) for p in q]))
+    return thin(q[:far+1])[:-1]+thin(q[far:])
+
+
+def gullwing():
+    """Thickness and lining for a door that takes its window and a piece of the roof, and the frame it leaves in the body."""
+    path, foot = rim(LEAF, F['gull'].get('tol', .006)), curve(F['foot'])
+    lerp = lambda a, b, k: a+(b-a)*k
+
+    def inward(p, low, high, part='Door_F'):       # sideways at the sill, downwards at the roof
+        k = min(1, max(0, (p[2]-.74)/.2)) if p[1] > .53 else 1
+        if p[0] < 1.66 and p[1] > .53:          # thin beside the wing, which the door has to pass on its way up
+            low = low*(1-.88*min(1, max(0, (p[2]-.5)/.18))) if part == 'Door_F' else low
+        if p[0] < 1.66 and p[1] <= .53:         # the window tip rests on the wing
+            high = .004 if part == 'Door_F' else high
+        d = lerp(V3(0, -1, 0), V3(0, -.35, -.94), k)
+        d = d*lerp(low, high, k)
+        if part == 'Door_F':        # bevelled, so the edge clears the body on its way out
+            d = d+V3(min(.035, max(low*.8, .004) if p[0] < 1.66 else 1)*max(-1, min(1, (mid[0]-p[0])/.1)), .015 if p[1] < .1 else 0, .03 if p[2] < .25 else 0)
+        return p+d
+    mid = sum(path)/len(path)
+    for part, low, high, out in (('Door_F', F['gull']['door'], .028, 1), ('Body', F['gull']['frame'], .034, -1)):
+        for a, b in zip(path, path[1:]):
+            a2, b2 = inward(a, low, high, part), inward(b, low, high, part)
+            for P in ([a, b, b2], [a, b2, a2]):
+                n = np.cross(P[1]-P[0], P[2]-P[0])
+                if np.linalg.norm(n) > 1e-8:
+                    n = n/np.linalg.norm(n)
+                    add(part, 'cabin', P, [n*(out if n @ ((a+b)/2-mid) > 0 else -out)]*3)
+    inner = [inward(p, F['gull']['door'], .028) for p in path[:-1]]
+    card_top(path, inner, foot)
+    for keep, look, n in ((lambda p, q: p[2] < foot(p[0])[1]+.012 and p[1] > .52, SIDE, V3(0, -1, 0)), (lambda p, q: q[2] > .985 and q[1] < .45, PROJ['top'], V3(0, 0, -1))):
+        P, low = [], look is SIDE
+        for p, q in zip(path, inner):
+            q = V3(q[0], q[1], min(q[2], F['gull']['card'])) if low else q
+            if keep(p, p) and (not P or np.hypot(*(np.array(look(q))-look(P[-1]))) > 2):
+                P.append(q)
+        _, _, faces, *_ = delaunay_2d_cdt([Vector(look(p)) for p in P], [(i, (i+1) % len(P)) for i in range(len(P))], [], 1, 1e-6)
+        for f in faces:
+            m = np.cross(P[f[1]]-P[f[0]], P[f[2]]-P[f[0]])
+            if np.linalg.norm(m) > 1e-9:
+                m = m/np.linalg.norm(m)
+                add('Door_F', 'cabin', [P[i] for i in f], [m*(1 if m @ n > 0 else -1)]*3)
+
+
+def card_top(path, inner, foot):
+    """Upper strip of the lining, from the card up to the foot of the window."""
+    z = F['gull']['card']
+    ends = sorted((q for p, q in zip(path, inner) if p[1] > .52 and .6 < p[2] < foot(p[0])[1]+.012), key=lambda q: q[0])
+    s0, s1, x0, x1 = max(ends[0][0]+.01, F['gull'].get('card_from', 0)), ends[-1][0]-.035, min(q[1] for q in ends if q[0] < 1.8), min(q[1] for q in ends if q[0] > 2.2)
+    S = np.linspace(s0, s1, 4)
+    up = [V3(s, foot(s)[0]+.004, foot(s)[1]-.02) for s in S]
+    low = [V3(s, x0+(x1-x0)*k/3+.02, z) for k, s in enumerate(S)]
+    for a, b, c, d in zip(low, low[1:], up[1:], up):
+        flat('Door_F', 'cabin', [a, b, c, d])
+
+
+def slats(tris):
+    """Thin bars across the black louvre behind the rear glass: stations, half width and depth of a bar."""
+    M = F['slats']
+    lift = V3(0, 0, .0025)
+    up = lambda s, x: next(p for p in (surface(tris, s, x),) if p is not None)+lift
+    for s in M['s']:
+        X = np.linspace(0, M['half'], 3)
+        for a, b in zip(X, X[1:]):
+            add('Tailgate', 'graph', [up(s, a), up(s, b), up(s+M['wide'], b), up(s+M['wide'], a)], [V3(0, 0, 1)]*4)
+
+
+def surface(tris, s, x):
+    for t in tris:
+        if t['grid'] in ('roof', 'shoulder', 'backlight') and min(p[0] for p in t['P']) <= s <= max(p[0] for p in t['P']):
+            a, b, c = t['P']
+            M = np.array([(b-a)[:2], (c-a)[:2]]).T
+            if abs(np.linalg.det(M)) > 1e-12:
+                u, v = np.linalg.solve(M, [s-a[0], x-a[1]])
+                if min(u, v, 1-u-v) > -1e-4:
+                    return a+(b-a)*u+(c-a)*v
+
+
 def flap():
     """Moving spoiler cut out of the tailgate: a closed blade on two struts, over a tray that shows when it rises."""
     M = F['flap']
     under, deep = V3(-.008, 0, -M['thickness']), V3(-.012, 0, -M['thickness']-.012)
     tray('Spoiler', FLAP, lambda p: under, 'bowl', PROJ['top'], blade=True, tol=.002)
-    tray('Tailgate', FLAP, lambda p: deep, 'bowl', PROJ['top'], tol=.002)
+    tray(M.get('base', 'Tailgate'), FLAP, lambda p: deep, 'bowl', PROJ['top'], tol=.002)
     s, x = M['strut']
     z = min((p for t in FLAP for p in t['P']), key=lambda p: np.hypot(p[0]-s, p[1]-x))[2]
+    if 'sink' in M:             # a sloping blade: its lowest point over the strut
+        z = min(p[2] for p in (surface(FLAP, s+a, x+b) for a in (-.025, .025) for b in (-.01, .01)) if p is not None)-.004
     # Long enough to stay under the tray at full travel, so the blade never floats.
-    box('Spoiler', 'trim', (s-.025, x-.01, z-M['lift']-.11), (s+.025, x+.01, z-.006), skip=(0, 1))
+    box('Spoiler', 'trim', (s-.025, x-.01, z-M['lift']-M.get('sink', .11)), (s+.025, x+.01, z-.006), skip=(0, 1))
     PIVOT['Spoiler'] = V3(min(p[0] for t in FLAP for p in t['P']), 0, max(p[2] for t in FLAP for p in t['P']))
 
 
@@ -594,8 +1004,16 @@ def cabin_two():
     sill = wide+.18
     flat('Interior', 'cabin', [V3(dash+.05, -sill, floor), V3(back+.1, -sill, floor), V3(back+.1, sill, floor), V3(dash+.05, sill, floor)], False)
     flat('Interior', 'dash', [V3(dash-.22, 0, top-.005), V3(dash+.40, 0, top), V3(dash+.40, wide, top-.02), V3(dash+.02, wide-.03, top-.02)])
+    if 'points' in F['cowl']:           # a long screen: the top of the dash runs forward to its foot
+        near = dash-.22
+        foot = [(min(p[0]+.015, near), max(0, p[1]-.012), p[2]-.02) for p in F['cowl']['points'] if p[0] < near]
+        for (a, xa, za), (b, xb, zb) in zip(foot, foot[1:]+[(near, wide-.03, top-.02)]):
+            flat('Interior', 'dash', [V3(a, xa, za), V3(b, xb, zb), V3(near, xb, top-.006), V3(near, xa, top-.006)])
     flat('Interior', 'cabin', [V3(dash+.40, -wide, top-.02), V3(dash+.34, -wide, floor), V3(dash+.34, wide, floor), V3(dash+.40, wide, top-.02)], False)
-    flat('Door_F', 'cabin', [V3(dash+.22, wide+.01, top-.015), V3(back-.05, wide+.01, top+.01), V3(back-.45, sill, floor), V3(dash+.22, sill, floor)])
+    if GULL:                    # nothing but the door closes the footwell towards the wheel
+        flat('Interior', 'cabin', [V3(dash+.055, 0, floor), V3(dash+.055, wide+.24, floor), V3(dash+.055, wide+.2, top-.025), V3(dash+.055, 0, top-.01)])
+        flat('Interior', 'cabin', [V3(dash+.055, 0, floor), V3(dash+.34, 0, floor), V3(dash+.40, 0, top-.02), V3(dash+.055, 0, top-.01)], False)
+    GULL or flat('Door_F', 'cabin', [V3(dash+.22, wide+.01, top-.015), V3(back-.05, wide+.01, top+.01), V3(back-.45, sill, floor), V3(dash+.22, sill, floor)])
     flat('Interior', 'cabin', [V3(back+.02, 0, shelf[0][1]), V3(back+.1, 0, floor), V3(back+.1, wide, floor), V3(back+.02, wide-.02, shelf[0][1])])
     if 'Door_shell' in F.get('hinges', {}):     # closes the door between its card and the skin, so it is solid when open
         fore, aft = ([V3(*q) for q in e] for e in F['hinges']['Door_shell'])
@@ -630,13 +1048,14 @@ def cabin_two():
         for s, z, x in (shelf[0], shelf[-1]):
             flat('Interior', 'dark', [V3(s, 0, low), V3(s, x, low), V3(s, x, z), V3(s, 0, z)])
     box('Interior', 'dash', (dash+.38, -.1, floor), (back, .1, floor+.27), False)
-    w = V3(dash+.52, -.36, top-.02)
+    k = C.get('seat_in', 0)             # narrower cabins bring both seats towards the centre
+    w = V3(dash+.52, k-.36, top-.02)
     lathe('Interior', w, V3(1, 0, .4), [(.18, 0), (.145, .02)], 12, ['trim'], False)
     flat('Interior', 'trim', [w+V3(0, -.16, -.02), w+V3(0, .16, -.02), w+V3(0, .16, .02), w+V3(0, -.16, .02)], False)
     s, z, head = C['seat']
-    box('Seat', 'seat', (s, .14, z), (s+.5, .58, z+.15), taper=(0, .02))
-    box('Seat', 'seat', (s+.42, .15, z+.13), (s+.56, .57, head-.16), taper=(.2, .16))
-    box('Seat', 'seat', (s+.64, .25, head-.15), (s+.73, .47, head), taper=(.03, .02))
+    box('Seat', 'seat', (s, .14-k, z), (s+.5, .58-k, z+.15), taper=(0, .02))
+    box('Seat', 'seat', (s+.42, .15-k, z+.13), (s+.56, .57-k, head-.16), taper=(.2, .16))
+    box('Seat', 'seat', (s+.64, .25-k, head-.15), (s+.73, .47-k, head), taper=(.03, .02))
 
 
 def splitter():
@@ -657,6 +1076,8 @@ def splitter():
         flat('Splitter', 'carbon', [at(d, p['bottom']), at(c, p['bottom']), at(b, p['bottom']), at(a, p['bottom'])])
     a, b = out[far], ins[far]
     flat('Splitter', 'carbon', [at(a, p['bottom']), at(b, p['bottom']), at(b, p['top']+.012), at(a, p['top']-.008)])
+    if 'fin' not in p:
+        return
     q = [V3(*k) for k in p['fin']]              # upper end, lower outer end, lower inner end
     for k, m in ((V3(0, 0, 0), 'graph'), (V3(.012, -.004, -.004), 'carbon')):
         P = [v+k for v in q]
@@ -730,8 +1151,9 @@ FLAT = {'carbon': ('#1a1d21', .6, 0), 'edge': ('#737a81', .5, .2), 'graph': ('#3
 
 # Paint is neutral here, like the textures. The game and the viewers give it the car colour.
 FLAT['paint'] = ('#'+f'{build.PAINT:02x}'*3, .36, .3)
+FLAT['lip'] = ('#'+f'{min(255, int(build.PAINT*1.28)):02x}'*3, .3, .3)       # edge that catches the light
 FLAT['lampbed'] = ('#'+f'{int(build.PAINT*.42):02x}'*3, .5, .2)     # car colour in the shade
-PAINTED = {'paint': True, 'lampbed': True, **{v: f'{v}_mask.png' for v in ('side', 'front', 'rear', 'top', 'fuel')}}
+PAINTED = {'paint': True, 'lip': True, 'lampbed': True, **{v: f'{v}_mask.png' for v in ('side', 'front', 'rear', 'top', 'fuel')}}
 
 if (q := next((s['mat'] for s in CAR['parts']['wheel']['shapes'] if s['id'] == 'caliper'), None)) in CAR.get('materials', {}):
     FLAT['caliper'] = (CAR['materials'][q], .5, 0)
@@ -791,9 +1213,9 @@ def relief_lines():
             if min(p[0] for p in P) < -1e-6 and mat != 'fuel':
                 continue
             Q = [back((abs(p[0]), *p[1:])) for p in P]
-            if uv and mat in (*PROJ, 'taillight', 'taillight_panel', 'foglight', 'reflector', 'fuel'):
+            if uv and mat in (*PROJ, 'headlight', 'taillight', 'taillight_panel', 'foglight', 'reflector', 'fuel'):
                 polys.setdefault(mat, []).append((Q, uv))
-            if part in ('Interior', 'Seat', 'Chassis', *(() if FLAP else ('Spoiler',))) or mat in ('light', 'bowl'):
+            if part in ('Interior', 'Seat', 'Chassis', *(() if FLAP else ('Spoiler',))) or mat in ('light', 'bowl') or GULL and mat == 'cabin':
                 continue
             for a, b in zip(Q, Q[1:]+Q[:1]):
                 owners.setdefault(tuple(sorted((tuple(np.round(a, 4)), tuple(np.round(b, 4))))), []).append((part, mat))

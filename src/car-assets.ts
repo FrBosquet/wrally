@@ -6,6 +6,7 @@ import { paintRig, type Paint } from './paint.ts'
 export const crusaderUrl = new URL('../cars/rubens/2010 Crusader/models/model.glb',import.meta.url).href
 export const scolaUrl = new URL('../cars/andretti/2022 Scola/models/model.glb',import.meta.url).href
 export const fjordalUrl = new URL('../cars/fjordal/2026 77/models/model.glb',import.meta.url).href
+export const shrikeUrl = new URL('../cars/alder/2020 Shrike/models/model.glb',import.meta.url).href
 export type Bodies = Record<Family['body'],T.Group>
 
 // The Crusader export has both front doors in one node. Split the indexed
@@ -47,7 +48,8 @@ export function doorControl(model:T.Group) {
 const outlets:Record<Exclude<Family['body'],'impero'>,readonly [x:number,y:number,z:number][]> = {
   crusader:[[-.509,.309,2.211],[.509,.309,2.211]],
   scola:[[-.36,.16,2.05]],
-  fjordal:[[-.368,.31,2.15],[.368,.31,2.15]]
+  fjordal:[[-.368,.31,2.15],[.368,.31,2.15]],
+  shrike:[[-.077,.243,2.125],[.077,.243,2.125]]
 }
 // Only the Impero has interchangeable parts.
 export function outfit(body:Family['body'],group:T.Group) {

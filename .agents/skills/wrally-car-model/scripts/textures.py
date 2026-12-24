@@ -77,7 +77,8 @@ def main(root):
             box = [0 if name == 'taillight_panel' else min(q[0] for q in b), min(q[1] for q in b), 0, max(q[3] for q in b)-min(q[1] for q in b)]
             box[2] = max(q[2] for q in b)-box[0]
             k = 1 if v == 'side' else 1.7
-            ink = ''.join(d.path({**s, 'sym': False, '_v': v}) for s in shapes if not (name == 'headlight' and s['id'] in ('headlight_projector', 'headlight_eye', 'headlight_drl')))
+            painted = str(car['decisions'].get('headlight', {}).get('value', '')).startswith('painted') if isinstance(car['decisions'].get('headlight'), dict) else False
+            ink = ''.join(d.path({**s, 'sym': False, '_v': v}) for s in shapes if not (name == 'headlight' and not painted and s['id'] in ('headlight_projector', 'headlight_eye', 'headlight_drl')))
             if hollow_tail and name == 'taillight_panel':       # nothing shows past the solid ring
                 r = build.bounds(next(s['d'] for s in car['views'][v]['shapes'] if s['id'] == 'taillight'))
                 ink += f'<rect x="{(r[0]+r[2])/2}" y="{box[1]}" width="999" height="{box[3]}" fill="{car["materials"].get("jet", "#151515")}"/>'
@@ -93,7 +94,9 @@ def main(root):
         W = car['parts']['wheel']['shapes']
         rid = {s['id']: s for s in W}
         rim = [dict(id='ring', mat='metal', d=circle(64)+circle(57, True))]+[s for s in W if s['id'] in ('spoke', 'hub', 'cap', 'bolt')]
-        if 'rim_in' in rid:         # rim edge drawn in two tones, and spokes in several shapes
+        if 'barrel' not in rid:     # a solid disc with painted windows
+            rim = [s for s in W if not s['id'].startswith('tyre')]
+        elif 'rim_in' in rid:         # rim edge drawn in two tones, and spokes in several shapes
             r = [build.bounds(rid[k]['d'])[2] for k in ('rim', 'rim_in', 'barrel')]
             rim = [dict(id=f'ring{i}', mat=rid[k]['mat'], d=circle(r[i])+circle(r[i+1], True)) for i, k in enumerate(('rim', 'rim_in'))]
             rim += [s for s in W if s['id'].startswith(('spoke', 'hub', 'cap', 'bolt'))]

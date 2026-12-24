@@ -2,13 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Group,Vector3} from 'three'
-import {doorControl,fjordalUrl} from '../src/car-assets.ts'
+import {doorControl,fjordalUrl,shrikeUrl} from '../src/car-assets.ts'
 import {activeSpoiler,moveSpoiler,spoilerState} from '../src/spoiler.ts'
 import {defined} from './helpers.ts'
 
 // Read the export hierarchy without decoding textures in Node.
-function fjordal() {
-  const bytes = readFileSync(new URL(fjordalUrl))
+function load(url:string) {
+  const bytes = readFileSync(new URL(url))
   const gltf = JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
   const model = new Group()
   for(const node of gltf.nodes) {
@@ -49,20 +49,22 @@ test('hard braking raises the spoiler, a light touch or a parking stop does not'
   assert.equal(run(40,0,1.5),0)
 })
 
-test('the Fjordal export carries the travel of its spoiler and leaves the other cars without one',()=>{
-  const model = fjordal(), wing = defined(model.getObjectByName('Spoiler'))
-  const rest = wing.position.y, move = defined(activeSpoiler(model))
-  for(let i=0;i<60;i++) move(40,0,1/60)
-  assert.ok(Math.abs(wing.position.y-rest-.12)<1e-6 && wing.rotation.x<-.2)
-  for(let i=0;i<60;i++) move(5,0,1/60)
-  assert.ok(Math.abs(wing.position.y-rest)<1e-6 && Math.abs(wing.rotation.x)<1e-6)
+test('the Fjordal and Shrike exports carry the travel of their spoilers and a fixed one stays put',()=>{
+  for(const url of [fjordalUrl,shrikeUrl]) {
+    const model = load(url), wing = defined(model.getObjectByName('Spoiler'))
+    const rest = wing.position.y, move = defined(activeSpoiler(model))
+    for(let i=0;i<60;i++) move(40,0,1/60)
+    assert.ok(Math.abs(wing.position.y-rest-.12)<1e-6 && wing.rotation.x<-.2)
+    for(let i=0;i<60;i++) move(5,0,1/60)
+    assert.ok(Math.abs(wing.position.y-rest)<1e-6 && Math.abs(wing.rotation.x)<1e-6)
+  }
   const fixed = new Group()
   fixed.name = 'Spoiler'
   assert.equal(activeSpoiler(new Group().add(fixed)),undefined)
 })
 
 test('the Fjordal door swings up and out about its inclined hinge, others stay level',()=>{
-  const model = fjordal(), door = defined(model.getObjectByName('Door_FL'))
+  const model = load(fjordalUrl), door = defined(model.getObjectByName('Door_FL'))
   // A point one metre behind the hinge.
   const edge = () => { model.updateMatrixWorld(true); return door.localToWorld(new Vector3(0,0,1)) }
   const open = doorControl(model)
@@ -75,4 +77,16 @@ test('the Fjordal door swings up and out about its inclined hinge, others stay l
   doorControl(model)(1.05)
   const level = edge()
   assert.ok(Math.abs(level.y-shut.y)<1e-6 && level.x<shut.x-.8)
+})
+
+test('the Shrike door lifts its edge above the roof about a hinge along the car',()=>{
+  const model = load(shrikeUrl), door = defined(model.getObjectByName('Door_FL'))
+  // The sill of the shut door, below and outside the hinge.
+  const sill = () => { model.updateMatrixWorld(true); return door.localToWorld(new Vector3(-.8,-.8,0)) }
+  const open = doorControl(model)
+  open(0)
+  const shut = sill()
+  open(1.05)
+  const raised = sill()
+  assert.ok(raised.y>shut.y+.9 && raised.x<shut.x && Math.abs(raised.z-shut.z)<1e-6)
 })

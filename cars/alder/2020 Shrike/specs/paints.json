@@ -1,0 +1,5 @@
+[
+  {"id": "azul-tormenta", "name": "Azul Tormenta", "color": "#4a6189", "finish": "matte"},
+  {"id": "cobre-mojave", "name": "Cobre Mojave", "color": "#b4562a", "finish": "matte"},
+  {"id": "blanco-bonneville", "name": "Blanco Bonneville", "color": "#e6e5e1", "finish": "matte"}
+]

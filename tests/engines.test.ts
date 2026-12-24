@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {engines,curve,torqueAt} from '../src/engines.ts'
+import {engines,curve,redlineOf,torqueAt} from '../src/engines.ts'
 import {stationary,integrate,gravel,asphalt,dt} from '../src/vehicle.ts'
 import {exhaustRig} from '../src/impero.ts'
 import {Group,Vector3} from 'three'
@@ -8,12 +8,12 @@ import {defined} from './helpers.ts'
 
 test('full-load charts use the drivetrain curve and metric horsepower',()=>{
   for(const [engine,nm,cv] of [[engines.i4,170,125],[engines.i6,240,184],[engines.turbo,276,204],[engines.v6,349,300],[engines.turbo14,200,130],
-    [engines.v6tt,450,370],[engines.v6tts,500,430]] as const) {
+    [engines.v6tt,450,370],[engines.v6tts,500,430],[engines.v8,560,650]] as const) {
     const data = curve(engine)
     assert.equal(data.torque,nm)
     assert.equal(data.power,cv)
     for(const point of data.points) {
-      assert.equal(point.nm,torqueAt(point.rpm,{...gravel,engine}))
+      assert.equal(point.nm,torqueAt(point.rpm,{...gravel,engine,redline:redlineOf(engine)}))
       assert.ok(Math.abs(point.cv-point.nm*point.rpm*Math.PI/30/735.49875)<1e-8)
     }
     assert.equal(defined(data.points.at(-1)).nm,0)

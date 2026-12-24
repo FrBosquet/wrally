@@ -1,4 +1,4 @@
-import { baseline, boostTarget, torqueAt, type Engine } from './engines.ts'
+import { baseline, boostTarget, redlineOf, torqueAt, type Engine } from './engines.ts'
 import { transmissions, rearTorqueShare, frontLeftShare, type Drive } from './transmissions.ts'
 import { forwardSpeed, lateralSpeed } from './frame.ts'
 export { torqueAt } from './engines.ts'
@@ -110,12 +110,18 @@ export const tyres = {
 } satisfies Record<string,Record<'gravel'|'asphalt',TyreFit>>
 export type TyreId = keyof typeof tyres
 
+// Extra normal load at 100 km/h as a share of the car's weight, and how much of it
+// falls on the front axle. It grows with speed squared.
+export type Aero = {downforce:number, frontShare:number}
 export type Equipment = {
   brakeBias?:number
   // Total service brake force as a fraction of the car's weight. The tyres cap what reaches the road.
   brakeForce?:number
   balance?:Balance
   shiftTime?:number
+  // Ratios from first to top. The final drive is the baseline car's.
+  gears?:readonly number[]
+  aero?:Aero
   assists?:{abs?:boolean, brakeAssist?:boolean, tractionControl?:number, stabilityControl?:number}
 }
 
@@ -130,9 +136,11 @@ export type Chassis = {
 export function setupFor(model:Equipment & {engine:Engine,chassis:Chassis,tyres:TyreId,drive?:Setup['drive'],handling?:Handling}, paved:boolean):Setup {
   const base = paved ? asphalt : gravel
   const {mass,frontWeight,cgHeight,stiffness,damping} = model.chassis
-  const heft = mass/base.mass
+  const heft = mass/base.mass, redline = redlineOf(model.engine)
   return {
     ...base, compound:model.tyres, ...tyres[model.tyres][paved ? 'asphalt' : 'gravel'], engine:model.engine,
+    // Every engine shifts the same margin below its limiter.
+    redline, shiftRpm:base.shiftRpm+redline-base.redline,
     mass, frontWeight, cgHeight,
     yawInertia:base.yawInertia*heft, rollInertia:base.rollInertia*heft, pitchInertia:base.pitchInertia*heft,
     rollStiffness:base.rollStiffness*stiffness, pitchStiffness:base.pitchStiffness*stiffness, diveStiffness:base.diveStiffness*stiffness,
@@ -140,6 +148,8 @@ export function setupFor(model:Equipment & {engine:Engine,chassis:Chassis,tyres:
     drive:model.drive ?? base.drive, ...model.handling,
     paved, balance:model.balance, brakeForce:model.brakeForce ?? base.brakeForce,
     brakeBias:model.brakeBias ?? base.brakeBias, shiftTime:model.shiftTime ?? base.shiftTime,
+    gears:model.gears ? [...model.gears] : base.gears,
+    ...(model.aero && {downforceAt100:model.aero.downforce, aeroFrontBias:model.aero.frontShare-frontWeight}),
     abs:model.assists?.abs ?? false, brakeAssist:model.assists?.brakeAssist ?? false,
     tractionAssist:model.assists?.tractionControl ?? 0, stabilityAssist:model.assists?.stabilityControl ?? 0,
     steeringAssist:0

@@ -1,7 +1,6 @@
 import type { Contact } from './roadside.ts'
 import { speed, type Simulation, type Car } from './simulation.ts'
-import { engines, type Engine, type Pipes } from './engines.ts'
-import { gravel } from './vehicle.ts'
+import { engines, redlineOf, type Engine, type Pipes } from './engines.ts'
 import { engineVoice } from './engine-voice.ts'
 import { tyreVoice } from './tyre-voice.ts'
 import { catchAt, controlAt, crankAt, doorAt, doorSlam, ignitionGas, ignitionRpm, starterCrank } from './ignition.ts'
@@ -487,7 +486,7 @@ export function createMix(ctx:BaseAudioContext,wheelGrass:Simulation['wheelGrass
   const mesh = filter(meshLevel,'bandpass',1500,3)
   gearbox.connect(mesh)
   gearbox.start()
-  const teeth = [14,18,22,25,29]
+  const teeth = [14,18,22,25,29,32,35]
   // Blow-off valve: a falling burst of air when the throttle closes on boost.
   let nextBlowOff = 0
   function blowOff(strength:number) {
@@ -571,7 +570,7 @@ export function createMix(ctx:BaseAudioContext,wheelGrass:Simulation['wheelGrass
   function update(car:Car,paved:boolean,contact?:Contact,spec:Engine=engines.i4,view?:View) {
     collision(contact)
     const behind = view?.behind ?? 1, rear = (behind+1)/2
-    const rpm = Math.min(gravel.redline,car.rpm)
+    const redline = redlineOf(spec), rpm = Math.min(redline,car.rpm)
     // Follow the simulated shift: the clutch opens, then the next gear lands.
     if(car.gear!==gear && car.shift>0) {
       downshift = car.gear<gear
@@ -584,7 +583,7 @@ export function createMix(ctx:BaseAudioContext,wheelGrass:Simulation['wheelGrass
     // Blip the throttle to match revs on a downshift.
     const blip = downshift && rpm>1800 ? .8 : 0
     const load = car.shift>0 ? blip : Math.abs(car.gas)
-    const rev = rpm/gravel.redline
+    const rev = rpm/redline
     if(spec.boost && lastLoad>.5 && load<.15 && car.boost>.3) blowOff(car.boost)
     lastLoad = load
     const boost = spec.boost ? car.boost : 0
@@ -603,7 +602,7 @@ export function createMix(ctx:BaseAudioContext,wheelGrass:Simulation['wheelGrass
       set(p.get('rpm')!,rpm,.03)
       set(p.get('load')!,load,.02)
       p.get('cylinders')!.value = spec.cylinders
-      p.get('redline')!.value = gravel.redline
+      p.get('redline')!.value = redline
       set(airbox.frequency,280+620*rev,.05)
       set(inductionLevel.gain,(.04+.3*load*(.3+.7*rev))*(1+.7*Math.max(0,-behind)),.03)
       set(tailpipe.frequency,(750+rev*2800+load*1700)*tone*(.75+.25*rear))

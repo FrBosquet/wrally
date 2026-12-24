@@ -1,7 +1,7 @@
 import './garage.css'
 import * as T from 'three'
 import { transmissions } from './transmissions.ts'
-import { curve, type Engine } from './engines.ts'
+import { curve, redlineOf, type Engine } from './engines.ts'
 import { outfit, type Bodies } from './car-assets.ts'
 import { brands, familyOf, models, type CarModel, type Family } from './models.ts'
 import type { Finish, Paint } from './paint.ts'
@@ -23,15 +23,16 @@ function plot(engine:Engine) {
   element('cv').textContent = data.power+' CV'
   element('nmRpm').textContent = rpm(data.torqueAtRpm)
   element('cvRpm').textContent = rpm(data.powerAtRpm)
-  const x = (n:number)=>32+n*.0395
-  // Engines above 400 Nm or CV need a taller scale.
-  const top = Math.max(data.torque,data.power)>400 ? 600 : 400
+  const thousands = Math.ceil(redlineOf(engine)/1000), scale = .316/thousands
+  const x = (n:number)=>32+n*scale
+  // Stronger engines need a taller scale: 400, 600 or 800 Nm and CV.
+  const top = Math.max(400,Math.ceil(Math.max(data.torque,data.power)/200)*200)
   const y = (n:number)=>149-n*137.2/top
   let svg = ''
   for(let n=0;n<=top;n+=top/4) {
     svg += `<path d="M32 ${y(n)}H348" stroke="#424448"/><text x="24" y="${y(n)+4}" text-anchor="end">${n}</text>`
   }
-  for(let n=0;n<=8;n++) {
+  for(let n=0;n<=thousands;n++) {
     svg += `<text x="${x(n*1000)}" y="168" text-anchor="middle">${n}</text>`
   }
   for(const key of ['nm','cv'] as const) {
@@ -52,7 +53,7 @@ function plot(engine:Engine) {
     const transform = chart.getScreenCTM()
     if(!transform) return
     const local = new DOMPoint(event.clientX,event.clientY).matrixTransform(transform.inverse())
-    const index = Math.round(((local.x-32)/.0395-data.points[0].rpm)/50)
+    const index = Math.round(((local.x-32)/scale-data.points[0].rpm)/50)
     const p = data.points[Math.min(data.points.length-1,Math.max(0,index))]
     cursor.setAttribute('d',`M${x(p.rpm)} 12V149`)
     caption.textContent = `${rpm(p.rpm)} · ${Math.round(p.nm)} Nm · ${Math.round(p.cv)} CV`

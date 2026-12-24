@@ -85,6 +85,9 @@ test('the chassis sets weight and body motion',()=>{
 test('with full assists every model can be caught in a slide on both surfaces',()=>{
   for(const model of models) for(const paved of [false,true]) for(const degrees of [20,32,45]) {
     const setup = assisted(model,paved), name = `${model.id} ${paved ? 'asphalt' : 'gravel'} ${degrees}`
+    // The Shrike arrives faster and answers the wheel sooner, so this fixed .6 s of opposite
+    // lock is too much for it and it swings a little further the other way.
+    const [rebound,settled] = model.id==='shrike-5.0' ? [17,12] : [11,8]
     const entry = drive(drive(stationary(),4.6,1,0,setup),.2,0,1,setup)
     // Power pulls a front-wheel drive car straight, so it needs the handbrake all the way.
     for(let i=0;i<360 && -angle(entry)<degrees;i++) integrate(entry,{throttle:1,steer:1,slide:i<120 || model.drive==='fwd'},undefined,setup)
@@ -93,9 +96,9 @@ test('with full assists every model can be caught in a slide on both surfaces',(
       const c = {...entry}
       for(let i=0;i<216;i++) {
         integrate(c,{throttle,steer:i<72 ? -1 : 0,slide:false},undefined,setup)
-        assert.ok(-angle(c)<degrees+14 && -angle(c)>-11,name)
+        assert.ok(-angle(c)<degrees+14 && -angle(c)>-rebound,name)
       }
-      assert.ok(Math.abs(angle(c))<8,name)
+      assert.ok(Math.abs(angle(c))<settled,name)
     }
   }
 })
@@ -190,7 +193,8 @@ test('factory equipment is independent of surface',()=>{
     [true,.4,.25,true,.61,.12],
     [true,.7,.6,true,.65,.16],
     [true,.6,.45,true,.57,.10],
-    [true,.45,.3,true,.56,.08]
+    [true,.45,.3,true,.56,.08],
+    [true,.15,.15,true,.57,.07]
   ]
   for(const paved of [false,true]) {
     assert.deepEqual(models.map(model=>{
@@ -201,7 +205,7 @@ test('factory equipment is independent of surface',()=>{
   }
 })
 
-test('the Fjordal drives its rear wheels only and the 77S outruns the 77 and every other car on asphalt',()=>{
+test('the Fjordal drives its rear wheels only and the 77S outruns the 77, the Impero, the Crusader and the Scola on asphalt',()=>{
   const [f77,f77s] = ['fjordal-77','fjordal-77s'].map(id=>defined(modelById(id)))
   for(const model of [f77,f77s]) {
     const setup = setupFor(model,true)
@@ -210,7 +214,7 @@ test('the Fjordal drives its rear wheels only and the 77S outruns the 77 and eve
     assert.ok(model.chassis.frontWeight<.5)
   }
   const time = (model:typeof base) => sprint(setupFor(model,true))
-  const rest = models.filter(model=>model!==f77 && model!==f77s).map(time)
+  const rest = models.filter(model=>!/^(fjordal|shrike)-/.test(model.id)).map(time)
   assert.ok(time(f77s)<time(f77)-.3 && time(f77)<Math.min(...rest))
 })
 
@@ -239,6 +243,65 @@ test('the Fjordal corners tighter and stops shorter than an Impero and does not 
       }
     }
   }
+})
+
+test('an engine with its own rev limit shifts and cuts later, the others keep the baseline',()=>{
+  for(const model of models) {
+    const setup = setupFor(model,true), high = model.id==='shrike-5.0'
+    assert.deepEqual([setup.redline,setup.shiftRpm],high ? [9000,8400] : [gravel.redline,gravel.shiftRpm],model.id)
+    const c = stationary()
+    let most = 0
+    while(!c.gear) {
+      drive(c,dt,1,0,setup)
+      most = Math.max(most,c.rpm)
+    }
+    assert.ok(most>=setup.shiftRpm-50 && most<=setup.redline,model.id)
+  }
+})
+
+test('the Shrike runs up through seven gears and the others through the baseline five',()=>{
+  for(const model of models) {
+    const setup = setupFor(model,true), seven = model.id==='shrike-5.0'
+    assert.equal(setup.gears.length,seven ? 7 : 5,model.id)
+    if(!seven) assert.deepEqual(setup.gears,gravel.gears,model.id)
+  }
+  const setup = setupFor(defined(modelById('shrike-5.0')),true), c = stationary(), used = [0]
+  for(let i=0;i<40/dt;i++) {
+    drive(c,dt,1,0,setup)
+    if(c.gear!==used.at(-1)) used.push(c.gear)
+  }
+  assert.deepEqual(used,[0,1,2,3,4,5,6])
+  assert.ok(speed(c)*3.6>250 && c.rpm<setup.redline)
+})
+
+test('the Shrike slides on the throttle in slow bends, can be caught, and is planted at speed',()=>{
+  const shrike = defined(modelById('shrike-5.0')), rival = defined(modelById('fjordal-77s'))
+  function rolling(setup:Setup,kmh:number) {
+    const v = kmh/3.6, omega = v/setup.wheelRadius
+    return {...stationary(),vz:-v,leftOmega:omega,rightOmega:omega,frontLeftOmega:omega,frontRightOmega:omega}
+  }
+  // Largest body slip in a bend taken at full throttle.
+  function slide(model:typeof base,kmh:number) {
+    const setup = setupFor(model,true), c = rolling(setup,kmh)
+    let most = 0
+    for(let i=0;i<2.5/dt;i++) most = Math.max(most,Math.abs(angle(drive(c,dt,1,1,setup))))
+    return most
+  }
+  assert.ok(slide(shrike,35)>30 && slide(shrike,50)>10 && slide(shrike,50)<30 && slide(rival,35)<10)
+  assert.ok(slide(shrike,140)<4)
+  // Power into a slide, react a fifth of a second later, then steer against it.
+  const setup = setupFor(shrike,true), c = rolling(setup,40)
+  for(let i=0;i<3/dt && -angle(c)<18;i++) drive(c,dt,1,1,setup)
+  assert.ok(-angle(c)>=18)
+  drive(c,.2,1,1,setup)
+  for(let i=0;i<2.5/dt;i++) {
+    drive(c,dt,.3,Math.max(-1,Math.min(1,angle(c)*Math.PI/90-c.turn*.6)),setup)
+    assert.ok(Math.abs(angle(c))<35)
+  }
+  assert.ok(Math.abs(angle(c))<5)
+  // Downforce widens its lead in grip as speed rises.
+  const grip = (model:typeof base,kmh:number)=>{ const c = steadyCircle(setupFor(model,true),kmh,1); return speed(c)*c.turn/9.81 }
+  assert.ok(grip(shrike,60)<grip(rival,60)*1.1 && grip(shrike,160)>grip(rival,160)*1.12)
 })
 
 test('on mixed roads each wheel takes the balance of the surface under it',()=>{

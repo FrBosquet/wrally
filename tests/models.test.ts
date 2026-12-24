@@ -32,13 +32,14 @@ test('each version uses its engine and the 2.0 is the default',()=>{
     ['Crusader RPV',engines.v6],
     ['Scola 1.4T',engines.turbo14],
     ['77',engines.v6tt],
-    ['77S',engines.v6tts]
+    ['77S',engines.v6tts],
+    ['Shrike 5.0',engines.v8]
   ])
   assert.equal(defaultModel.id,'impero-2.0')
   for(const model of models) assert.ok(model.description.length>20,model.id+' has a garage description')
 })
 
-test('only the Crusader has white analog dials and the RS, the Scola and the Fjordal are digital',()=>{
+test('only the Crusader has white analog dials and the RS, the Scola, the Fjordal and the Shrike are digital',()=>{
   assert.deepEqual(models.map(model => [model.id,model.dashboard]),[
     ['impero-2.0','analog'],
     ['impero-2.8','analog'],
@@ -46,35 +47,37 @@ test('only the Crusader has white analog dials and the RS, the Scola and the Fjo
     ['crusader-rpv','analog-white'],
     ['scola-1.4t','digital'],
     ['fjordal-77','digital'],
-    ['fjordal-77s','digital']
+    ['fjordal-77s','digital'],
+    ['shrike-5.0','digital']
   ])
 })
 
 test('only the Crusader RPV opts into the wheel torque meter',()=>{
   assert.deepEqual(models.filter(model=>model.torqueMeter).map(model=>model.id),['crusader-rpv'])
   assert.deepEqual(models.filter(model=>model.gearbox==='automatic').map(model=>model.id),['crusader-rpv','fjordal-77','fjordal-77s'])
+  assert.deepEqual(models.filter(model=>model.gearbox==='sequential').map(model=>model.id),['shrike-5.0'])
 })
 
 test('each model has its own fixed exhaust',()=>{
   assert.deepEqual(models.map(({exhaust:{layout,diameter}}) => ({layout,diameter})),[
     {layout:'left',diameter:114},{layout:'dual',diameter:100},{layout:'left',diameter:130},{layout:'dual',diameter:124},{layout:'left',diameter:90},
-    {layout:'dual',diameter:100},{layout:'dual',diameter:100}
+    {layout:'dual',diameter:100},{layout:'dual',diameter:100},{layout:'dual',diameter:110}
   ])
 })
 
-test('the Scola vents only on the left behind the bumper and the Crusader and the Fjordal keep both tips',()=>{
+test('the Scola vents only on the left behind the bumper and the other cars keep both tips',()=>{
   const body = new Group()
   const tips = outfit('scola',body).tips()
   assert.equal(tips.length,1)
   assert.ok(tips[0].x<0 && tips[0].z>0)
-  for(const car of ['crusader','fjordal'] as const) {
+  for(const car of ['crusader','fjordal','shrike'] as const) {
     const [left,right] = outfit(car,body).tips()
     assert.ok(left.x<0 && right.x===-left.x)
   }
 })
 
 test('only the RS has dirt tyres',()=>{
-  assert.deepEqual(models.map(model => model.tyres),['road','road','dirt','sport','road','sport','sport'])
+  assert.deepEqual(models.map(model => model.tyres),['road','road','dirt','sport','road','sport','sport','sport'])
 })
 
 test('a spec with a missing, unknown or misspelt field is rejected',()=>{
@@ -88,6 +91,15 @@ test('a spec with a missing, unknown or misspelt field is rejected',()=>{
   assert.throws(()=>parseModel({...good,gearbox:'cvt'},'x.json'),/"gearbox"/)
   const tune = {frontGrip:1.1,rearGrip:1.05,yawDamping:.7}
   assert.deepEqual(parseModel({...good,balance:{gravel:tune,asphalt:tune}},'x.json').balance,{gravel:tune,asphalt:tune})
+  assert.deepEqual(parseModel({...good,gears:[3,2,1]},'x.json').gears,[3,2,1])
+  for(const gears of [[3,2],[3,2,2],[1,2,3],[3,2,'1'],[9,2,1],4]) {
+    assert.throws(()=>parseModel({...good,gears},'x.json'),/"gears"/)
+  }
+  const aero = {downforce:.3,frontShare:.34}
+  assert.deepEqual(parseModel({...good,aero},'x.json').aero,aero)
+  for(const patch of [{aero:{downforce:.3}},{aero:{...aero,downforce:3}},{aero:{...aero,wing:1}}]) {
+    assert.throws(()=>parseModel({...good,...patch},'x.json'),/aero/)
+  }
   for(const patch of [{brakeForce:13},{balance:{asphalt:tune}},{balance:{gravel:tune,asphalt:tune,snow:tune}},
     {balance:{gravel:tune,asphalt:{...tune,frontGrip:11}}}]) {
     assert.throws(()=>parseModel({...good,...patch},'x.json'),/brakeForce|balance/)
@@ -97,7 +109,7 @@ test('a spec with a missing, unknown or misspelt field is rejected',()=>{
     assert.throws(()=>parseModel({...good,...patch},'x.json'),/brakeBias|shiftTime|assists/)
   }
   assert.equal(parseModel(good,'x.json').engine,engines.i4)
-  assert.throws(() => parseModel({...good,engine:'v8'},'x.json'),/"engine" must be one of i4, i6, turbo/)
+  assert.throws(() => parseModel({...good,engine:'w16'},'x.json'),/"engine" must be one of i4, i6, turbo/)
   assert.throws(() => parseModel({...good,dashboard:'dials'},'x.json'),/"dashboard" must be one of analog, digital/)
   assert.throws(() => parseModel({...good,exhaust:undefined},'x.json'),/"exhaust" must be an object/)
   assert.throws(() => parseModel({...good,exhaust:{layout:'center',diameter:100}},'x.json'),/"exhaust.layout" must be one of left, right, dual/)
@@ -130,5 +142,5 @@ test('engine ids from older saves map to the matching model',()=>{
   assert.equal(modelForEngine('i4')?.id,'impero-2.0')
   assert.equal(modelForEngine('i6')?.id,'impero-2.8')
   assert.equal(modelForEngine('turbo')?.id,'impero-rs')
-  assert.equal(modelForEngine('v8'),undefined)
+  assert.equal(modelForEngine('w16'),undefined)
 })

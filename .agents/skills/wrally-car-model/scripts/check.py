@@ -43,11 +43,43 @@ def cloud(parts, step):
     return np.vstack(out)
 
 
+def lifted(door, M):
+    """A door that takes a piece of the roof leaves upwards, so a side view cannot judge it. Each of its points is followed
+    from one angle to the next and may not go through the body, except within 12 mm of the shut line, where both parts meet."""
+    pivot, axis, bad = np.array(door['translation']), door['extras']['axis'], []
+    T = np.vstack([P[I] for k in ('Body', 'Hood', 'Skirt', 'Glass') for m, P, N, I in M.get(k, ()) if m not in ('cabin', 'dark', 'bowl')])
+    T = T[T[:, :, 0].min(1) < 0]
+    a, e1, e2 = T[:, 0], T[:, 1]-T[:, 0], T[:, 2]-T[:, 0]
+    wall = cloud([(T.reshape(-1, 3), np.arange(len(T)*3).reshape(-1, 3))], .012)
+    for what, lining in (('door', False), ('door lining', True)):
+        leaf = np.unique(cloud([(P, I) for m, P, N, I in M['Door_FL'] if (m == 'cabin') == lining], .04).round(4), axis=0)
+        leaf = np.vstack([q[np.array([((wall-p)**2).sum(1).min() for p in q]) > .012**2] for q in np.array_split(leaf, 8)])
+        last, count = leaf, 0
+        for t in (1, 2, 3, 4, 6, 8, 11, 15, 20, 26, 33, 41, 50, 60):
+            Q = (leaf-pivot)@turn(axis, np.radians(t)).T+pivot
+            for p, r in zip(last, Q-last):
+                h = np.cross(r, e2)
+                D = (e1*h).sum(1)
+                with np.errstate(divide='ignore', invalid='ignore'):
+                    k = np.cross(p-a, e1)
+                    u, v, w = ((p-a)*h).sum(1)/D, k@r/D, (e2*k).sum(1)/D
+                    if ((u > 0) & (v > 0) & (u+v < 1) & (w > 0) & (w < 1)).any():
+                        count += 1
+                        where = t, p.round(2).tolist()
+            last = Q
+        if count:
+            bad.append(f'{what} goes through the body at {count} points, the last one at {where[0]} degrees near {where[1]}')
+    return bad
+
+
 def moving(g, M):
     """An inclined door must clear the body all the way, and a raised spoiler must still stand on its struts."""
     bad, node = [], {x['name']: x for x in g['nodes']}
     door = node.get('Door_FL', {})
-    if axis := door.get('extras', {}).get('axis'):
+    axis = door.get('extras', {}).get('axis')
+    if axis and abs(axis[2]) > .9:
+        bad += lifted(door, M)
+    elif axis:
         cell, pivot = .02, np.array(door['translation'])
         skin = cloud([(P, I) for k in ('Body', 'Hood', 'Bumper_F', 'Glass', 'Skirt', 'Wheel_FL') for m, P, N, I in M.get(k, ()) if m not in ('cabin', 'dark')], .012)
         side = np.full((300, 120), 9.)      # outermost x of the left side, seen from the side

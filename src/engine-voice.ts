@@ -40,6 +40,9 @@ class EngineVoice extends AudioWorkletProcessor {
     this.outDc = 0
     // Slight per-cylinder differences in charge and spark.
     this.balance = [1,.8,.93,.74,.9,.83]
+    // A flat-plane V8 fires its banks in turn, and the near one sounds stronger.
+    // The note at half the firing rate gives it the hard edge of two fours.
+    this.flatplane = [1,.7,.94,.74,.97,.68,.92,.72]
     // Ignition cut during an upshift, in samples.
     this.cut = 0
     this.echoIn = 0
@@ -56,7 +59,8 @@ class EngineVoice extends AudioWorkletProcessor {
     let amp = .38+.62*load
     // Lean, uneven combustion at idle and on a closed throttle.
     const jitter = smooth*(.05+.3*(1-load)*(1-rev)+.18*(1-rev)*(1-rev))
-    amp *= this.balance[k%this.balance.length]*Math.max(.2,1+jitter*gauss())
+    const balance = cyl===8 ? this.flatplane : this.balance
+    amp *= balance[k%balance.length]*Math.max(.2,1+jitter*gauss())
     // Gurgle: at low revs a slug of gas bounces back up the header and
     // adds a weaker, late pulse between firings.
     if(rev<.45 && Math.random()<.55*(1-rev/.45)) {
