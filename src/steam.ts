@@ -52,7 +52,8 @@ export function createSteam(scene:T.Scene) {
   // Emit from each tailpipe tip and move the plume. `t` is the time since the engine caught.
   function update(elapsed:number,height:number,t:number,car:Motion,tips:readonly T.Vector3[]) {
     material.uniforms.height.value = height
-    owed += steamRate(t,Math.hypot(car.vx,car.vz))*elapsed
+    // Four pipes share the vapour of two.
+    owed += steamRate(t,Math.hypot(car.vx,car.vz))*elapsed*Math.min(1,2/tips.length)
     const cough = t<0 ? 0 : Math.exp(-t/.25)
     for(;owed>=1;owed--) {
       for(const tip of tips) emit(tip,car,cough,Math.random()*elapsed)

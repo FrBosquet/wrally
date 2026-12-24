@@ -6,7 +6,7 @@ import type {WebGLProgramParametersWithUniforms,WebGLRenderer} from 'three'
 import {brands,familyOf,modelById,models,paintOf,paintsOf,parsePaints} from '../src/models.ts'
 import {paintRig,surfaces} from '../src/paint.ts'
 import {imperoUrl} from '../src/impero.ts'
-import {crusaderUrl,fjordalUrl,scolaUrl,shrikeUrl} from '../src/car-assets.ts'
+import {crusaderUrl,fjordalUrl,scolaUrl,shrikeUrl,toscanaUrl} from '../src/car-assets.ts'
 import {defined,stub} from './helpers.ts'
 
 type Marked = {name:string,extras?:{paint?:number[]},pbrMetallicRoughness:{metallicRoughnessTexture?:{index:number}}}
@@ -41,6 +41,17 @@ test('the Fjordal 77 and 77S each have a paint of their own, listed first, and s
   assert.equal(paintOf(defined(modelById('fjordal-77s')),'liquen').id,'plata-boreal')
 })
 
+test('only the Toscana GTR comes in Blanco Carrara',()=>{
+  const ids = (id:string)=>paintsOf(defined(modelById(id))).map(paint=>paint.id)
+  assert.deepEqual(ids('toscana-gtr'),['blanco-carrara','azul-tirreno','rojo-chianti','ocre-siena'])
+  for(const id of ['toscana-gt','toscana-gts']) {
+    assert.deepEqual(ids(id),['azul-tirreno','rojo-chianti','ocre-siena'])
+    // A white chosen before it became exclusive falls back to the factory paint.
+    const model = defined(modelById(id))
+    assert.equal(paintOf(model,'blanco-carrara').id,model.look.paint)
+  }
+})
+
 test('a paint with a missing, unknown or repeated field is rejected',()=>{
   const good = {id:'rojo',name:'Rojo',color:'#a8141a',finish:'solid'}
   assert.deepEqual(parsePaints([good],'x'),[good])
@@ -53,7 +64,8 @@ test('a paint with a missing, unknown or repeated field is rejected',()=>{
 test('every export marks its paint and keeps a mask where trim shares the texture',()=>{
   // Textures that hold a grille, glass, a handle or a lamp opening besides paint.
   const mixed = {[imperoUrl]:['DoorPaint'],[crusaderUrl]:['FrontPaint','RearPaint','valance'],
-    [scolaUrl]:['front','rear','side'],[fjordalUrl]:['front','rear','side','top'],[shrikeUrl]:['front','rear','side','top']}
+    [scolaUrl]:['front','rear','side'],[fjordalUrl]:['front','rear','side','top'],[shrikeUrl]:['front','rear','side','top'],
+    [toscanaUrl]:['front','rear','side','top']}
   for(const [url,names] of Object.entries(mixed)) {
     const bytes = readFileSync(new URL(url))
     const {materials} = JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12))) as {materials:Marked[]}

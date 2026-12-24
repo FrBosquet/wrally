@@ -1,41 +1,49 @@
 import type { Car } from './drive.ts'
 import type { Drive } from './transmissions.ts'
+import { marks, needleAngle, revScale, speedScale, type Dials, type Scale } from './dials.ts'
 import { torquePercentages } from './readout.ts'
-import { createLever, gate } from './shifter.ts'
+import { createLever, gateFor } from './shifter.ts'
 
-// Fixed SVG faces, with only the two needle transforms updated while driving.
-function gauge(label:string, max:number, step:number, redline=Infinity) {
-  const angle = (value:number) => -130+260*Math.min(1,Math.max(0,value/max))
-  let scale = ''
-  for(let i=0;i<=max/step*5;i++) {
-    const value = i*step/5
-    const major = i%5===0
-    const rotation = angle(value)
-    const ink = value>=redline ? 'var(--redline)' : 'var(--ink)'
-    scale += `<g transform="rotate(${rotation})">
-      <path d="M0 -71V${major ? -60 : -66}" stroke="${ink}" stroke-width="${major ? 2.8 : 1.2}"/>
-      ${major ? `<text fill="${ink}" transform="translate(0 -49) rotate(${-rotation})">${value}</text>` : ''}
-    </g>`
-  }
+// SVG faces drawn once per range, with only the two needle transforms updated while driving.
+function gauge(label:string) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg','svg')
   svg.setAttribute('viewBox','-80 -80 160 160')
   svg.setAttribute('aria-label',label)
   svg.innerHTML = `<circle r="77" fill="var(--face)" stroke="#525351" stroke-width="3"/>
     <circle r="73" fill="none" stroke="var(--ring)"/>
-    ${scale}
-    <text y="29" font-size="10" fill="var(--units)">${label}</text>
+    <g class="scale"></g>
+    <text class="unit" y="29" font-size="10" fill="var(--units)">${label}</text>
     <g class="needle"><path fill="var(--needle)" d="M0 -67 L3 14 H-3 Z"/></g>
     <circle r="7" fill="#292c2c" stroke="#b3a995" stroke-width="2"/>`
   document.querySelector('#gauges')!.append(svg)
-  const needle = svg.querySelector('.needle')!
-  return (value:number) => needle.setAttribute('transform','rotate('+angle(value)+')')
+  const face = svg.querySelector('.scale')!, needle = svg.querySelector('.needle')!, unit = svg.querySelector('.unit')!
+  let max = 1
+  return {
+    fit(scale:Scale) {
+      max = scale.max
+      // A two-digit rev count would touch the label between the ends of the scale.
+      unit.setAttribute('y',scale.step===1 && max>9 ? '20' : '29')
+      face.innerHTML = marks(scale).map(({value,major,red,angle})=>{
+        const ink = red ? 'var(--redline)' : 'var(--ink)'
+        return `<g transform="rotate(${angle})">
+          <path d="M0 -71V${major ? -60 : -66}" stroke="${ink}" stroke-width="${major ? 2.8 : 1.2}"/>
+          ${major ? `<text fill="${ink}" transform="translate(0 -49) rotate(${-angle})">${value}</text>` : ''}
+        </g>`
+      }).join('')
+    },
+    point(value:number) { needle.setAttribute('transform','rotate('+needleAngle(value,max)+')') }
+  }
 }
 
-const revs = gauge('RPM × 1000',8,1,6.5)
-const speedometer = gauge('km/h',200,20)
+const revs = gauge('RPM × 1000')
+const speedometer = gauge('km/h')
+export function fitGauges(dials:Dials) {
+  revs.fit(revScale(dials))
+  speedometer.fit(speedScale(dials))
+}
 export function updateGauges(rpm:number,kmh:number) {
-  revs(rpm/1000)
-  speedometer(kmh)
+  revs.point(rpm/1000)
+  speedometer.point(kmh)
 }
 
 const diagram = document.querySelector<SVGSVGElement>('#transmission')!
@@ -71,15 +79,30 @@ export function updateTransmission(car:Car,drive:Drive) {
 const shifter = document.querySelector<SVGSVGElement>('#shifter')!
 const knob = shifter.querySelector('.knob')!
 const grip = shifter.querySelector('.grip')!
-const gearMarks = new Map(Object.entries(gate).filter(([gear])=>gear!=='N').map(([gear,{x,y}])=>{
+const slots = Object.entries({...gateFor(5),...gateFor(6)}).filter(([gear])=>gear!=='N')
+const place = (mark:Element,{x,y}:{x:number,y:number})=>mark.setAttribute('transform',`translate(${x} ${y+Math.sign(y)*32})`)
+const gearMarks = new Map(slots.map(([gear])=>{
   const mark = document.createElementNS('http://www.w3.org/2000/svg','g')
-  mark.setAttribute('transform',`translate(${x} ${y+Math.sign(y)*32})`)
   mark.innerHTML = `<rect x="-10" y="-9" width="20" height="18" rx="4"/><text>${gear}</text>`
   knob.before(mark)
   return [gear,mark]
 }))
-const lever = createLever()
+let lever = createLever(), gears = 0
 let engagedMark:Element|undefined
+
+// Draw the gate of a manual gearbox with five or six forward gears.
+export function fitShifter(count:number) {
+  if(count===gears) return
+  gears = count
+  const gate = gateFor(count)
+  lever = createLever(gate)
+  for(const [gear,mark] of gearMarks) {
+    if(gate[gear]) place(mark,gate[gear])
+    mark.toggleAttribute('hidden',!gate[gear])
+  }
+  shifter.classList.toggle('six',count>5)
+}
+fitShifter(5)
 
 // Only an engaged gear lights up, so none does in neutral or while the lever is moving.
 export function updateShifter(gear:string,shift:number,shiftTime:number,held:boolean) {

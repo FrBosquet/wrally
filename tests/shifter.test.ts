@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createLever, gate, leverPath } from '../src/shifter.ts'
+import { createLever, gate, gateFor, leverPath, sixSpeed } from '../src/shifter.ts'
 import { gearLabel } from '../src/readout.ts'
 import { models } from '../src/models.ts'
 import { dt, integrate, setupFor } from '../src/vehicle.ts'
@@ -20,7 +20,7 @@ test('the lever only changes column along the neutral channel',()=>{
 
 test('the lever moves for exactly the shift time of each manual car',()=>{
   for(const model of models.filter(model=>model.gearbox==='manual')) {
-    const setup = setupFor(model,true), car = start(), lever = createLever()
+    const setup = setupFor(model,true), car = start(), slots = gateFor(setup.gears.length), lever = createLever(slots)
     // Past neutral and into first before the run.
     lever('1',0,setup.shiftTime,-10)
     let moving = 0, shifts = 0
@@ -30,12 +30,26 @@ test('the lever moves for exactly the shift time of each manual car',()=>{
       const {x,y,engaged} = lever(gearLabel(car),car.shift,setup.shiftTime,i*dt)
       if(car.gear!==before) shifts++
       assert.equal(engaged,car.shift===0)
-      if(engaged) assert.deepEqual({x,y},gate[gearLabel(car)])
+      if(engaged) assert.deepEqual({x,y},slots[gearLabel(car)])
       else moving++
     }
     assert.ok(shifts>=3,model.id)
     assert.ok(Math.abs(moving*dt/shifts-setup.shiftTime)<=dt+1e-9,model.id)
   }
+})
+
+test('a sixth gear pushes reverse out to a channel of its own beside first',()=>{
+  assert.equal(gateFor(5),gate)
+  assert.equal(gateFor(6),sixSpeed)
+  assert.deepEqual(sixSpeed['6'],gate.R)
+  for(const gear of ['N','1','2','3','4','5']) assert.deepEqual(sixSpeed[gear],gate[gear])
+  assert.equal(new Set(Object.values(sixSpeed).map(({x,y})=>x+','+y)).size,8)
+  assert.ok(sixSpeed.R.x<sixSpeed['1'].x && sixSpeed.R.y===sixSpeed['1'].y)
+  const lever = createLever(sixSpeed)
+  lever('1',0,.2,0)
+  assert.ok(lever('1',0,.2,1).engaged)
+  assert.deepEqual(lever('R',0,.2,2),{...sixSpeed['1'],engaged:false})
+  assert.deepEqual(lever('R',0,.2,3),{...sixSpeed.R,engaged:true})
 })
 
 test('reverse has no simulated shift, so the lever takes the shift time by the clock',()=>{

@@ -1,4 +1,4 @@
-"""Contact sheet of the exported model, with the same framing as the renders. blender -b -P preview.py -- <car dir> <view letters> [grey]"""
+"""Contact sheet of the exported model, with the same framing as the renders. blender -b -P preview.py -- <car dir> <view letters> [grey] [kit=<name>]"""
 import json, math, sys
 from pathlib import Path
 import bpy
@@ -8,6 +8,14 @@ root, grey = Path(A[0]), 'grey' in A
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(root/'models/model.glb'))
 sc = bpy.context.scene
+# The plain car, or the car with one kit on.
+kit = next((a[4:] for a in A if a.startswith('kit=')), None)
+out = {o.get('replaces') for o in sc.objects if kit and o.get('kit') == kit}
+for o in sc.objects:
+    o.hide_render = o.name in out or o.get('kit', kit) != kit
+    if o.hide_render:
+        for c in o.children:
+            c.hide_render = True
 sc.render.engine = 'BLENDER_EEVEE'
 sc.eevee.taa_render_samples = 16
 sc.view_settings.view_transform = 'Standard'

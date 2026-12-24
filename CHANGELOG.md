@@ -1,4 +1,5 @@
-- 2026-12-24 Export every building interior with one command and register rooms in src/rooms
+- 2026-12-24 Add the CTA Toscana GT, GTS and GTR with V10 engines, per-version body kits, six-speed manual gate and configurable analog dials
+- 2026-12-24 `68ecb72` Export every building interior with one command and register rooms in src/rooms
 - 2026-12-24 `20fa458` Add the Alder Shrike with a 9,000 rpm V8, a seven-speed sequential gearbox and per-car aerodynamics, and extend the car model tool with roof doors
 - 2026-12-24 `ad2f178` Add the Posada shop, a La Cantera prize and a paint to buy for every car
 - 2026-12-23 `dc384ab` Turn the car slowly in the main menu and label the garage button Seleccionar coche

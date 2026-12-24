@@ -1,0 +1,25 @@
+{
+  "id": "toscana-gts",
+  "name": "Toscana GTS",
+  "description": "El Toscana con 60 kg menos, suspensión más firme y un V10 que sube hasta las 9.500 rpm. Las ayudas intervienen menos y la trasera responde antes al gas.",
+  "engine": "v10s",
+  "exhaust": {"layout": "dual", "diameter": 112, "afterfire": 0.7},
+  "dashboard": "analog",
+  "dials": {"rpm": 10000, "redline": 9000, "speed": 280},
+  "gearbox": "manual",
+  "gears": [3.0, 2.15, 1.68, 1.36, 1.14, 0.98],
+  "brakeBias": 0.595,
+  "brakeForce": 1.28,
+  "aero": {"downforce": 0.2, "frontShare": 0.42},
+  "balance": {
+    "asphalt": {"frontGrip": 1.15, "rearGrip": 1.19, "yawDamping": 1.15},
+    "gravel": {"frontGrip": 1.07, "rearGrip": 1.12, "yawDamping": 0.88}
+  },
+  "shiftTime": 0.16,
+  "assists": {"abs": true, "tractionControl": 0.35, "stabilityControl": 0.25, "brakeAssist": true},
+  "tyres": "sport",
+  "drive": "rwd",
+  "handling": {"wheelbase": 2.788, "track": 1.574, "wheelRadius": 0.342, "wheelInertia": 2.4, "steerRate": 6.8, "steerReturn": 15, "yawInertia": 2100},
+  "chassis": {"mass": 1500, "frontWeight": 0.5, "cgHeight": 0.45, "stiffness": 2.05, "damping": 1.8},
+  "look": {"paint": "rojo-chianti", "paints": ["azul-tirreno", "rojo-chianti", "ocre-siena"], "rims": "#c3cad0", "kit": [], "bodykit": "gts"}
+}

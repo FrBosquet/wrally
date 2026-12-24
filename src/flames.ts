@@ -3,10 +3,10 @@ import { puffMaterial } from './trails.ts'
 
 // A row of overlapping, luminous gas pockets for each outlet. All points stay
 // in the car's wake for the short life of the jet, even between physics steps.
-const count = 16
+const count = 16, maxTips = 4
 export function createFlames(scene:T.Scene) {
   const geometry = new T.BufferGeometry()
-  const attribute = (size:number)=>new T.BufferAttribute(new Float32Array(2*count*size),size).setUsage(T.DynamicDrawUsage)
+  const attribute = (size:number)=>new T.BufferAttribute(new Float32Array(maxTips*count*size),size).setUsage(T.DynamicDrawUsage)
   const position = attribute(3), sizeOpacity = attribute(2), tint = attribute(4)
   geometry.setAttribute('position',position)
   geometry.setAttribute('sizeOpacity',sizeOpacity)
@@ -42,6 +42,8 @@ export function createFlames(scene:T.Scene) {
     const length = (.21+.68*energy)*envelope
     axis.set(0,-Math.sin(pitch),Math.cos(pitch)).applyQuaternion(body.quaternion)
     side.set(1,0,0).applyQuaternion(body.quaternion)
+    // Twin pipes on each side share the gas, so each jet is slimmer.
+    const slim = tips.length>2 ? .72 : 1
     let n = 0
     for(const tip of tips) {
       const wave = phase+n+age*90
@@ -52,7 +54,7 @@ export function createFlames(scene:T.Scene) {
         p.y += u*(.045*u+.024*Math.sin(18*u-wave))
         position.setXYZ(n,p.x,p.y,p.z)
         // Hot white core, amber body, broken orange tongue and a diffuse halo.
-        const width = (.13+.12*energy)*(.55+.6*Math.sin(Math.PI*u)-.35*u)
+        const width = slim*(.13+.12*energy)*(.55+.6*Math.sin(Math.PI*u)-.35*u)
         const halo = j===1
         sizeOpacity.setXY(n,halo ? .55 : width*(1+.18*wobble),envelope*(halo ? .22 : .64-.26*u))
         tint.setXYZW(n,1,halo ? .085 : .012+.54*(1-u)**5,halo ? .003 : .38*(1-u)**12,0)

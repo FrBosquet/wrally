@@ -19,8 +19,8 @@ button{color:inherit;background:none;border:none;cursor:pointer;font:600 13px Ar
 button:hover{background:#0001}
 button.active{background:#262624;color:white}
 footer{position:absolute;bottom:2.3%;width:100%;text-align:center;font-size:10px;color:#686861}
-#versions{display:flex;padding:3px;background:#e7e6df;border-radius:8px;margin-bottom:12px}
-#versions button{flex:1;padding:7px 3px}
+#versions,#kits{display:flex;padding:3px;background:#e7e6df;border-radius:8px;margin-bottom:12px}
+#kits[hidden]{display:none}#versions button,#kits button{flex:1;padding:7px 3px}
 aside{padding:18px 22px;overflow:auto;max-height:100dvh}
 aside h2{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px}
 h2 button{color:#bc3516;font-size:12px;padding:7px;letter-spacing:0}
@@ -38,7 +38,7 @@ a{display:block;color:inherit;text-decoration:none;font-size:13px;font-weight:bo
 </style>
 <main><canvas></canvas><div id="ref"></div><header><small>WRALLY &nbsp; / &nbsp; Estudio</small><h1>WRALLY</h1><div id="stats">Cargando modelo…</div></header>
 <nav></nav><footer>Arrastra para girar · Botón derecho para desplazar · Rueda para acercar</footer></main>
-<aside><div id="versions" role="group" aria-label="Versión del modelo"></div><h2>Componentes <button id="reset">Restablecer</button></h2>
+<aside><div id="versions" role="group" aria-label="Versión del modelo"></div><div id="kits" role="group" aria-label="Versión del coche" hidden></div><h2>Componentes <button id="reset">Restablecer</button></h2>
 <div id="parts"></div><div id="tools"></div><small>Superponer diseño</small><input type="range" id="mix" aria-label="Superponer diseño" min="0" max="100" value="0">
 <a href="../design/design.png" target="_blank">Ver referencia ↗</a>
 <a href="model.glb" download>Descargar GLB ↓</a></aside>

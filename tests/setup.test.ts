@@ -194,7 +194,10 @@ test('factory equipment is independent of surface',()=>{
     [true,.7,.6,true,.65,.16],
     [true,.6,.45,true,.57,.10],
     [true,.45,.3,true,.56,.08],
-    [true,.15,.15,true,.57,.07]
+    [true,.15,.15,true,.57,.07],
+    [true,.55,.45,true,.6,.19],
+    [true,.35,.25,true,.595,.16],
+    [true,.2,.12,false,.585,.08]
   ]
   for(const paved of [false,true]) {
     assert.deepEqual(models.map(model=>{
@@ -214,7 +217,7 @@ test('the Fjordal drives its rear wheels only and the 77S outruns the 77, the Im
     assert.ok(model.chassis.frontWeight<.5)
   }
   const time = (model:typeof base) => sprint(setupFor(model,true))
-  const rest = models.filter(model=>!/^(fjordal|shrike)-/.test(model.id)).map(time)
+  const rest = models.filter(model=>!/^(fjordal|shrike|toscana)-/.test(model.id)).map(time)
   assert.ok(time(f77s)<time(f77)-.3 && time(f77)<Math.min(...rest))
 })
 
@@ -246,9 +249,10 @@ test('the Fjordal corners tighter and stops shorter than an Impero and does not 
 })
 
 test('an engine with its own rev limit shifts and cuts later, the others keep the baseline',()=>{
+  const limits:Record<string,number> = {'shrike-5.0':9000,'toscana-gt':9000,'toscana-gts':9500,'toscana-gtr':10000}
   for(const model of models) {
-    const setup = setupFor(model,true), high = model.id==='shrike-5.0'
-    assert.deepEqual([setup.redline,setup.shiftRpm],high ? [9000,8400] : [gravel.redline,gravel.shiftRpm],model.id)
+    const setup = setupFor(model,true), limit = limits[model.id] ?? gravel.redline
+    assert.deepEqual([setup.redline,setup.shiftRpm],[limit,limit-600],model.id)
     const c = stationary()
     let most = 0
     while(!c.gear) {
@@ -259,19 +263,21 @@ test('an engine with its own rev limit shifts and cuts later, the others keep th
   }
 })
 
-test('the Shrike runs up through seven gears and the others through the baseline five',()=>{
+test('the Shrike runs up through seven gears, the Toscana through six and the others through the baseline five',()=>{
   for(const model of models) {
-    const setup = setupFor(model,true), seven = model.id==='shrike-5.0'
-    assert.equal(setup.gears.length,seven ? 7 : 5,model.id)
-    if(!seven) assert.deepEqual(setup.gears,gravel.gears,model.id)
+    const setup = setupFor(model,true), own = model.id==='shrike-5.0' ? 7 : model.id.startsWith('toscana-') ? 6 : 5
+    assert.equal(setup.gears.length,own,model.id)
+    if(own===5) assert.deepEqual(setup.gears,gravel.gears,model.id)
   }
-  const setup = setupFor(defined(modelById('shrike-5.0')),true), c = stationary(), used = [0]
-  for(let i=0;i<40/dt;i++) {
-    drive(c,dt,1,0,setup)
-    if(c.gear!==used.at(-1)) used.push(c.gear)
+  for(const [id,kmh] of [['shrike-5.0',250],['toscana-gt',220],['toscana-gts',240],['toscana-gtr',255]] as const) {
+    const setup = setupFor(defined(modelById(id)),true), c = stationary(), used = [0]
+    for(let i=0;i<40/dt;i++) {
+      drive(c,dt,1,0,setup)
+      if(c.gear!==used.at(-1)) used.push(c.gear)
+    }
+    assert.deepEqual(used,setup.gears.map((_,i)=>i),id)
+    assert.ok(speed(c)*3.6>kmh && c.rpm<setup.redline,id)
   }
-  assert.deepEqual(used,[0,1,2,3,4,5,6])
-  assert.ok(speed(c)*3.6>250 && c.rpm<setup.redline)
 })
 
 test('the Shrike slides on the throttle in slow bends, can be caught, and is planted at speed',()=>{
@@ -302,6 +308,27 @@ test('the Shrike slides on the throttle in slow bends, can be caught, and is pla
   // Downforce widens its lead in grip as speed rises.
   const grip = (model:typeof base,kmh:number)=>{ const c = steadyCircle(setupFor(model,true),kmh,1); return speed(c)*c.turn/9.81 }
   assert.ok(grip(shrike,60)<grip(rival,60)*1.1 && grip(shrike,160)>grip(rival,160)*1.12)
+})
+
+test('each Toscana is quicker, livelier in slow bends and stickier at speed than the one below',()=>{
+  const [gt,gts,gtr] = ['toscana-gt','toscana-gts','toscana-gtr'].map(id=>defined(modelById(id)))
+  function rising(measure:(model:typeof base)=>number, gap:number) {
+    const [a,b,c] = [gt,gts,gtr].map(measure)
+    assert.ok(b>a+gap && c>b+gap,`${a} ${b} ${c}`)
+  }
+  rising(model=>-sprint(setupFor(model,true)),.15)
+  rising(model=>{ const c = steadyCircle(setupFor(model,true),160,1); return speed(c)*c.turn/9.81 },.05)
+  // Largest body slip with full throttle and full lock.
+  function slide(model:typeof base,kmh:number) {
+    const setup = setupFor(model,true), v = kmh/3.6, omega = v/setup.wheelRadius
+    const c = {...stationary(),vz:-v,leftOmega:omega,rightOmega:omega,frontLeftOmega:omega,frontRightOmega:omega}
+    let most = 0
+    for(let i=0;i<2.5/dt;i++) most = Math.max(most,Math.abs(angle(drive(c,dt,1,1,setup))))
+    return most
+  }
+  rising(model=>slide(model,35),5)
+  assert.ok(slide(gt,35)<15)
+  for(const model of [gt,gts,gtr]) for(const kmh of [50,80,140]) assert.ok(slide(model,kmh)<12,model.id+' '+kmh)
 })
 
 test('on mixed roads each wheel takes the balance of the surface under it',()=>{

@@ -111,6 +111,10 @@ test('only strong reports light the active tips, follow the pose and fade in und
   assert.equal(flames.points.visible,false)
   flames.update(dt,900,.9,tips.slice(0,1),body,0)
   assert.equal(geometry.drawRange.count,count)
+  // Two twin pipes fit in the buffer.
+  flames.update(dt,900,.9,[...tips,...tips],body,0)
+  assert.equal(geometry.drawRange.count,4*count)
+  assert.ok(geometry.drawRange.count<=pos.count)
   flames.reset()
   assert.equal(flames.points.visible,false)
 })

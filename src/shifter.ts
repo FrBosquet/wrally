@@ -2,11 +2,15 @@
 // so it can be tested. The neutral channel runs along y = 0.
 export type Point = {x:number, y:number}
 const column = 28, throwLength = 30
-export const gate:Record<string,Point> = {
+type Gate = Record<string,Point>
+export const gate:Gate = {
   1:{x:-column,y:-throwLength}, 3:{x:0,y:-throwLength}, 5:{x:column,y:-throwLength},
   N:{x:0,y:0},
   2:{x:-column,y:throwLength}, 4:{x:0,y:throwLength}, R:{x:column,y:throwLength}
 }
+// A sixth gear takes the slot of reverse, which moves to a channel of its own beside first.
+export const sixSpeed:Gate = {...gate, 6:gate.R, R:{x:-2*column,y:-throwLength}}
+export const gateFor = (gears:number)=>gears>5 ? sixSpeed : gate
 
 // Out of one slot, along the neutral channel and into the other, at a fraction
 // of the shift from 0 to 1. The lever starts and stops smoothly.
@@ -23,8 +27,8 @@ export function leverPath(from:Point, to:Point, progress:number):Point {
 // countdown, so the lever lands as the clutch closes. First after the ignition, reverse and
 // respawns engage at once in the simulation: there the lever takes the same time by the clock.
 // `time` and `shiftTime` are in seconds, `shift` is what remains of the shift.
-export function createLever() {
-  let gear = 'N', from = gate[gear], position = from
+export function createLever(slots:Gate=gate) {
+  let gear = 'N', from = slots[gear], position = from
   let simulated = false, since = -Infinity
   return (selected:string, shift:number, shiftTime:number, time:number) => {
     if(selected!==gear) {
@@ -34,7 +38,7 @@ export function createLever() {
       since = time
     }
     const progress = simulated ? 1-shift/shiftTime : (time-since)/shiftTime
-    position = leverPath(from,gate[gear],progress)
+    position = leverPath(from,slots[gear],progress)
     return {...position, engaged:progress>=1}
   }
 }

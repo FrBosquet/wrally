@@ -82,7 +82,7 @@ const settings = createSettings({
   model(model) {
     setLook(model,settings.paintFor(model))
     audio.pipes(model.exhaust)
-    hud.dashboard(model.dashboard,model.torqueMeter,model.gearbox)
+    hud.dashboard(model)
     modelLabel.textContent = model.name
     garage.select(model)
   },

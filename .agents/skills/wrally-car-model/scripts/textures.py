@@ -28,6 +28,10 @@ def circle(r, back=False):
 def main(root):
     car, out = json.loads((root/'design/car.json').read_text()), root/'models/textures'
     out.mkdir(parents=True, exist_ok=True)
+    form = json.loads((root/'specs/form.json').read_text())
+    for v, new in form.get('redraw', {}).items():       # drawn shapes and lines refitted to the finished surface
+        for s in car['views'][v]['shapes']+car['views'][v]['lines']:
+            s['d'] = new.get(s['id'], s['d'])
     body = copy.deepcopy(car)
     hollow_tail = isinstance(q := car['decisions']['taillight'], dict) and q['value'].startswith('modelled')
     wraps = {k: v for k, v in WRAPS.items() if any(s['id'].startswith(k) for s in car['views'][v]['shapes']) and not (hollow_tail and k == 'taillight')}
@@ -41,14 +45,13 @@ def main(root):
             body['views'][v]['light'] = [q for q in body['views'][v].get('light', []) if q['v'] < 0 or q['blur'] < 3]
             # one shade for each height, so the drawings meet without a step
             body['views'][v]['tone'] = [[0, 155], [1, 155]] if v == 'top' else [[0, 155], [.42, 155], [.6, 140], [.74, 116], [.9, 95], [1, 60]]
-    form = json.loads((root/'specs/form.json').read_text())
     if 'repaint' in form:       # shapes laid over the drawings, where the finished surface needs them
         for v in build.VIEWS:
             body['views'][v]['shapes'] += [q for q in form['repaint'].get(v, []) if 'mat' in q]
     for v, names in form.get('skip_shapes', {}).items():        # drawn again, and better, in the view next to it
         body['views'][v]['shapes'] = [s for s in body['views'][v]['shapes'] if not s['id'].startswith(tuple(names))]
     if 'exhaust' in form:       # the tips are solid
-        body['views']['rear']['shapes'] = [s for s in body['views']['rear']['shapes'] if not s['id'].startswith('exhaust')]
+        body['views']['rear']['shapes'] = [s for s in body['views']['rear']['shapes'] if not s['id'].startswith('exhaust') or s['id'] == 'exhaust_surround']
     info = {}
     with tempfile.TemporaryDirectory() as t:
         ds = build.drawers(body, root/'design', Path(t))
@@ -102,6 +105,9 @@ def main(root):
             rim += [s for s in W if s['id'].startswith(('spoke', 'hub', 'cap', 'bolt'))]
         jobs = [(face, v) for v in build.VIEWS]+[(wrap, n, v) for n, v in wraps.items()]
         jobs += [(wheel, 'rim', rim), (wheel, 'brake', [s for s in W if s['id'].startswith('disc') or s['id'] == 'hub'])]
+        for kit, q in form.get('kits', {}).items():     # other rims for the same wheel, one drawing each
+            if 'rim' in q:
+                jobs.append((wheel, f'rim_{kit}', [s for s in car['parts'][q['rim']]['shapes'] if not s['id'].startswith(('tyre', 'barrel', 'disc', 'caliper'))]))
         with ThreadPoolExecutor(4) as pool:
             for j in [pool.submit(*q) for q in jobs]:
                 j.result()

@@ -1,0 +1,25 @@
+{
+  "id": "toscana-gt",
+  "name": "Toscana GT",
+  "description": "Gran turismo con un V10 atmosférico delante, propulsión trasera y cambio manual de seis marchas. El par llega arriba: estira cada marcha hasta las 9.000 rpm. Es el más pesado de los tres y el que más ayudas lleva.",
+  "engine": "v10",
+  "exhaust": {"layout": "dual", "diameter": 105, "afterfire": 0.5},
+  "dashboard": "analog",
+  "dials": {"rpm": 10000, "redline": 8500, "speed": 280},
+  "gearbox": "manual",
+  "gears": [3.0, 2.15, 1.68, 1.36, 1.14, 0.98],
+  "brakeBias": 0.6,
+  "brakeForce": 1.2,
+  "aero": {"downforce": 0.16, "frontShare": 0.45},
+  "balance": {
+    "asphalt": {"frontGrip": 1.12, "rearGrip": 1.2, "yawDamping": 1.0},
+    "gravel": {"frontGrip": 1.05, "rearGrip": 1.1, "yawDamping": 0.9}
+  },
+  "shiftTime": 0.19,
+  "assists": {"abs": true, "tractionControl": 0.55, "stabilityControl": 0.45, "brakeAssist": true},
+  "tyres": "sport",
+  "drive": "rwd",
+  "handling": {"wheelbase": 2.788, "track": 1.574, "wheelRadius": 0.342, "wheelInertia": 2.4, "steerRate": 6.5, "steerReturn": 15, "yawInertia": 2250},
+  "chassis": {"mass": 1560, "frontWeight": 0.51, "cgHeight": 0.46, "stiffness": 1.75, "damping": 1.6},
+  "look": {"paint": "azul-tirreno", "paints": ["azul-tirreno", "rojo-chianti", "ocre-siena"], "rims": "#c3cad0", "kit": []}
+}

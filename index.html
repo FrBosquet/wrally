@@ -136,6 +136,7 @@
     #shifter.held .hand { opacity:1; transform:translateY(44px) scale(.92); transition:transform .22s ease-out .08s,opacity .1s ease-out }
     #shifter .gate { fill:none; stroke-linecap:round; stroke-linejoin:round }
     #shifter g rect { fill:none }
+    #shifter g[hidden], #shifter:not(.six) .sixth, #shifter.six .fifth { display:none }
     #shifter g text { fill:var(--ink) }
     #shifter .engaged rect { fill:#ff552b }
     #shifter .engaged text { fill:#171818 }
@@ -343,8 +344,11 @@
       <defs>
         <radialGradient id="knobShade" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#a3a8a8"/><stop offset=".35" stop-color="#5d6363"/><stop offset="1" stop-color="#2b2f30"/></radialGradient>
       </defs>
-      <rect x="-53" y="-77" width="106" height="154" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
+      <rect class="fifth" x="-53" y="-77" width="106" height="154" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
+      <rect class="sixth" x="-81" y="-77" width="134" height="154" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
+      <path class="gate sixth" d="M-56 -30V0H-28" stroke="var(--ring)" stroke-width="9"/>
       <path class="gate" d="M-28 -30V30M0 -30V30M28 -30V30M-28 0H28" stroke="var(--ring)" stroke-width="9"/>
+      <path class="gate sixth" d="M-56 -30V0H-28" stroke="#0b0c0c" stroke-width="6"/>
       <path class="gate" d="M-28 -30V30M0 -30V30M28 -30V30M-28 0H28" stroke="#0b0c0c" stroke-width="6"/>
       <g class="knob"><circle r="17" fill="url(#knobShade)"/><circle class="rim" r="17" fill="none" stroke="var(--ink)" stroke-width="2.5"/></g>
       <g class="grip"><g class="hand">

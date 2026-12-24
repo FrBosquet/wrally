@@ -42,6 +42,7 @@ if 'deck' in json.loads((root/'specs/form.json').read_text()):      # low cars: 
         b, s = build.bounds(build.named(car, face)[lamp]), build.bounds(build.named(car, 'side')[lamp])
         detail[label]['target'] = [round(q, 3) for q in (-(b[0]+b[2])/2*u/1000, (D['height']-(b[1]+b[3])/2*u)/1000, ((s[0]+s[2])/2*u-D['length']/2)/1000)]
 own = root/'specs/paints.json'
+kits = json.loads((root/'specs/form.json').read_text()).get('kits', {})
 paints = json.loads(own.read_text()) if own.exists() else [{'name': 'Color del diseño', 'color': car['paint'], 'finish': k} for k in ('metallic', 'solid', 'matte')]
-(out/'specs/review.json').write_text(json.dumps({'name': f"{car['name']} {car['year']}", 'previous': False, 'paints': paints, 'anchors': anchors, 'labels': {'Spoiler': 'Alerón móvil'} if 'flap' in json.loads((root/'specs/form.json').read_text()) else {}, 'detailViews': detail}))
+(out/'specs/review.json').write_text(json.dumps({'name': f"{car['name']} {car['year']}", 'previous': False, **({'kits': {'': json.loads((root/'specs/form.json').read_text()).get('plain_name', 'Serie'), **{k: q['name'] for k, q in kits.items()}}} if kits else {}), 'paints': paints, 'anchors': anchors, 'labels': {'Spoiler': 'Alerón móvil'} if 'flap' in json.loads((root/'specs/form.json').read_text()) else {}, 'detailViews': detail}))
 print(f'/{name}/models/')

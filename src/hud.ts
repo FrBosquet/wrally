@@ -1,8 +1,9 @@
 import { lapDisplay, type lapSession } from './laps.ts'
-import type { Dashboard, Gearbox } from './models.ts'
-import { updateGauges, updateShifter, updateTransmission } from './instruments.ts'
+import type { CarModel } from './models.ts'
+import { fitGauges, fitShifter, updateGauges, updateShifter, updateTransmission } from './instruments.ts'
 import { speed, type Car } from './simulation.ts'
 import type { Setup } from './vehicle.ts'
+import { baseDials } from './dials.ts'
 import { barColour, gearLabel, rpmLabel } from './readout.ts'
 
 // The on-screen instruments: speed, gear, revs, brake pressure, ABS light,
@@ -28,14 +29,16 @@ export function createHud() {
   let frames = 0, sampleStart = 0
   document.addEventListener('visibilitychange',()=>{ sampleStart = 0 })
   return {
-    dashboard(style:Dashboard, torqueMeter=false, gearbox:Gearbox='manual') {
+    dashboard({dashboard,torqueMeter=false,gearbox,gears,dials}:CarModel) {
       showTorque = torqueMeter
       cluster.classList.toggle('torque-meter',showTorque)
       manual = gearbox==='manual'
       cluster.classList.toggle('manual',manual)
-      analog = style!=='digital'
+      if(manual) fitShifter(gears?.length ?? 5)
+      analog = dashboard!=='digital'
+      if(analog) fitGauges({...baseDials,...dials})
       cluster.classList.toggle('analog',analog)
-      cluster.classList.toggle('analog-white',style==='analog-white')
+      cluster.classList.toggle('analog-white',dashboard==='analog-white')
     },
     abs(enabled:boolean, equipped:boolean) {
       absLight.hidden = !equipped

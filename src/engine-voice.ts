@@ -43,6 +43,9 @@ class EngineVoice extends AudioWorkletProcessor {
     // A flat-plane V8 fires its banks in turn, and the near one sounds stronger.
     // The note at half the firing rate gives it the hard edge of two fours.
     this.flatplane = [1,.7,.94,.74,.97,.68,.92,.72]
+    // An even-firing V10 is two fives a beat apart. The banks are closer in strength than
+    // the V8's, so the note sits at the full firing rate, higher and smoother.
+    this.fives = [1,.86,.95,.83,.98,.88,.93,.81,.96,.85]
     // Ignition cut during an upshift, in samples.
     this.cut = 0
     this.echoIn = 0
@@ -59,7 +62,7 @@ class EngineVoice extends AudioWorkletProcessor {
     let amp = .38+.62*load
     // Lean, uneven combustion at idle and on a closed throttle.
     const jitter = smooth*(.05+.3*(1-load)*(1-rev)+.18*(1-rev)*(1-rev))
-    const balance = cyl===8 ? this.flatplane : this.balance
+    const balance = cyl===8 ? this.flatplane : cyl===10 ? this.fives : this.balance
     amp *= balance[k%balance.length]*Math.max(.2,1+jitter*gauss())
     // Gurgle: at low revs a slug of gas bounces back up the header and
     // adds a weaker, late pulse between firings.

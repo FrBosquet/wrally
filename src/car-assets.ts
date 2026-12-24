@@ -7,6 +7,7 @@ export const crusaderUrl = new URL('../cars/rubens/2010 Crusader/models/model.gl
 export const scolaUrl = new URL('../cars/andretti/2022 Scola/models/model.glb',import.meta.url).href
 export const fjordalUrl = new URL('../cars/fjordal/2026 77/models/model.glb',import.meta.url).href
 export const shrikeUrl = new URL('../cars/alder/2020 Shrike/models/model.glb',import.meta.url).href
+export const toscanaUrl = new URL('../cars/cta/2016 Toscana/models/model.glb',import.meta.url).href
 export type Bodies = Record<Family['body'],T.Group>
 
 // The Crusader export has both front doors in one node. Split the indexed
@@ -49,14 +50,45 @@ const outlets:Record<Exclude<Family['body'],'impero'>,readonly [x:number,y:numbe
   crusader:[[-.509,.309,2.211],[.509,.309,2.211]],
   scola:[[-.36,.16,2.05]],
   fjordal:[[-.368,.31,2.15],[.368,.31,2.15]],
-  shrike:[[-.077,.243,2.125],[.077,.243,2.125]]
+  shrike:[[-.077,.243,2.125],[.077,.243,2.125]],
+  toscana:[[-.13,.304,2.25],[.13,.304,2.25]]
 }
-// Only the Impero has interchangeable parts.
+// Pipe ends of the kits with an exhaust of their own.
+const kitOutlets:Partial<Record<Family['body'],Record<string,readonly [x:number,y:number,z:number][]>>> = {
+  toscana:{gtr:[[-.172,.303,2.273],[-.075,.303,2.273],[.075,.303,2.273],[.172,.303,2.273]]}
+}
+// Some exports carry the parts of several versions, rims included. Their nodes name the
+// kit they belong to and the plain part they stand in for. Returns a function that
+// shows one kit, or the plain car. Call it before rigCar, like lookRig.
+export function kitRig(model:T.Object3D) {
+  const parts:{part:T.Object3D,kit:string,plain?:T.Object3D}[] = []
+  model.traverse(part=>{
+    const {kit,replaces} = part.userData as {kit?:string,replaces?:string}
+    if(kit) parts.push({part,kit,plain:replaces ? model.getObjectByName(replaces) : undefined})
+  })
+  return (worn?:string)=>{
+    for(const {plain} of parts) if(plain) plain.visible = true
+    for(const {part,kit,plain} of parts) {
+      part.visible = kit===worn
+      if(plain && part.visible) plain.visible = false
+    }
+  }
+}
+
+// The Impero has its own parts and rim colours. The others wear the kits in their export.
 export function outfit(body:Family['body'],group:T.Group) {
   if(body!=='impero') {
-    const ends = outlets[body].map(end=>new T.Vector3(...end))
-    const spray = paintRig(group)
-    return {apply(_model:CarModel,paint:Paint){ spray(paint) },tips:()=>ends.map(end=>group.localToWorld(end.clone()))}
+    const points = (kit='')=>(kitOutlets[body]?.[kit] ?? outlets[body]).map(end=>new T.Vector3(...end))
+    let ends = points()
+    const spray = paintRig(group), wear = kitRig(group)
+    return {
+      apply(model:CarModel,paint:Paint) {
+        spray(paint)
+        wear(model.look.bodykit)
+        ends = points(model.look.bodykit)
+      },
+      tips:()=>ends.map(end=>group.localToWorld(end.clone()))
+    }
   }
   const exhaust = exhaustRig(group), dress = lookRig(group)
   return {

@@ -136,9 +136,22 @@ def main(root):
     F = json.loads((root/'specs/form.json').read_text())
     need = [n for n in REQUIRED if n not in F.get('absent_parts', ())]+[n for k, n in (('splitter', 'Splitter'), ('skirt', 'Skirt'), ('flap', 'Spoiler')) if k in F]
     bad = [f'missing part {n}' for n in need if n not in M]
-    n = {k: sum(len(p[3]) for p in v) for k, v in M.items()}
-    if sum(n.values()) > 7000:
-        bad.append(f'{sum(n.values())} triangles, limit 7000')
+    # Each version is the car with one kit on: its parts take the place of the ones they replace.
+    own = {x['name']: x['extras'] for x in g['nodes'] if x.get('extras', {}).get('kit')}
+    every, M = M, {k: v for k, v in M.items() if k not in own}
+    versions = {'': M}
+    for kit in sorted({x['kit'] for x in own.values()}):
+        mine = {k: x for k, x in own.items() if x['kit'] == kit}
+        out = {x['replaces'] for x in mine.values() if 'replaces' in x}
+        if out-set(M):
+            bad.append(f'{kit} replaces unknown parts {sorted(out-set(M))}')
+        versions[kit] = {**{k: v for k, v in M.items() if k not in out}, **{x.get('replaces', k): every[k] for k, x in mine.items()}}
+    if set(F.get('kits', {})) != set(versions)-{''}:
+        bad.append(f'kits in the model are {sorted(set(versions)-{""})}')
+    n = {kit: sum(len(p[3]) for v in m.values() for p in v) for kit, m in versions.items()}
+    for kit, count in n.items():
+        if count > 7000:
+            bad.append(f'{count} triangles {kit and "with "+kit}, limit 7000')
     for k, v in M.items():
         if k.startswith('Door_') and 'glass' not in [p[0] for p in v]:
             bad.append(f'{k} has no window')
@@ -163,7 +176,7 @@ def main(root):
             bad.append(f'{label} {got*1000:.0f} mm, expected {want}')
     if abs(allp[:, 1].min()) > .006:
         bad.append(f'lowest point {allp[:, 1].min():.3f} m')
-    for v in M.values():
+    for v in every.values():
         for m, P, N, I in v:
             f = np.cross(P[I[:, 1]]-P[I[:, 0]], P[I[:, 2]]-P[I[:, 0]])
             a = np.linalg.norm(f, axis=1)
@@ -176,11 +189,15 @@ def main(root):
     for m in painted:
         if m['name'] in ('front', 'rear') and 'metallicRoughnessTexture' not in m['pbrMetallicRoughness']:
             bad.append(f"{m['name']} has no paint mask")
-    bad += moving(g, M)
+    for kit, m in versions.items():
+        bad += [f'{kit}: {q}' if kit else q for q in moving(g, m)]
+        low = min(p[1][:, 1].min() for k, v in m.items() if not k.startswith(('Wheel', 'Rim')) for p in v)
+        if kit and low < .08:
+            bad.append(f'{kit} hangs {low:.3f} m above the road')
     for s in g.get('samplers', []):
         if s.get('magFilter') != 9728:
             bad.append('texture is not nearest-pixel')
-    print('CHECK', 'OK' if not bad else bad, sum(n.values()), 'triangles')
+    print('CHECK', 'OK' if not bad else bad, ', '.join(f'{kit} {count}'.strip() for kit, count in n.items()), 'triangles')
     return not bad
 
 

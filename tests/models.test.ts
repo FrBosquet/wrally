@@ -33,13 +33,16 @@ test('each version uses its engine and the 2.0 is the default',()=>{
     ['Scola 1.4T',engines.turbo14],
     ['77',engines.v6tt],
     ['77S',engines.v6tts],
-    ['Shrike 5.0',engines.v8]
+    ['Shrike 5.0',engines.v8],
+    ['Toscana GT',engines.v10],
+    ['Toscana GTS',engines.v10s],
+    ['Toscana GTR',engines.v10r]
   ])
   assert.equal(defaultModel.id,'impero-2.0')
   for(const model of models) assert.ok(model.description.length>20,model.id+' has a garage description')
 })
 
-test('only the Crusader has white analog dials and the RS, the Scola, the Fjordal and the Shrike are digital',()=>{
+test('only the Crusader has white analog dials, the 2.0, the 2.8 and the Toscana GT and GTS have dark ones and the rest are digital',()=>{
   assert.deepEqual(models.map(model => [model.id,model.dashboard]),[
     ['impero-2.0','analog'],
     ['impero-2.8','analog'],
@@ -48,20 +51,24 @@ test('only the Crusader has white analog dials and the RS, the Scola, the Fjorda
     ['scola-1.4t','digital'],
     ['fjordal-77','digital'],
     ['fjordal-77s','digital'],
-    ['shrike-5.0','digital']
+    ['shrike-5.0','digital'],
+    ['toscana-gt','analog'],
+    ['toscana-gts','analog'],
+    ['toscana-gtr','digital']
   ])
 })
 
 test('only the Crusader RPV opts into the wheel torque meter',()=>{
   assert.deepEqual(models.filter(model=>model.torqueMeter).map(model=>model.id),['crusader-rpv'])
   assert.deepEqual(models.filter(model=>model.gearbox==='automatic').map(model=>model.id),['crusader-rpv','fjordal-77','fjordal-77s'])
-  assert.deepEqual(models.filter(model=>model.gearbox==='sequential').map(model=>model.id),['shrike-5.0'])
+  assert.deepEqual(models.filter(model=>model.gearbox==='sequential').map(model=>model.id),['shrike-5.0','toscana-gtr'])
 })
 
 test('each model has its own fixed exhaust',()=>{
   assert.deepEqual(models.map(({exhaust:{layout,diameter}}) => ({layout,diameter})),[
     {layout:'left',diameter:114},{layout:'dual',diameter:100},{layout:'left',diameter:130},{layout:'dual',diameter:124},{layout:'left',diameter:90},
-    {layout:'dual',diameter:100},{layout:'dual',diameter:100},{layout:'dual',diameter:110}
+    {layout:'dual',diameter:100},{layout:'dual',diameter:100},{layout:'dual',diameter:110},
+    {layout:'dual',diameter:105},{layout:'dual',diameter:112},{layout:'dual',diameter:120}
   ])
 })
 
@@ -70,14 +77,14 @@ test('the Scola vents only on the left behind the bumper and the other cars keep
   const tips = outfit('scola',body).tips()
   assert.equal(tips.length,1)
   assert.ok(tips[0].x<0 && tips[0].z>0)
-  for(const car of ['crusader','fjordal','shrike'] as const) {
+  for(const car of ['crusader','fjordal','shrike','toscana'] as const) {
     const [left,right] = outfit(car,body).tips()
     assert.ok(left.x<0 && right.x===-left.x)
   }
 })
 
 test('only the RS has dirt tyres',()=>{
-  assert.deepEqual(models.map(model => model.tyres),['road','road','dirt','sport','road','sport','sport','sport'])
+  assert.deepEqual(models.map(model => model.tyres),['road','road','dirt','sport','road','sport','sport','sport','sport','sport','sport'])
 })
 
 test('a spec with a missing, unknown or misspelt field is rejected',()=>{
@@ -92,9 +99,18 @@ test('a spec with a missing, unknown or misspelt field is rejected',()=>{
   const tune = {frontGrip:1.1,rearGrip:1.05,yawDamping:.7}
   assert.deepEqual(parseModel({...good,balance:{gravel:tune,asphalt:tune}},'x.json').balance,{gravel:tune,asphalt:tune})
   assert.deepEqual(parseModel({...good,gears:[3,2,1]},'x.json').gears,[3,2,1])
+  const six = [3,2.5,2,1.6,1.3,1.1]
+  assert.equal(parseModel({...good,gears:six},'x.json').gears?.length,6)
+  assert.throws(()=>parseModel({...good,gears:[...six,1]},'x.json'),/at most 6 gears/)
+  assert.equal(parseModel({...good,gearbox:'sequential',gears:[...six,1]},'x.json').gears?.length,7)
   for(const gears of [[3,2],[3,2,2],[1,2,3],[3,2,'1'],[9,2,1],4]) {
     assert.throws(()=>parseModel({...good,gears},'x.json'),/"gears"/)
   }
+  assert.deepEqual(parseModel({...good,dials:{rpm:10000,speed:280}},'x.json').dials,{rpm:10000,speed:280})
+  for(const dials of [{rpm:9500},{rpm:20000},{redline:9000},{speed:260},{speed:'200'},{torque:1},[],4]) {
+    assert.throws(()=>parseModel({...good,dials},'x.json'),/dials/)
+  }
+  assert.throws(()=>parseModel({...good,dashboard:'digital',dials:{rpm:9000}},'x.json'),/needs an analog/)
   const aero = {downforce:.3,frontShare:.34}
   assert.deepEqual(parseModel({...good,aero},'x.json').aero,aero)
   for(const patch of [{aero:{downforce:.3}},{aero:{...aero,downforce:3}},{aero:{...aero,wing:1}}]) {
@@ -128,6 +144,8 @@ test('a spec with a missing, unknown or misspelt field is rejected',()=>{
   assert.throws(() => parseModel({...good,look:{...good.look,paints:['azul-cobalto']}},'x.json'),/"look.paints" must be a list/)
   assert.throws(() => parseModel({...good,look:{...good.look,rims:'red'}},'x.json'),/"look.rims" must be a #rrggbb colour/)
   assert.throws(() => parseModel({...good,look:{...good.look,kit:['wing']}},'x.json'),/"look.kit" must be a list of/)
+  assert.equal(parseModel({...good,look:{...good.look,bodykit:'gts'}},'x.json').look.bodykit,'gts')
+  for(const bodykit of ['GTS','',3]) assert.throws(() => parseModel({...good,look:{...good.look,bodykit}},'x.json'),/"look.bodykit"/)
   assert.throws(() => parseModel({...good,look:{...good.look,wing:true}},'x.json'),/unknown field "look.wing"/)
   assert.throws(() => parseModel({...good,name:' '},'x.json'),/"name"/)
   assert.throws(() => parseModel({...good,wieght:1050},'x.json'),/unknown field "wieght"/)

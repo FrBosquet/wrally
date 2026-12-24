@@ -8,7 +8,8 @@ import {defined} from './helpers.ts'
 
 test('full-load charts use the drivetrain curve and metric horsepower',()=>{
   for(const [engine,nm,cv] of [[engines.i4,170,125],[engines.i6,240,184],[engines.turbo,276,204],[engines.v6,349,300],[engines.turbo14,200,130],
-    [engines.v6tt,450,370],[engines.v6tts,500,430],[engines.v8,560,650]] as const) {
+    [engines.v6tt,450,370],[engines.v6tts,500,430],[engines.v8,560,650],
+    [engines.v10,490,550],[engines.v10s,530,640],[engines.v10r,545,708]] as const) {
     const data = curve(engine)
     assert.equal(data.torque,nm)
     assert.equal(data.power,cv)

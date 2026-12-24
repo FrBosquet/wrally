@@ -10,11 +10,16 @@ import scola from '../cars/andretti/2022 Scola/specs/scola-1.4t.json' with { typ
 import fjordal77 from '../cars/fjordal/2026 77/specs/fjordal-77.json' with { type: 'json' }
 import fjordal77s from '../cars/fjordal/2026 77/specs/fjordal-77s.json' with { type: 'json' }
 import shrike from '../cars/alder/2020 Shrike/specs/shrike-5.0.json' with { type: 'json' }
+import toscanaGt from '../cars/cta/2016 Toscana/specs/toscana-gt.json' with { type: 'json' }
+import toscanaGts from '../cars/cta/2016 Toscana/specs/toscana-gts.json' with { type: 'json' }
+import toscanaGtr from '../cars/cta/2016 Toscana/specs/toscana-gtr.json' with { type: 'json' }
 import imperoPaints from '../cars/rubens/1986 Impero/specs/paints.json' with { type: 'json' }
 import crusaderPaints from '../cars/rubens/2010 Crusader/specs/paints.json' with { type: 'json' }
 import scolaPaints from '../cars/andretti/2022 Scola/specs/paints.json' with { type: 'json' }
 import fjordalPaints from '../cars/fjordal/2026 77/specs/paints.json' with { type: 'json' }
 import shrikePaints from '../cars/alder/2020 Shrike/specs/paints.json' with { type: 'json' }
+import toscanaPaints from '../cars/cta/2016 Toscana/specs/paints.json' with { type: 'json' }
+import { baseDials, type Dials } from './dials.ts'
 import { finishes, type Paint } from './paint.ts'
 
 const dashboards = ['analog','digital','analog-white'] as const
@@ -34,6 +39,9 @@ export type Look = {
   // Colour as #rrggbb. Only the Impero rims take it.
   rims:string
   kit:readonly KitPart[]
+  // Parts and rims of this version among those its model carries, by the `kit` of their
+  // nodes. Without it the car wears its plain parts. car-assets.ts applies it.
+  bodykit?:string
 }
 
 // A model spec as written in cars/<make>/<YYYY> <Model>/specs/<id>.json.
@@ -51,6 +59,8 @@ export type ModelSpec = Equipment & {
   exhaust:Pipes
   // The instrument cluster in the HUD: dials or the digital readout.
   dashboard:Dashboard
+  // Range of the analog dials, where it differs from the usual one in dials.ts.
+  dials?:Partial<Dials>
   torqueMeter?:boolean
   // A manual shows its H-pattern lever in the HUD. Every kind shifts by itself.
   gearbox?:Gearbox
@@ -67,7 +77,7 @@ export type ModelSpec = Equipment & {
 // A model with its engine resolved.
 export type CarModel = Omit<ModelSpec,'engine'|'gearbox'> & {engine:Engine, gearbox:Gearbox}
 
-const fields = ['id','name','description','engine','exhaust','dashboard','torqueMeter','gearbox','tyres','chassis','look','drive','handling','brakeBias','brakeForce','balance','shiftTime','gears','aero','assists'] as const
+const fields = ['id','name','description','engine','exhaust','dashboard','dials','torqueMeter','gearbox','tyres','chassis','look','drive','handling','brakeBias','brakeForce','balance','shiftTime','gears','aero','assists'] as const
 // Accepted ranges, wide enough for any road car but not for a slipped decimal point.
 const chassisRanges:Record<keyof Chassis,readonly [min:number,max:number]> = {
   mass:[600,2000], frontWeight:[.35,.65], cgHeight:[.3,.8], stiffness:[.4,2.5], damping:[.4,2.5]
@@ -112,7 +122,7 @@ function parseBalance(raw:unknown, fail:(problem:string)=>never):Balance|undefin
   for(const key of Object.keys(rest)) fail(`unknown field "balance.${key}"`)
   return {gravel:parseNumbers(gravel,'balance.gravel',tuneRanges,fail),asphalt:parseNumbers(asphalt,'balance.asphalt',tuneRanges,fail)}
 }
-const lookFields = ['paint','paints','rims','kit'] as const
+const lookFields = ['paint','paints','rims','kit','bodykit'] as const
 
 function parseLook(raw:unknown, fail:(problem:string)=>never):Look {
   if(typeof raw!=='object' || raw===null || Array.isArray(raw)) return fail('"look" must be an object')
@@ -120,7 +130,7 @@ function parseLook(raw:unknown, fail:(problem:string)=>never):Look {
   for(const key of Object.keys(look)) {
     if(!(lookFields as readonly string[]).includes(key)) fail(`unknown field "look.${key}"`)
   }
-  const {paint,paints,rims,kit} = look
+  const {paint,paints,rims,kit,bodykit} = look
   if(typeof paint!=='string' || !paint) return fail('"look.paint" must be a paint id')
   if(paints!==undefined && !(Array.isArray(paints) && paints.every((id):id is string => typeof id==='string') && paints.includes(paint))) {
     return fail('"look.paints" must be a list of paint ids that includes "look.paint"')
@@ -129,7 +139,10 @@ function parseLook(raw:unknown, fail:(problem:string)=>never):Look {
   if(!Array.isArray(kit) || !kit.every((part):part is KitPart => kitParts.includes(part))) {
     return fail(`"look.kit" must be a list of ${kitParts.join(', ')}`)
   }
-  return {paint,rims,kit,...(paints && {paints})}
+  if(bodykit!==undefined && !(typeof bodykit==='string' && /^[a-z0-9]+$/.test(bodykit))) {
+    return fail('"look.bodykit" must be lowercase letters and digits')
+  }
+  return {paint,rims,kit,...(paints && {paints}),...(bodykit!==undefined && {bodykit})}
 }
 
 const isColour = (value:unknown):value is string => typeof value==='string' && /^#[0-9a-f]{6}$/i.test(value)
@@ -158,6 +171,20 @@ function parseGears(raw:unknown, fail:(problem:string)=>never):readonly number[]
   if(!Array.isArray(raw) || raw.length<3 || raw.length>8
     || !raw.every((ratio,i)=>typeof ratio==='number' && ratio>=.5 && ratio<=5 && (!i || ratio<raw[i-1]))) {
     return fail('"gears" must be a list of 3 to 8 falling ratios from 5 to 0.5')
+  }
+  return raw
+}
+// Whole numbers on the faces: thousands of rpm, and 20s of km/h or 40s above 220.
+function parseDials(raw:unknown, dashboard:Dashboard, fail:(problem:string)=>never):Partial<Dials>|undefined {
+  if(raw===undefined) return
+  if(dashboard==='digital') return fail('"dials" needs an analog "dashboard"')
+  if(!raw || typeof raw!=='object' || Array.isArray(raw)) return fail('"dials" must be an object')
+  for(const key of Object.keys(raw)) if(!Object.hasOwn(baseDials,key)) fail(`unknown field "dials.${key}"`)
+  const {rpm,redline,speed} = {...baseDials,...raw} as Record<keyof Dials,unknown>
+  if(typeof rpm!=='number' || rpm%1000 || !(rpm>=5000 && rpm<=12000)) return fail('"dials.rpm" must be a multiple of 1000 from 5000 to 12000')
+  if(typeof redline!=='number' || !(redline>=3000 && redline<=rpm)) return fail('"dials.redline" must be a number from 3000 to "dials.rpm"')
+  if(typeof speed!=='number' || speed%(speed>220 ? 40 : 20) || !(speed>=120 && speed<=400)) {
+    return fail('"dials.speed" must be from 120 to 400, a multiple of 20, or of 40 above 220')
   }
   return raw
 }
@@ -216,6 +243,7 @@ export function parseModel(raw:unknown, source:string):CarModel {
   if(spec.torqueMeter!==undefined && typeof spec.torqueMeter!=='boolean') fail('"torqueMeter" must be a boolean')
   const gearbox = spec.gearbox===undefined ? 'manual' : gearboxes.find(name => name===spec.gearbox)
   if(!gearbox) return fail(`"gearbox" must be one of ${gearboxes.join(', ')}`)
+  if(gearbox==='manual' && Array.isArray(spec.gears) && spec.gears.length>6) fail('a manual "gearbox" has at most 6 gears')
   const compound = spec.tyres
   if(typeof compound!=='string' || !Object.hasOwn(tyres,compound)) {
     return fail(`"tyres" must be one of ${Object.keys(tyres).join(', ')}`)
@@ -228,6 +256,7 @@ export function parseModel(raw:unknown, source:string):CarModel {
     engine:engines[engine as EngineId],
     exhaust:parseExhaust(spec.exhaust,fail),
     dashboard,
+    dials:parseDials(spec.dials,dashboard,fail),
     torqueMeter:spec.torqueMeter===true,
     gearbox,
     tyres:compound as TyreId,
@@ -260,10 +289,13 @@ export const models = parseModels([
   ['scola-1.4t.json',scola],
   ['fjordal-77.json',fjordal77],
   ['fjordal-77s.json',fjordal77s],
-  ['shrike-5.0.json',shrike]
+  ['shrike-5.0.json',shrike],
+  ['toscana-gt.json',toscanaGt],
+  ['toscana-gts.json',toscanaGts],
+  ['toscana-gtr.json',toscanaGtr]
 ])
 
-export type Family = {body:'impero'|'crusader'|'scola'|'fjordal'|'shrike',name:string,year:number,versions:readonly CarModel[],paints:readonly Paint[]}
+export type Family = {body:'impero'|'crusader'|'scola'|'fjordal'|'shrike'|'toscana',name:string,year:number,versions:readonly CarModel[],paints:readonly Paint[]}
 type Brand = {name:string,country:string,logo:string,cars:readonly Family[]}
 export const brands:readonly Brand[] = [{
   name:'Rubens', country:'Reino Unido', logo:new URL('../brands/rubens/logo.webp',import.meta.url).href,
@@ -280,6 +312,9 @@ export const brands:readonly Brand[] = [{
 },{
   name:'Alder', country:'Estados Unidos', logo:new URL('../brands/alder/logo.webp',import.meta.url).href,
   cars:[{body:'shrike',name:'Shrike',year:2020,versions:models.filter(m=>m.id.startsWith('shrike-')),paints:parsePaints(shrikePaints,'Shrike')}]
+},{
+  name:'CTA', country:'España', logo:new URL('../brands/cta/logo.webp',import.meta.url).href,
+  cars:[{body:'toscana',name:'Toscana',year:2016,versions:models.filter(m=>m.id.startsWith('toscana-')),paints:parsePaints(toscanaPaints,'Toscana')}]
 }]
 export function familyOf(model:CarModel) {
   return brands.flatMap(brand=>brand.cars).find(car=>car.versions.includes(model))!

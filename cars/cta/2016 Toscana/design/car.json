@@ -47,8 +47,49 @@
    "asked": "2026-12-23"
   },
   "modelled": {
-   "value": "Not asked yet. Settle before modelling",
-   "source": "open"
+   "value": "two central trapezoid exhaust tips, front splitter blades and side skirts. Everything else painted: side vent and its light catchers on a smooth flank, grille, nose slots, rear louvres and outlets, diffuser with its fins, hood ribs and the wing blade",
+   "source": "Fran",
+   "asked": "2026-12-23"
+  },
+  "spoiler": {
+   "value": "fixed lip shaped in the body, no moving part",
+   "source": "Fran",
+   "asked": "2026-12-23"
+  },
+  "engine": {
+   "value": "front, behind the axle, rear-wheel drive",
+   "source": "Fran",
+   "asked": "2026-12-23"
+  },
+  "doors": {
+   "value": "conventional, front hinge, opening outwards",
+   "source": "Fran",
+   "asked": "2026-12-23"
+  },
+  "boot": {
+   "value": "separate boot lid under a fixed rear glass",
+   "source": "Fran",
+   "asked": "2026-12-23"
+  },
+  "windscreen": {
+   "value": "one gentle arc in profile (20 mm over the chord) that runs into the roof, never domed; the base reaches further forward in the centre than in the renders. It ends on one clean line with the roof",
+   "source": "Fran",
+   "asked": "2026-12-23"
+  },
+  "a_pillar": {
+   "value": "straight, with a constant width (55 mm) down to the body; it never narrows at the foot",
+   "source": "Fran",
+   "asked": "2026-12-23"
+  },
+  "rear_glass": {
+   "value": "a regular trapezoid: straight sides, one plain arc at the top and one at the bottom, on the lines of the roof mesh",
+   "source": "Fran",
+   "asked": "2026-12-23"
+  },
+  "versions": {
+   "value": "GT, GTS and GTR. GT is the plain car. GTS: full splitter, lower sills, ducktail, diffuser fins, seven Y spokes, red calipers. GTR: large splitter, canards, hood outlets, fixed wing, larger diffuser fins, ten twin spokes in bronze with a centre nut, yellow calipers, two pairs of round exhaust tips",
+   "source": "Fran",
+   "asked": "2026-12-24"
   }
  },
  "volume": {
@@ -1613,6 +1654,187 @@
      "d": "M-4.2 0C-4.2 -2.32 -2.32 -4.2 0 -4.2C2.32 -4.2 4.2 -2.32 4.2 0C4.2 2.32 2.32 4.2 0 4.2C-2.32 4.2 -4.2 2.32 -4.2 0Z"
     }
    ]
+  },
+  "wheel_gts": {
+   "box": [
+    -87,
+    -87,
+    174,
+    174
+   ],
+   "shapes": [
+    {
+     "id": "tyre",
+     "mat": "tyre",
+     "d": "M-85.5 0C-85.5 -47.22 -47.22 -85.5 0 -85.5C47.22 -85.5 85.5 -47.22 85.5 0C85.5 47.22 47.22 85.5 0 85.5C-47.22 85.5 -85.5 47.22 -85.5 0Z"
+    },
+    {
+     "id": "tyre_wall",
+     "mat": "tyrewall",
+     "d": "M-81 0C-81 -44.74 -44.74 -81 0 -81C44.74 -81 81 -44.74 81 0C81 44.74 44.74 81 0 81C-44.74 81 -81 44.74 -81 0Z"
+    },
+    {
+     "id": "tyre_bead",
+     "mat": "tyre",
+     "d": "M-74 0C-74 -40.87 -40.87 -74 0 -74C40.87 -74 74 -40.87 74 0C74 40.87 40.87 74 0 74C-40.87 74 -74 40.87 -74 0Z"
+    },
+    {
+     "id": "barrel",
+     "mat": "jet",
+     "d": "M-66 0C-66 -36.45 -36.45 -66 0 -66C36.45 -66 66 -36.45 66 0C66 36.45 36.45 66 0 66C-36.45 66 -66 36.45 -66 0Z"
+    },
+    {
+     "id": "disc",
+     "mat": "disc",
+     "d": "M-46 0C-46 -25.41 -25.41 -46 0 -46C25.41 -46 46 -25.41 46 0C46 25.41 25.41 46 0 46C-25.41 46 -46 25.41 -46 0Z"
+    },
+    {
+     "id": "disc_ring",
+     "mat": "dark",
+     "d": "M-27 0C-27 -14.91 -14.91 -27 0 -27C14.91 -27 27 -14.91 27 0C27 14.91 14.91 27 0 27C-14.91 27 -27 14.91 -27 0Z"
+    },
+    {
+     "id": "disc_hole",
+     "mat": "jet",
+     "d": "M-1.3 -41C-1.3 -41.72 -0.72 -42.3 0 -42.3C0.72 -42.3 1.3 -41.72 1.3 -41C1.3 -40.28 0.72 -39.7 0 -39.7C-0.72 -39.7 -1.3 -40.28 -1.3 -41ZM5.7 -34C5.7 -34.72 6.28 -35.3 7 -35.3C7.72 -35.3 8.3 -34.72 8.3 -34C8.3 -33.28 7.72 -32.7 7 -32.7C6.28 -32.7 5.7 -33.28 5.7 -34Z",
+     "repeat": 12
+    },
+    {
+     "id": "caliper",
+     "mat": "graph",
+     "d": "M30 -36Q48 -18 48 0T32 34L24 26Q34 14 34 0T22 -28Z"
+    },
+    {
+     "id": "ring",
+     "mat": "silver",
+     "d": "M-71.25 0C-71.25 -39.35 -39.35 -71.25 0 -71.25C39.35 -71.25 71.25 -39.35 71.25 0C71.25 39.35 39.35 71.25 0 71.25C-39.35 71.25 -71.25 39.35 -71.25 0ZM-68.4 0C-68.4 37.78 -37.78 68.4 0 68.4C37.78 68.4 68.4 37.78 68.4 0C68.4 -37.78 37.78 -68.4 0 -68.4C-37.78 -68.4 -68.4 -37.78 -68.4 0Z"
+    },
+    {
+     "id": "ring_in",
+     "mat": "grey",
+     "d": "M-68.4 0C-68.4 -37.78 -37.78 -68.4 0 -68.4C37.78 -68.4 68.4 -37.78 68.4 0C68.4 37.78 37.78 68.4 0 68.4C-37.78 68.4 -68.4 37.78 -68.4 0ZM-65 0C-65 35.90 -35.90 65 0 65C35.90 65 65 35.90 65 0C65 -35.90 35.90 -65 0 -65C-35.90 -65 -65 -35.90 -65 0Z"
+    },
+    {
+     "id": "spoke_body",
+     "mat": "grey",
+     "repeat": 7,
+     "d": "M-8 -10L-6.5 -34L-24.5 -64L-10.5 -67.5L0 -50L10.5 -67.5L24.5 -64L6.5 -34L8 -10Z"
+    },
+    {
+     "id": "spoke",
+     "mat": "silver",
+     "repeat": 7,
+     "d": "M-2.6 -13L-2.6 -37.5L-19.6 -66L-14.6 -67.3L0 -42.5L14.6 -67.3L19.6 -66L2.6 -37.5L2.6 -13Z"
+    },
+    {
+     "id": "hub",
+     "mat": "grey",
+     "d": "M-13 0C-13 -7.18 -7.18 -13 0 -13C7.18 -13 13 -7.18 13 0C13 7.18 7.18 13 0 13C-7.18 13 -13 7.18 -13 0Z"
+    },
+    {
+     "id": "cap_ring",
+     "mat": "silver",
+     "d": "M-6 0C-6 -3.31 -3.31 -6 0 -6C3.31 -6 6 -3.31 6 0C6 3.31 3.31 6 0 6C-3.31 6 -6 3.31 -6 0Z"
+    },
+    {
+     "id": "cap",
+     "mat": "jet",
+     "d": "M-4 0C-4 -2.21 -2.21 -4 0 -4C2.21 -4 4 -2.21 4 0C4 2.21 2.21 4 0 4C-2.21 4 -4 2.21 -4 0Z"
+    }
+   ]
+  },
+  "wheel_gtr": {
+   "box": [
+    -87,
+    -87,
+    174,
+    174
+   ],
+   "shapes": [
+    {
+     "id": "tyre",
+     "mat": "tyre",
+     "d": "M-85.5 0C-85.5 -47.22 -47.22 -85.5 0 -85.5C47.22 -85.5 85.5 -47.22 85.5 0C85.5 47.22 47.22 85.5 0 85.5C-47.22 85.5 -85.5 47.22 -85.5 0Z"
+    },
+    {
+     "id": "tyre_wall",
+     "mat": "tyrewall",
+     "d": "M-81 0C-81 -44.74 -44.74 -81 0 -81C44.74 -81 81 -44.74 81 0C81 44.74 44.74 81 0 81C-44.74 81 -81 44.74 -81 0Z"
+    },
+    {
+     "id": "tyre_bead",
+     "mat": "tyre",
+     "d": "M-74 0C-74 -40.87 -40.87 -74 0 -74C40.87 -74 74 -40.87 74 0C74 40.87 40.87 74 0 74C-40.87 74 -74 40.87 -74 0Z"
+    },
+    {
+     "id": "barrel",
+     "mat": "jet",
+     "d": "M-66 0C-66 -36.45 -36.45 -66 0 -66C36.45 -66 66 -36.45 66 0C66 36.45 36.45 66 0 66C-36.45 66 -66 36.45 -66 0Z"
+    },
+    {
+     "id": "disc",
+     "mat": "disc",
+     "d": "M-46 0C-46 -25.41 -25.41 -46 0 -46C25.41 -46 46 -25.41 46 0C46 25.41 25.41 46 0 46C-25.41 46 -46 25.41 -46 0Z"
+    },
+    {
+     "id": "disc_ring",
+     "mat": "dark",
+     "d": "M-27 0C-27 -14.91 -14.91 -27 0 -27C14.91 -27 27 -14.91 27 0C27 14.91 14.91 27 0 27C-14.91 27 -27 14.91 -27 0Z"
+    },
+    {
+     "id": "disc_hole",
+     "mat": "jet",
+     "d": "M-1.3 -41C-1.3 -41.72 -0.72 -42.3 0 -42.3C0.72 -42.3 1.3 -41.72 1.3 -41C1.3 -40.28 0.72 -39.7 0 -39.7C-0.72 -39.7 -1.3 -40.28 -1.3 -41ZM5.7 -34C5.7 -34.72 6.28 -35.3 7 -35.3C7.72 -35.3 8.3 -34.72 8.3 -34C8.3 -33.28 7.72 -32.7 7 -32.7C6.28 -32.7 5.7 -33.28 5.7 -34Z",
+     "repeat": 12
+    },
+    {
+     "id": "caliper",
+     "mat": "graph",
+     "d": "M30 -36Q48 -18 48 0T32 34L24 26Q34 14 34 0T22 -28Z"
+    },
+    {
+     "id": "ring",
+     "mat": "bronze",
+     "d": "M-71.25 0C-71.25 -39.35 -39.35 -71.25 0 -71.25C39.35 -71.25 71.25 -39.35 71.25 0C71.25 39.35 39.35 71.25 0 71.25C-39.35 71.25 -71.25 39.35 -71.25 0ZM-67.6 0C-67.6 37.34 -37.34 67.6 0 67.6C37.34 67.6 67.6 37.34 67.6 0C67.6 -37.34 37.34 -67.6 0 -67.6C-37.34 -67.6 -67.6 -37.34 -67.6 0Z"
+    },
+    {
+     "id": "ring_in",
+     "mat": "bronze_d",
+     "d": "M-67.6 0C-67.6 -37.34 -37.34 -67.6 0 -67.6C37.34 -67.6 67.6 -37.34 67.6 0C67.6 37.34 37.34 67.6 0 67.6C-37.34 67.6 -67.6 37.34 -67.6 0ZM-64.5 0C-64.5 35.62 -35.62 64.5 0 64.5C35.62 64.5 64.5 35.62 64.5 0C64.5 -35.62 35.62 -64.5 0 -64.5C-35.62 -64.5 -64.5 -35.62 -64.5 0Z"
+    },
+    {
+     "id": "spoke_body",
+     "mat": "bronze_d",
+     "repeat": 10,
+     "d": "M-10.2 -66L-3 -67L-1.6 -22L1.6 -22L3 -67L10.2 -66L6 -12H-6Z"
+    },
+    {
+     "id": "spoke",
+     "mat": "bronze_l",
+     "repeat": 10,
+     "d": "M-8.6 -67L-5 -67.4L-3 -17H-5Z M5 -67.4L8.6 -67L5 -17H3Z"
+    },
+    {
+     "id": "hub",
+     "mat": "bronze",
+     "d": "M-17 0C-17 -9.39 -9.39 -17 0 -17C9.39 -17 17 -9.39 17 0C17 9.39 9.39 17 0 17C-9.39 17 -17 9.39 -17 0Z"
+    },
+    {
+     "id": "hub_ring",
+     "mat": "bronze_d",
+     "d": "M-13 0C-13 -7.18 -7.18 -13 0 -13C7.18 -13 13 -7.18 13 0C13 7.18 7.18 13 0 13C-7.18 13 -13 7.18 -13 0Z"
+    },
+    {
+     "id": "cap",
+     "mat": "silver",
+     "d": "M10.50 0.00L5.25 9.09L-5.25 9.09L-10.50 0.00L-5.25 -9.09L5.25 -9.09Z"
+    },
+    {
+     "id": "cap_core",
+     "mat": "jet",
+     "d": "M7.50 0.00L3.75 6.50L-3.75 6.50L-7.50 0.00L-3.75 -6.50L3.75 -6.50Z"
+    }
+   ]
   }
  },
  "density": {
@@ -1651,6 +1873,10 @@
   "tyrewall": "#26282b",
   "disc": "#5c6167",
   "body": "#a6a6a6",
-  "bodylight": "#e2e2e2"
+  "bodylight": "#e2e2e2",
+  "bronze": "#a87a45",
+  "bronze_d": "#5f4427",
+  "bronze_l": "#cfa268",
+  "grey": "#262a2f"
  }
 }

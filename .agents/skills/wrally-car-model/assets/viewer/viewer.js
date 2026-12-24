@@ -165,13 +165,25 @@ lighting()
 scene.add(model)
 const stats=document.querySelector('#stats')
 const partRows=new Map()
+// A kit's parts show only with that kit, and hide the ones they stand in for.
+const undressed=new Set(), unchecked=new Set()
+function dress(kit){
+  undressed.clear()
+  for(const car of versions){
+    const own=[]
+    car.traverse(o=>{if(o.userData.kit)own.push(o)})
+    for(const o of own)if(o.userData.kit!==kit)undressed.add(o.name)
+      else if(o.userData.replaces)undressed.add(o.userData.replaces)
+    car.traverse(o=>{if(o.userData.kit||own.some(k=>k.userData.replaces===o.name))o.visible=!undressed.has(o.name)&&!unchecked.has(o.name)})
+  }
+}
 function count(){
   const revision=revisions.get(model)
   const label=revision?'Estudio · '+revision:'Estudio'
   document.querySelector('header small').textContent='WRALLY / '+label
   document.title=cfg.name+' · '+label
   const active=new Set(model.children.map(o=>o.name))
-  for(const [key,row] of partRows)row.style.display=active.has(key)?'':'none'
+  for(const [key,row] of partRows)row.style.display=active.has(key)&&!undressed.has(key)?'':'none'
 
   let triangles=0
   model.traverseVisible(o=>{if(o.isMesh&&o.material.visible) triangles+=(o.geometry.index??o.geometry.attributes.position).count/3})
@@ -224,12 +236,13 @@ const parts={
   Headlight:'Faros delanteros',Taillight:'Pilotos traseros',Glass:'Lunas',Exhaust:'Escapes',
   Interior:'Interior',Seat:'Asientos',Chassis:'Chasis',Shock:'Amortiguadores',Engine:'Motor',
   Roof:'Techo',Wing:'Alerón',Splitter:'Splitter',Spoiler:'Spoiler',Canard:'Canards',Skirt:'Estribos',
-  Diffuser:'Difusor',RollCage:'Jaula antivuelco'
+  Diffuser:'Difusor',Caliper:'Pinzas de freno',Vent:'Salidas del capó',RollCage:'Jaula antivuelco'
 }
 for(const key of new Set([...versions].reverse().flatMap(car=>car.children.map(o=>o.name)))){
-  const row=toggle('parts',cfg.labels?.[key]??parts[key]??key,true,v=>{
+  const row=toggle('parts',cfg.labels?.[key]??parts[key]??parts[key.replace(/(_Side)?_[^_]+$/,'')]??key,true,v=>{
+    unchecked[v?'delete':'add'](key)
     for(const car of versions){
-      for(const o of car.children)if(o.name===key)o.visible=v
+      for(const o of car.children)if(o.name===key)o.visible=v&&!undressed.has(key)
       // An optical island can travel with a lid and still obey the light filter.
       const linked=cfg.linkedMaterials?.[key]
       if(linked)car.traverse(o=>{
@@ -242,7 +255,24 @@ for(const key of new Set([...versions].reverse().flatMap(car=>car.children.map(o
   })
   partRows.set(key,row)
 }
+const kitButtons=Object.entries(cfg.kits??{}).map(([kit,name])=>{
+  const button=document.createElement('button')
+  button.textContent=name
+  button.onclick=()=>{
+    dress(kit)
+    for(const b of kitButtons){
+      b.classList.toggle('active',b===button)
+      b.setAttribute('aria-pressed',String(b===button))
+    }
+    count()
+  }
+  document.querySelector('#kits').append(button)
+  return button
+})
+document.querySelector('#kits').hidden=!kitButtons.length
+if(kitButtons.length&&files.length===1)document.querySelector('#versions').style.display='none'
 versionButtons.at(-1).click()
+kitButtons[0]?.click()
 // Doors swing on an upright hinge, or about the inclined axis carried in the model.
 const leaves=['L','R'].map(k=>[model.getObjectByName('Door_F'+k),k==='L'?-1:1]).filter(([o])=>o)
 if(leaves.length){
@@ -257,6 +287,18 @@ if(leaves.length){
     run=at===goal?0:requestAnimationFrame(step)
   }
   toggle('tools','Puertas abiertas',false,on=>{goal=on?1:0;if(!run)run=requestAnimationFrame(step)})
+}
+// The boot lid opens with whatever a kit mounts on it.
+const lid=model.getObjectByName('Tailgate')
+if(lid?.children.some(o=>o.userData.kit)){
+  let at=0,goal=0,run=0
+  const step=()=>{
+    at+=Math.sign(goal-at)*Math.min(Math.abs(goal-at),.04)
+    lid.rotation.x=-.87*at
+    render()
+    run=at===goal?0:requestAnimationFrame(step)
+  }
+  toggle('tools','Maletero abierto',false,on=>{goal=on?1:0;if(!run)run=requestAnimationFrame(step)})
 }
 // A moving spoiler carries its full travel in the model: metres up and radians about x.
 const wing=model.getObjectByName('Spoiler')
@@ -437,6 +479,7 @@ document.querySelector('#tools').prepend(normalRow,zebraRow,legend)
 toggle('tools','Giro automático',false,v=>{mix.value=0;compare();controls.autoRotate=v})
 document.querySelector('#reset').onclick=()=>{
   versionButtons.at(-1).click()
+  kitButtons[0]?.click()
   for(const input of document.querySelectorAll('input[type=checkbox]')){
     input.checked=input.defaultChecked
     input.onchange()

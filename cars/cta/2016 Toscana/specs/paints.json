@@ -1,0 +1,6 @@
+[
+  {"id": "blanco-carrara", "name": "Blanco Carrara", "color": "#e8e6e0", "finish": "solid"},
+  {"id": "azul-tirreno", "name": "Azul Tirreno", "color": "#17616a", "finish": "metallic"},
+  {"id": "rojo-chianti", "name": "Rojo Chianti", "color": "#6e0a28", "finish": "metallic"},
+  {"id": "ocre-siena", "name": "Ocre Siena", "color": "#b3762a", "finish": "metallic"}
+]

@@ -168,7 +168,8 @@ class Skin:
                 self.grids[a][i][ia] = self.grids[b][i][ib] = p
 
     @staticmethod
-    def loft(a, b, bulge, rows=(0, .33, .67, 1)):
+    def loft(a, b, bulge, rows=(0, .33, .67, 1), low=0):
+        """Wall between two edges. low: share of the bulge that sits in the lower third."""
         a, b, out = np.array(a, float), np.array(b, float), []
         for t in rows:
             row = []
@@ -179,7 +180,7 @@ class Skin:
                 mid = (a[i]+b[i])/2-np.array([2.9, 0, .9])
                 if n @ mid < 0:
                     n = -n
-                row.append(tuple(a[i]+(b[i]-a[i])*t+n*bulge[i]*4*t*(1-t)))
+                row.append(tuple(a[i]+(b[i]-a[i])*t+n*bulge[i]*((1-low)*4*t*(1-t)+low*6.75*t*(1-t)**2)))
             out.append(row)
         return out
 
@@ -294,11 +295,24 @@ class Fastback(Skin):
             return z+(zc(s)-z)*(1-min(1, x/xr)**F['roof_crown'])
         rs = [hs+(qs-hs)*(p[0]-ks)/(se-ks) for p in base]
         front = [tuple(p) for p in F['header']['points']] if 'points' in F['header'] else arc(hc, hs, hx)
+        if 'glass_top' in F:            # one row of the roof is the upper edge of the rear glass
+            q = min(range(1, len(rs)-1), key=lambda i: abs(rs[i]-F['glass_top']))
+            rs = [float(np.interp(s, [hs, rs[q], qs], [hs, F['glass_top'], qs])) for s in rs]
+            self.glass_row = q
         g = self.patch(front, arc(rc, qs, qx), [(hc+(rc-hc)*(s-hs)/(qs-hs), 0) for s in rs], [(s, rail(s)[0]) for s in rs])
+        if 'glass_top' in F:            # rows are plain arcs, and the sides of the glass are straight in the top view
+            top = F['glass_top']
+            for i, s in enumerate(rs):
+                c, xr = float(np.interp(s, [hs, top, qs], [hc, top+.02, rc])), float(rail(s)[0])
+                r = [j/K for j in range(K+1)]
+                if i >= q:
+                    k = float(np.interp(s, [top, qs], F['glass_half']))/xr
+                    r = [j/(K-1)*k for j in range(K)]+[1]
+                g[i] = [np.array([c+(s-c)*(j/K)**2, xr*r[j]]) for j in range(K+1)]
         roof = [[(s, x, roof_z(s, x)) for s, x in map(tuple, r)] for r in g]
         self.grids['roof'] = roof
         B, m = F['bulge'], len(base)-1
-        self.grids['windscreen'] = self.loft(hood[-1], roof[0], [B['windscreen']]*K+[(B['windscreen']+B['side'])/2])
+        self.grids['windscreen'] = self.loft(hood[-1], roof[0], [B['windscreen']]*K+[(B['windscreen']+B['side'])/2], low=B.get('low', 0))
         fade = [B['side']*(1-ease(min(1, max(0, (p[0]-F['blend'][0])/F['blend'][1])))) for p in base]
         fade[0] = (B['windscreen']+B['side'])/2
         g = self.grids['side'] = self.loft(base, [r[-1] for r in roof], fade)

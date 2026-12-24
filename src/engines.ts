@@ -1,4 +1,4 @@
-export type EngineId = 'i4'|'i6'|'turbo'|'v6'|'turbo14'|'v6tt'|'v6tts'|'v8'
+export type EngineId = 'i4'|'i6'|'turbo'|'v6'|'turbo14'|'v6tt'|'v6tts'|'v8'|'v10'|'v10s'|'v10r'
 // Which side the tailpipe exits, and its diameter in millimetres. Each model sets its own.
 export const layouts = ['left','right','dual'] as const
 export type Layout = typeof layouts[number]
@@ -18,6 +18,8 @@ export type Engine = {
 // (204 PS, 276 Nm). Turbo torque is before boost. The two Fjordal twin-turbo engines
 // make 154 and 179 CV per litre, in the range of current road-going V6s. The Shrike's
 // flat-plane V8 makes 130 CV and 112 Nm per litre without a turbo, like the Ferrari 458's.
+// The Toscana's three V10 tunes make 110, 128 and 142 CV per litre and 98 to 109 Nm: each step
+// gains its power from higher revs, like the Porsche Carrera GT and Lexus LFA engines.
 export const engines:Record<EngineId,Engine> = {
   i4:{id:'i4',name:'I4 2.0',cylinders:4,torque:170,peak:4300,width:4550,boost:0},
   i6:{id:'i6',name:'I6 2.8',cylinders:6,torque:240,peak:4200,width:5500,boost:0},
@@ -26,7 +28,10 @@ export const engines:Record<EngineId,Engine> = {
   turbo14:{id:'turbo14',name:'I4 1.4 Turbo',cylinders:4,torque:125.2,peak:3300,width:5340,boost:.6},
   v6tt:{id:'v6tt',name:'V6 2.4 Biturbo',cylinders:6,torque:250,peak:4300,width:6420,boost:.8},
   v6tts:{id:'v6tts',name:'V6 2.4 Biturbo S',cylinders:6,torque:277.8,peak:4600,width:6460,boost:.8},
-  v8:{id:'v8',name:'V8 5.0',cylinders:8,torque:560,peak:6500,width:9250,boost:0,redline:9000}
+  v8:{id:'v8',name:'V8 5.0',cylinders:8,torque:560,peak:6500,width:9250,boost:0,redline:9000},
+  v10:{id:'v10',name:'V10 5.0',cylinders:10,torque:490,peak:5950,width:9200,boost:0,redline:9000},
+  v10s:{id:'v10s',name:'V10 5.0 S',cylinders:10,torque:530,peak:6700,width:9200,boost:0,redline:9500},
+  v10r:{id:'v10r',name:'V10 5.0 R',cylinders:10,torque:545,peak:7500,width:9400,boost:0,redline:10000}
 }
 
 export function boostTarget(rpm:number) {
