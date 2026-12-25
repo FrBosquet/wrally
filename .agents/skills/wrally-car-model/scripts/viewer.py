@@ -35,7 +35,7 @@ for v in ('side', 'front', 'rear', 'top'):
 subprocess.run(['magick', *[str(root/f'design/views/{v}.png') for v in crops], '+append', str(out/'design/design.png')], check=True)
 (out/'design/design.json').write_text(json.dumps({'length_mm': D['length'], 'width_mm': D['width'], 'height_mm': D['height'], 'views': crops}))
 detail = {'Faro': {'target': [-.65, .73, -1.88], 'offset': [-1.95, .49, -2.36]}, 'Piloto': {'target': [-.6, .89, 1.85], 'offset': [-2.2, .5, 2.8]}}
-if 'deck' in json.loads((root/'specs/form.json').read_text()):      # low cars: aim at the lamps of the drawings
+if {'deck', 'round_lamps'} & set(json.loads((root/'specs/form.json').read_text())):      # low cars and round lamps: aim at the lamps of the drawings
     sys.path.insert(0, str(repo/'.agents/skills/wrally-car-assets/scripts'))
     import build
     for label, face, lamp in (('Faro', 'front', 'headlight'), ('Piloto', 'rear', 'taillight')):

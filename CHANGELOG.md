@@ -1,4 +1,5 @@
-- 2026-12-25 Restore the player announcements dropped from FEATURES.md by the Bosquet Bled commit
+- 2026-12-25 Stop the panel seams of every car from reflecting light, add a carbon paint finish and extend the car asset and model tools with saloons, version kits, trims, lamps and decals
+- 2026-12-25 `dce1cf9` Restore the player announcements dropped from FEATURES.md by the Bosquet Bled commit
 - 2026-12-25 `e4e906d` Add the Riedel Silberfuchs 20T, 26T and 26R with turbo boxer engines and sound, six-speed sequential gearboxes and a 26R body kit
 - 2026-12-25 `1088ba8` Add the Bosquet Bled with a 6.0 V12, an eight-speed automatic, its own engine sound and four exhaust outlets
 - 2026-12-25 `134e8b4` Start La Cantera at a service tent, add yards and mouse outlines to buildings with something to do, and hold conversations in a side panel with history

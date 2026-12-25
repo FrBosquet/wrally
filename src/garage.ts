@@ -65,7 +65,7 @@ function plot(engine:Engine) {
 }
 
 const tyreNames = {road:'Neumáticos de asfalto',dirt:'Neumáticos de tierra',sport:'Neumáticos deportivos'}
-const finishNames:Record<Finish,string> = {solid:'Sólido',metallic:'Metalizado',matte:'Mate'}
+const finishNames:Record<Finish,string> = {solid:'Sólido',metallic:'Metalizado',matte:'Mate',carbon:'Carbono'}
 const kilos = (n:number)=>n.toLocaleString('es-ES').replace(/^(\d)(\d{3})$/,'$1.$2')+' kg'
 
 // What the garage reads and changes in the settings.

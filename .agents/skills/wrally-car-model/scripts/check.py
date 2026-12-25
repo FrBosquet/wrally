@@ -2,6 +2,8 @@
 import json, struct, sys
 from pathlib import Path
 import numpy as np
+sys.path.insert(0, str(Path(__file__).resolve().parents[4]/'scripts'))
+import car_paint
 REQUIRED = 'Body Hood Bumper_F Bumper_R Tailgate Door_FL Door_FR Wheel_FL Wheel_FR Wheel_RL Wheel_RR Headlight Taillight Glass Exhaust Interior Seat Chassis Shock Engine'.split()
 
 
@@ -22,6 +24,13 @@ def load(path):
             out[x['name']] = [(g['materials'][p['material']]['name'], acc(p['attributes']['POSITION'])+np.array(x.get('translation', [0, 0, 0]))+np.array(up.get(i, {}).get('translation', [0, 0, 0])),
                                acc(p['attributes']['NORMAL']), acc(p['indices']).reshape(-1, 3)) for p in g['meshes'][x['mesh']]['primitives']]
     return g, out
+
+
+def dark_seams(path):
+    """True if the side textures mark open gaps, in the blue channel of their paint mask, for the game to take their shine."""
+    doc, views = car_paint.read(Path(path))
+    maps = [m['pbrMetallicRoughness'].get('metallicRoughnessTexture') for m in doc['materials'] if m['name'] in ('side', 'side_r')]
+    return bool(maps) and all(t is not None and car_paint.decode(views[doc['images'][doc['textures'][t['index']]['source']]['bufferView']])[..., 2].min() < 128 for t in maps)
 
 
 def turn(axis, angle):
@@ -184,11 +193,13 @@ def main(root):
             if back.any():
                 bad.append(f'{back.sum()} reversed faces in {m} near {np.round(P[I[back]].mean(1)[0], 2).tolist()}')
     painted = [m for m in g['materials'] if 'paint' in m.get('extras', {})]
-    if not {'side', 'front', 'rear', 'top', 'paint'} <= {m['name'] for m in painted}:
+    if not {'side', 'front', 'rear', 'top', *(m['name'] for m in g['materials'] if m['name'] == 'paint')} <= {m['name'] for m in painted}:
         bad.append('body materials are not marked as paint')
     for m in painted:
         if m['name'] in ('front', 'rear') and 'metallicRoughnessTexture' not in m['pbrMetallicRoughness']:
             bad.append(f"{m['name']} has no paint mask")
+    if not dark_seams(root/'models/model.glb'):
+        bad.append('the door seams have no gap in the mask of side, so they would shine')
     for kit, m in versions.items():
         bad += [f'{kit}: {q}' if kit else q for q in moving(g, m)]
         low = min(p[1][:, 1].min() for k, v in m.items() if not k.startswith(('Wheel', 'Rim')) for p in v)

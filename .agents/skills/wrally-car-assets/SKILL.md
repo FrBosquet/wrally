@@ -70,6 +70,8 @@ The numbers are x, y, width and height of the crop and its enlargement. In `trac
 - `centre`: pixels on the centreline, front and rear, including the foremost and rearmost ones. `roof`: the highest pixel of the roof.
 - `surfaces`: smooth sheets through named points. `axis` is `x` for flank and glass, `s` for nose and tail, `z` for hood and deck. `extra` adds `[s, x, z]` guesses in rim radii where nothing is marked.
 - `traces`: each lamp, seam, window, grille and crease, once, as pixels on one view and one surface. Use the names of `car.json`. Add `closed`, and `corners` with the indices that stay sharp.
+- `steered` (optional): wheels turned in a render, as `[view, wheel]` such as `["rear", "front"]`. Only the middle of their rim counts, not its width.
+- `hold` (optional): `{"wheelbase": n}` fixes the wheelbase, in rim radii, when the renders leave it loose.
 - `tie`: for a line that crosses the centre, a point it passes by that is marked on both sides.
 
 Then run it. It takes under ten seconds:
@@ -90,6 +92,8 @@ Open `trace_check.png`. Magenta lines were traced on the other render and yellow
 ## 3. Draw
 
 Copy `assets/<type>.json` to `design/car.json`. For a new type start from the closest one and set `body` to the new name. Then replace its sizes and curves with those of `measured.json`, and use its points as guides for the outline. Keep the names, because the modeller looks them up. Add names for features it lacks. If the car really lacks a required one, list it in `absent` with the reason.
+
+Wheel shapes use fixed names: `rim`, `rim_in`, `barrel`, and names starting with `spoke`, `hub`, `cap` or `bolt`. The modeller leaves out other names on the rim, and without `rim_in` it cuts the wheel at radius 64.
 
 Units are 4 mm. Side: x runs aft from the nose, y runs down from the roof top. Front and rear: x is measured from the centre, same y. Top: x runs aft, y from the centre. Use absolute `M L H V C Q T Z`. `sym` draws the mirrored copy.
 
@@ -119,6 +123,10 @@ Paint is neutral grey so the game can tint it. Grey 150 is the plain car colour,
 - `tone`: vertical gradient, light on top and dark at the sill.
 - `light`: soft shapes. `v` from -1 to 1 darkens or lightens, `blur` is in drawing units, and `width` turns the path into a stroke.
 - `shapes`: glass, lamps, grilles and trim, painted over the light.
+- `keep_hue`, at the top level of `car.json`: set it to `true` if coloured trim turns grey in the textures.
+- `true_color`: the same as `keep_hue`, under the name used by the Superturismo 158.
+- `under`: `true` on a shape draws it below the painted light, for a panel of another material that takes the same shading. The material `weave` is carbon twill.
+- `kits`: drawings of a version, `kits.<kit>.<view>` with `drop`, `shapes` and `lines`. `wrally-car-model` explains how they are used.
 - `lines`: relief lines. `draw: false` keeps a line as a measurement only, `width` scales one, and `color` makes a flat trim line instead. `kind` is one of:
   - `seam` (default): paint darkens towards a near black gap, then a lit lip. Panel gaps, handles, fuel cap.
   - `crease`: lit above, shadow below. Shoulder, sill, arch lips.

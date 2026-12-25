@@ -314,12 +314,27 @@ if(wing?.userData.lift){
   }
   toggle('tools','Alerón desplegado',false,on=>{goal=on?1:0;if(!run)run=requestAnimationFrame(step)})
 }
-const picker=document.createElement('label'),range=document.createElement('select')
-const finish={solid:'sólido',metallic:'metalizado',matte:'mate'}
-for(const [i,paint] of cfg.paints.entries())range.add(new Option(paint.name+' · '+finish[paint.finish],i))
-range.onchange=()=>{spray(cfg.paints[range.value]);render()}
-picker.append('Pintura',range)
-document.querySelector('#tools').append(picker)
+// Paint range at the top of the panel, and a free colour to try others
+const finish={solid:'sólido',metallic:'metalizado',matte:'mate',carbon:'trama vista'}
+const range=document.querySelector('#paints'),free=document.createElement('input'),coat=document.createElement('select')
+free.type='color';free.setAttribute('aria-label','Color libre');coat.setAttribute('aria-label','Acabado del color libre')
+for(const [id,label] of Object.entries(finish))coat.add(new Option(label,id))
+const pick=(paint,button)=>{
+  for(const b of range.querySelectorAll('button'))b.setAttribute('aria-pressed',b===button)
+  free.value=paint.color;coat.value=paint.finish
+  spray(paint);render()
+}
+for(const paint of cfg.paints){
+  const button=document.createElement('button'),chip=document.createElement('i')
+  chip.style.background=paint.color
+  button.append(chip,paint.name+' · '+finish[paint.finish])
+  button.onclick=()=>pick(paint,button)
+  range.append(button)
+}
+const own=document.createElement('div')
+own.append(free,'Color libre',coat);range.append(own)
+free.oninput=coat.onchange=()=>pick({id:'libre',name:'Color libre',color:free.value,finish:coat.value})
+pick(cfg.paints[0],range.querySelector('button'))
 toggle('tools','Reflejos de estudio',true,v=>{reflections=v;lighting()})
 const finishes=new Map(), masks=new Map()
 const cutouts=new Set(cfg.cutoutMaterials??[])
@@ -426,7 +441,11 @@ for(const car of versions)car.traverse(mesh=>{
   if(!mesh.isMesh || originalDepth.has(mesh.material))return
   const m=mesh.material
   originalDepth.set(m,m.depthWrite)
-  m.onBeforeCompile=shader=>{
+  // Painted materials already have a shader of their own and a fixed program key: keep it and add the inspection to it.
+  const paintHook=m.onBeforeCompile, programKey='inspect '+m.customProgramCacheKey()
+  m.customProgramCacheKey=()=>programKey
+  m.onBeforeCompile=(shader,renderer)=>{
+    paintHook.call(m,shader,renderer)
     shader.uniforms.inspectFaces=inspectFaces
     shader.uniforms.zebra=zebra
     shader.vertexShader='varying vec3 inspectPosition, inspectNormal;\n'+shader.vertexShader.replace(

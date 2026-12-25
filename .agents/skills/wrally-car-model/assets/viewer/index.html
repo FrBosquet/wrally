@@ -35,10 +35,17 @@ a{display:block;color:inherit;text-decoration:none;font-size:13px;font-weight:bo
 @media(max-width:760px){body{display:block}main{height:60dvh}aside{max-height:none;padding:15px 20px}nav button{padding:8px 7px;font-size:11px}footer{font-size:8px}#parts{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}label{font-size:12px;min-height:37px}}
 #ref{position:absolute;inset:0;pointer-events:none;background:url(../design/design.png) no-repeat;opacity:0}
 #mix{width:100%;margin:8px 0 16px;accent-color:#de4521}
+#paints{margin-bottom:20px}
+#paints button,#paints div{display:flex;align-items:center;gap:10px;width:100%;padding:8px;text-align:left}
+#paints button[aria-pressed=true]{background:#262624;color:white}
+#paints i,#paints input{flex:none;width:26px;height:26px;padding:0;border:1px solid #0003;border-radius:50%}
+#paints input{appearance:none;overflow:hidden;cursor:pointer;background:none}
+#paints input::-webkit-color-swatch-wrapper{padding:0}#paints input::-webkit-color-swatch{border:0}
+#paints div{font:600 13px Arial}#paints select{margin-left:auto}
 </style>
 <main><canvas></canvas><div id="ref"></div><header><small>WRALLY &nbsp; / &nbsp; Estudio</small><h1>WRALLY</h1><div id="stats">Cargando modelo…</div></header>
 <nav></nav><footer>Arrastra para girar · Botón derecho para desplazar · Rueda para acercar</footer></main>
-<aside><div id="versions" role="group" aria-label="Versión del modelo"></div><div id="kits" role="group" aria-label="Versión del coche" hidden></div><h2>Componentes <button id="reset">Restablecer</button></h2>
+<aside><h2>Pintura</h2><div id="paints" role="group" aria-label="Pintura"></div><div id="versions" role="group" aria-label="Versión del modelo"></div><div id="kits" role="group" aria-label="Versión del coche" hidden></div><h2>Componentes <button id="reset">Restablecer</button></h2>
 <div id="parts"></div><div id="tools"></div><small>Superponer diseño</small><input type="range" id="mix" aria-label="Superponer diseño" min="0" max="100" value="0">
 <a href="../design/design.png" target="_blank">Ver referencia ↗</a>
 <a href="model.glb" download>Descargar GLB ↓</a></aside>

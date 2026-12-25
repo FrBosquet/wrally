@@ -59,7 +59,10 @@ class Solver:
         for wheel, s, t in (('front', 0, tf), ('rear', wb, tr)):
             q = self.project(v, cam, np.c_[s+np.cos(TURN), np.full(120, t), np.sin(TURN)])
             l, r, top, b = self.data['rims'][v][wheel]
-            out += [q[:, 0].min()-l, q[:, 0].max()-r, q[:, 1].min()-top, q[:, 1].max()-b]
+            dl, dr = q[:, 0].min()-l, q[:, 0].max()-r
+            if [v, wheel] in self.data.get('steered', []):     # a turned wheel looks wider or narrower, only its middle counts
+                dl = dr = (dl+dr)/2
+            out += [dl, dr, q[:, 1].min()-top, q[:, 1].max()-b]
         return np.array(out)
 
     def first_camera(self, v, half, wb=9.6):
@@ -114,7 +117,8 @@ class Solver:
     def residual(self, p):
         cams, wb, tf, tr, _ = self.split(p)
         e = self.errors(p)
-        return np.concatenate([self.rims(v, cams[v], wb, tf, tr)*.6 for v in VIEWS]+[(e[v]*self.arr[v][:, 4:]).ravel() for v in VIEWS])
+        held = self.data.get('hold', {}).get('wheelbase')      # in rim radii, when the renders leave it loose
+        return np.concatenate([self.rims(v, cams[v], wb, tf, tr)*.6 for v in VIEWS]+[(e[v]*self.arr[v][:, 4:]).ravel() for v in VIEWS]+([[(wb-held)*300]] if held else []))
 
     def solve(self, half):
         cams = {v: self.first_camera(v, half) for v in VIEWS}
@@ -133,7 +137,7 @@ def start(args):
 
 def linked(data):
     """Points seen on both sides in one render and also in the other. They tie the flank to the centre plane."""
-    return [k for k, o in data['points'].items() if any(v in o and v+'_far' in o for v in VIEWS) and any(v in o for v in VIEWS if v+'_far' not in o)]
+    return [k for k, o in data['points'].items() if any(v in o and v+'_far' in o for v in VIEWS) and all(v in o for v in VIEWS)]
 
 
 def settle(data, sizes):

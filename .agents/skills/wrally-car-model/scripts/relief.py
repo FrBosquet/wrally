@@ -66,7 +66,8 @@ class Sheet:
         return [x.reshape(self.h, self.w, *x.shape[1:]) for x in (D, U, Z, W, K)]
 
     def paint(self, seams, creases, ledges, lamp=False, depth=1):
-        f = np.ones((self.h, self.w))
+        """Shade the texture. Returns how much of each texel is the open gap of a seam, from 0 to 1."""
+        f, gap = np.ones((self.h, self.w)), np.zeros((self.h, self.w))
         for kind, segs in (('crease', creases), ('ledge', ledges), ('seam', seams)):
             if not segs:
                 continue
@@ -81,6 +82,7 @@ class Sheet:
                 if lamp:                            # bright inner rim of a lens
                     g *= 1+.5*smooth(.007, .01, d)*(1-smooth(.014, .02, d))
                 g = g*(1-core)+(.52-.14*depth)*core
+                gap = np.where(near, core*weight, gap)
             else:
                 way = low if kind == 'ledge' else -low
                 lit = smooth(-1.2, 1.2, d*np.sign(way)/np.maximum(size, .008))
@@ -93,6 +95,16 @@ class Sheet:
         self.img.filepath_raw, self.img.file_format = str(self.path), 'PNG'
         self.img.save()
         bpy.data.images.remove(self.img)
+        return gap
+
+
+def save_gap(path, gap):
+    """Keep the gaps beside the texture. car_paint.py passes them to the game, which takes the shine out of them."""
+    im = bpy.data.images.new(path.stem, gap.shape[1], gap.shape[0])
+    im.pixels.foreach_set(np.dstack([gap, gap, gap, np.ones_like(gap)]).astype(np.float32).ravel())
+    im.filepath_raw, im.file_format = str(path), 'PNG'
+    im.save()
+    bpy.data.images.remove(im)
 
 
 def seams(owners, step=.03, tol=.004, unseen=(), look=None):

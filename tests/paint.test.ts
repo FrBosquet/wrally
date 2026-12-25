@@ -1,12 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {inflateSync} from 'node:zlib'
 import {BufferGeometry,Color,Group,Mesh,MeshStandardMaterial} from 'three'
 import type {WebGLProgramParametersWithUniforms,WebGLRenderer} from 'three'
 import {brands,familyOf,modelById,models,paintOf,paintsOf,parsePaints} from '../src/models.ts'
 import {paintRig,surfaces} from '../src/paint.ts'
 import {imperoUrl} from '../src/impero.ts'
 import {bledUrl,crusaderUrl,fjordalUrl,scolaUrl,shrikeUrl,silberfuchsUrl,toscanaUrl} from '../src/car-assets.ts'
+import * as assets from '../src/car-assets.ts'
 import {defined,stub} from './helpers.ts'
 
 type Marked = {name:string,extras?:{paint?:number[]},pbrMetallicRoughness:{metallicRoughnessTexture?:{index:number}}}
@@ -81,6 +83,41 @@ test('every export marks its paint and keeps a mask where trim shares the textur
   }
 })
 
+// Lowest blue value of an 8-bit PNG without interlacing, the kind scripts/car_paint.py writes.
+const lowestBlue = (png:Buffer)=>{
+  const width = png.readUInt32BE(16), size = png[25]===6 ? 4 : 3, stride = width*size, data:Buffer[] = []
+  assert.ok(png[24]===8 && (png[25]===2 || png[25]===6) && png[28]===0,'unexpected PNG format')
+  for(let at=8;at<png.length;at+=12+png.readUInt32BE(at)) {
+    if(png.toString('latin1',at+4,at+8)==='IDAT') data.push(png.subarray(at+8,at+8+png.readUInt32BE(at)))
+  }
+  const raw = inflateSync(Buffer.concat(data))
+  let above = new Uint8Array(stride), lowest = 255
+  for(let start=0;start<raw.length;start+=stride+1) {
+    const row = new Uint8Array(stride)
+    for(let i=0;i<stride;i++) {
+      const a = i<size ? 0 : row[i-size], b = above[i], c = i<size ? 0 : above[i-size], p = a+b-c
+      const paeth = Math.abs(p-a)<=Math.abs(p-b) && Math.abs(p-a)<=Math.abs(p-c) ? a : Math.abs(p-b)<=Math.abs(p-c) ? b : c
+      row[i] = raw[start+1+i]+[0,a,b,(a+b)>>1,paeth][raw[start]]
+      if(i%size===2) lowest = Math.min(lowest,row[i])
+    }
+    above = row
+  }
+  return lowest
+}
+
+test('the door seams of every car are open gaps that never shine',()=>{
+  // The Impero is not in this list: its seams are strips of a dull black material, with no paint on them.
+  const doors = {[crusaderUrl]:'Flank',[scolaUrl]:'side',[fjordalUrl]:'side',[shrikeUrl]:'side',[toscanaUrl]:'side',[bledUrl]:'side',[silberfuchsUrl]:'side'}
+  assert.deepEqual(new Set(Object.keys(doors)),new Set(Object.values(assets).filter(url=>typeof url==='string' && url.endsWith('.glb'))))
+  for(const [url,name] of Object.entries(doors)) {
+    const bytes = readFileSync(new URL(url)), end = 20+bytes.readUInt32LE(12)
+    const doc = JSON.parse(bytes.toString('utf8',20,end)) as {materials:Marked[],textures:{source:number}[],images:{bufferView:number}[],bufferViews:{byteOffset?:number,byteLength:number}[]}
+    const mask = defined(doc.materials.find(material=>material.name===name)?.pbrMetallicRoughness.metallicRoughnessTexture)
+    const {byteOffset=0,byteLength} = doc.bufferViews[doc.images[doc.textures[mask.index].source].bufferView]
+    assert.ok(lowestBlue(bytes.subarray(end+8+byteOffset,end+8+byteOffset+byteLength))<128,url+' has shiny door seams')
+  }
+})
+
 test('each copy of a car wears its own paint, and repainting only changes uniforms',()=>{
   const part = (material:MeshStandardMaterial)=>new Mesh(new BufferGeometry(),material)
   const body = new MeshStandardMaterial({name:'side'}), trim = new MeshStandardMaterial({name:'trim'})
@@ -102,6 +139,7 @@ test('each copy of a car wears its own paint, and repainting only changes unifor
   }
   const shader = compile(side.material), second = compile((other.children[0] as typeof side).material)
   assert.equal(shader.fragmentShader.match(/painted/g)!.length>4,true)
+  assert.match(shader.fragmentShader,/roughnessFactor = mix\( roughnessFactor, 1\., gap \)/)
   spray({color:'#195766',finish:'metallic'})
   sprayOther({color:'#ffffff',finish:'solid'})
   assert.ok(shader.uniforms.carPaint.value.equals(new Color('#195766')))

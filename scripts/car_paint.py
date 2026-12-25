@@ -14,6 +14,8 @@ Blender's Python brings numpy. The build scripts and `npm run export-car` alread
 Every painted material gets `extras.paint`, the linear colour that plain paint has in its texture. The game
 divides by it and multiplies by the chosen colour. The mask travels in the red channel of the
 metallic-roughness texture, which glTF leaves unused, so other viewers show the car as it is.
+A `<material>_gap.png` beside the textures is white in the open gap of the seams. It goes in the blue channel, turned
+round, and the game takes the shine out of those texels.
 Running it again on a finished GLB changes nothing.
 """
 import json, struct, subprocess, sys
@@ -131,10 +133,15 @@ def finish(folder, glb):
                 cover = done[view]
             elif mask is not True:
                 cover = decode((folder/'textures'/mask).read_bytes())[..., 0]/255
-            if cover is not None and cover.min() < 1:
-                # green and blue stay full, so the roughness and metalness factors keep their values
+            gap = folder/'textures'/f'{name}_gap.png'
+            gap = decode(gap.read_bytes())[..., 0]/255 if gap.exists() else np.zeros(1)
+            if cover is None and gap.max() > 0:
+                cover = np.ones(gap.shape)
+            if cover is not None and (cover.min() < 1 or gap.max() > 0):
+                # green stays full, so the roughness factor keeps its value, and blue drops only in the seams
                 px = np.full((*cover.shape, 4), 255, np.uint8)
                 px[..., 0] = np.round(255*cover)
+                px[..., 2] = np.round(255*(1-gap)) if gap.max() > 0 else 255
                 pbr['metallicRoughnessTexture'] = {'index': add(encode(px, False), tex['sampler'])}
         m.setdefault('extras', {})['paint'] = plain
     write(glb, doc, views)

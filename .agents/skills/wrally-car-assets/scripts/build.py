@@ -14,7 +14,7 @@ PAINT = 150                 # neutral value that stands for the plain car colour
 VIEWS = ('side', 'front', 'rear', 'top')
 MATS = {'paint': '#969696', 'trim': '#151515', 'glass': '#2c3946', 'mesh': 'url(#mesh)', 'dark': '#252b35',
         'plastic': '#4b4d51', 'metal': '#b8b8b8', 'disc': '#656a70', 'tyre': '#232323', 'light': '#e6eef2',
-        'lens': '#565e66', 'red': '#9b1827', 'redlight': '#e8343a', 'handle': '#a8a8a8', 'shade': '#3e3e3e', 'redcell': '#5d0c14', 'fin': '#0c0d0e', 'finlight': '#6a6d72'}
+        'lens': '#565e66', 'red': '#9b1827', 'redlight': '#e8343a', 'handle': '#a8a8a8', 'shade': '#3e3e3e', 'redcell': '#5d0c14', 'fin': '#0c0d0e', 'finlight': '#6a6d72', 'weave': 'url(#weave)'}
 TINT = ('paint', 'handle', 'shade')       # materials that take the car colour
 # Names the modelling template looks for. A car may add more.
 REQUIRED = {
@@ -178,9 +178,13 @@ class Draw:
         # Diamond mesh drawn on whole texture pixels, so it survives the reduction.
         cells = ''.join(f'<rect x="{a*p}" y="{b*p}" width="{p}" height="{p}" fill="{"#50545a" if (a-b) % 8 else "#34373c"}"/>'
                         for a in range(8) for b in range(8) if (a+b) % 8 == 0 or (a-b) % 8 == 0)
+        # Carbon twill of 4 x 4 texture pixels, drawn on whole pixels like the mesh.
+        twill = ''.join(f'<rect x="{a*p}" y="{b*p}" width="{p}" height="{p}" fill="#2b2d30"/>' for a in range(4) for b in range(4) if (a+b) % 4 < 2)
         text = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{Hh}" viewBox="{x} {y} {w*p} {h*p}"><defs>'
                 f'<pattern id="mesh" patternUnits="userSpaceOnUse" x="{x}" y="{y}" width="{8*p}" height="{8*p}">'
-                f'<rect width="{8*p}" height="{8*p}" fill="#0b0c0e"/>{cells}</pattern></defs>'
+                f'<rect width="{8*p}" height="{8*p}" fill="#0b0c0e"/>{cells}</pattern>'
+                f'<pattern id="weave" patternUnits="userSpaceOnUse" x="{x}" y="{y}" width="{4*p}" height="{4*p}">'
+                f'<rect width="{4*p}" height="{4*p}" fill="#232528"/>{twill}</pattern></defs>'
                 f'<g stroke-linejoin="round" stroke-linecap="round">{body}</g></svg>')
         s, o = self.tmp/f'{name}.svg', self.tmp/f'{name}.png'
         s.write_text(text)
@@ -193,6 +197,8 @@ class Draw:
     def path(self, s, fill=None, extra=''):
         fill = fill or self.mats[s.get('mat', 'paint')]
         one = f'<path d="{s["d"]}" fill="{fill}" {extra}/>'
+        if 'turn' in s:         # mirrored about this station, so it reads well on the other side of the car
+            one = f'<g transform="translate({2*s["turn"]} 0) scale(-1 1)">{one}</g>'
         if s.get('at'):
             one = ''.join(f'<g transform="translate({a} {b})">{one}</g>' for a, b in s['at'])
         return one + (self.mirror(one, s['_v']) if s.get('sym') else '')
@@ -217,11 +223,12 @@ class Draw:
         up = -1 if s['kind'] == 'crease' else 1
         return soft(5, '#fff', .22, 2.5*up)+soft(3, '#000', .2, -2*up)+soft(1.5, '#000', .3, -up)
 
-    def layers(self, v, ids=False):
-        """Flat drawing of the panels. With ids, white is tintable paint and black is everything else."""
+    def layers(self, v, ids=False, under=None):
+        """Flat drawing of the panels. With ids, white is tintable paint and black is everything else.
+        Shapes marked `under` have a fixed or a paint colour and lie below the painted light. under picks one kind only."""
         view, out = self.car['views'][v], ''
         for s in view['shapes']:
-            if s['id'] == 'silhouette':
+            if s['id'] == 'silhouette' or (under is not None and under != bool(s.get('under'))):
                 continue
             s = {**s, '_v': v}
             tint = s.get('mat', 'paint') in TINT
@@ -240,16 +247,19 @@ class Draw:
                 f'</linearGradient></defs><rect x="{b[0]-99}" y="{b[1]-99}" width="{b[2]+198}" height="{b[3]+198}" fill="url(#g)"/>')
         img, w, h = self.svg(n+'_base', box, 1, base)
         cmd = ['magick', img]
+        if any(s.get('under') for s in view['shapes']):
+            low, *_ = self.svg(n+'_u', box, SS, self.layers(v, under=True))
+            cmd += ['(', low, '-sample', f'{w}x{h}!', '-channel', 'A', '-threshold', '50%', '+channel', ')', '-composite']
         for i, s in enumerate(view.get('light', [])):
             c = '#fff' if s['v'] > 0 else '#000'
             s = {**s, '_v': v}
             shape = self.stroke(s, s['width'], c) if 'width' in s else self.path(s, c)
             lay, *_ = self.svg(f'{n}_l{i}', box, 1, f'<g opacity="{abs(s["v"])}">{shape}</g>')
             cmd += ['(', lay, '-channel', 'RGBA', '-blur', f'0x{s.get("blur", 2)/self.px:.1f}', ')', '-composite']
-        panels, *_ = self.svg(n+'_p', box, SS, self.layers(v))
+        panels, *_ = self.svg(n+'_p', box, SS, self.layers(v, under=False))
         lines, *_ = self.svg(n+'_s', box, SS, ''.join(self.mark({**s, '_v': v}) for s in view.get('lines', []) if s.get('draw', True)))
         # Panels are sampled, never averaged, so their edges stay sharp. Lines keep their soft shadow.
-        cmd += ['+dither', '-colors', self.car.get('colors', 24),
+        cmd += ['+dither', '-colors', self.car.get('colors', 24), '-colorspace', 'sRGB', *(['-type', 'TrueColorAlpha'] if self.car.get('keep_hue') or self.car.get('true_color') else []),      # an all grey ground would take the colour out of the panels
                 '(', panels, '-sample', f'{w}x{h}!', '-channel', 'A', '-threshold', '50%', '+channel', ')', '-composite',
                 '(', lines, '-filter', 'box', '-resize', f'{w}x{h}!', ')', '-composite']
         cut = ''.join(self.path({**s, '_v': v}, '#000') for s in view.get('cut', []))
@@ -344,7 +354,7 @@ def main():
         d = drawers(car, root, Path(t))
         jobs = [(d[v].view, v, views/f'{v}.png') for v in VIEWS]
         jobs += [(d[v].texture, v, tex/f'{v}.png') for v in VIEWS]+[(d[v].mask, v, tex/f'{v}_mask.png') for v in VIEWS]
-        jobs += [(d[p.get('from', 'side')].part, k, p, tex/f'{k}.png') for k, p in car['parts'].items()]
+        jobs += [((Draw(car, root, Path(t), p['ppm']) if 'ppm' in p else d[p.get('from', 'side')]).part, k, p, tex/f'{k}.png') for k, p in car['parts'].items()]
         jobs += [(d[v].overlay, v, g, Path(t)/f'overlay_{v}.png') for v, g in car.get('guides', {}).items()]
         with ThreadPoolExecutor(4) as pool:
             for j in [pool.submit(*q) for q in jobs]:

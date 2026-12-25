@@ -34,6 +34,10 @@ Work in a candidate folder outside the repository with `design/`, `specs/` and `
 4. Show Fran the grey shape in the viewer and wait for approval before textures.
 5. When Fran accepts the car, save its form as `assets/<body>.json` and update the limits below. Leave out what only this car has, such as scoops, ducts, a moving spoiler, exhaust tips or repainted highlights: they need shapes in its own drawings. List missing parts in `absent_parts`.
 
+### Three volumes
+
+A form with `boot_center` builds a saloon with hood, cabin and boot as separate volumes. It uses `hood_center`, `hood_section`, `foot`, `shoulder_bow`, `rail` and `roof_z` like the coupe, and `boot_center`, `boot_section`, `boot_columns` for the boot. `hood_seam` and `boot_seam` `[s, half width, z]` are the edges of both lids, `lid_reach` is how far ahead of the glass a lid starts to rise to it, and `bottom` may be a table `[s, z]`. `thin.keep` lists surfaces that keep every corner. The cut `door_belt` gives the door the strip of flank under the window. See `cars/superturismo/1958 158/specs/form.json`.
+
 ## 1. Shape
 
 ```bash
@@ -63,13 +67,13 @@ A form with `deck` builds a coupe instead: wings higher than the hood, a wide sh
 | `rail`, `roof_z` | Edge and centre line of roof and rear glass in one run |
 | `deck` | Where the surface behind the rear glass starts |
 | `blend` | Where the cabin side starts to melt into the haunch, and over which length |
-| `top_rows` | `[until s, row]`: rows of the wing painted from the top drawing. Keep them clear of the wheel opening, which only the side drawing cuts |
+| `top_rows` | `[until s, row]`: rows of the wing painted from the top drawing. Keep them clear of the wheel opening, which only the side drawing cuts. An optional third value is the station where the rule starts |
 | `unseen` | Joints between parts that the design does not show, `[part, part, side box or null]` |
 | `skip_lines`, `skip_shapes` | Drawn lines and shapes to leave out of one view when another view already paints them |
 | `repaint` | Shapes laid over the texture of a view, where the finished surface needs them. `mat` takes the car colour as in the drawings, `color` is a finished colour that never changes. `shine` is a painted reflection, a share from 0 to 1 of white over the car colour |
 | `lamp_disc`, `lamp_aim`, `lamp_depth` | One round lamp face `[x, y, radius]`, centre in units of the front drawing and radius in metres, with light ring and projector drawn on it. Keep the aim almost straight ahead, or the car looks cross-eyed |
 | `fuel` | Fuel cap `[s, half width, radius]`. It gets its own flat patch, so it stays round on a sloped panel |
-| `exhaust` | How far the tips stand out, in metres. Place and size come from the `exhaust` circle in the rear drawing, or from the `exhaust_tip` outline for tips that are not round |
+| `exhaust` | How far the tips stand out, in metres. Place and size come from the `exhaust` circle in the rear drawing, or from the `exhaust_tip` outline for tips that are not round. One `exhaust_tip` with several `M` paths gives several tips on each side |
 | `flap` | Moving spoiler: `thickness`, full `lift` in metres, `tilt` in degrees and `strut` `[s, x]`. `cuts.flap` is its outline from above. `base` is the part it leaves, `Tailgate` if missing. On a sloping blade, `sink` sets how far the struts reach below their travel. `cuts.flap_gap`, 6 to 7 mm larger all round, leaves a black open joint: stop it short of the tail edge, so the body keeps that edge behind the spoiler |
 | `intake` | Depth at the front and at the back of a recessed duct in the shoulder, in metres. Its outline is `intake` in the `front` group of the top drawing |
 | `scoop` | Air scoop on the rear glass, rows of `[s, half width, height]` from the open mouth to the tail. Keep it under the height of the car |
@@ -81,22 +85,55 @@ A form with `deck` builds a coupe instead: wings higher than the hood, a wide sh
 | `kits` | Versions of one car with their own parts, by kit name. See [Kits](#kits). `plain_name` names the car without a kit in the viewer |
 | `fins` | Upright diffuser plates: `depth`, `thick`, `taper` per point and `lines` in rear drawing units, top to bottom |
 | `tail_edge` | Sharp edge round the tail panel. `path` closes the panel in the rear drawing, `depth` is how far the panel sinks behind the edge, `fade` `[y, y]` brings it back to the surface at the bottom, `bevel` `[aft, wide]` is the strip that catches the light and `break` turns the light at the edge. Skip the drawn lines it replaces |
-| `side_duct` | Depth at the front and at the back of an intake in the flank, in metres. Its outline is `side_duct` in the side drawing, with the carbon rim `side_duct_rim` round it |
+| `side_duct` | Depth at the front and at the back of an intake in the flank, in metres. Its outline is `side_duct` in the side drawing, with the carbon rim `side_duct_rim` round it, if drawn. `side_duct_at` `[from s, to s]` is the stretch of the flank where it is cut, `[2.2, 3.5]` if missing |
 | `gull` | Lining and frame of doors that take a piece of the roof: thickness of the `door` and of the body `frame`, height of the lower `card`, station `card_from` where the upper one starts, `tol` of the outline. See [Roof doors](#roof-doors) |
 | `thin` | Removes corners that add no shape, within `mm` and `deg`. Borders stay. Use it when many cuts go over the triangle limit, and look at the reflections again |
 | `windscreen` | `grid` makes the whole windscreen surface the glass, so it ends exactly on the roof, pillars and hood. `bulge.low` is the share of its bulge that sits in the lower third |
-| `glass_top`, `glass_half`, `rear_glass` | Rear glass as a regular trapezoid on the roof mesh: station of its upper edge, half width at the top and at the bottom. `rear_glass` `fixed` keeps it on the body, over a separate boot lid cut by `cuts.hatch_top` |
-| `glass_frame` | Width in metres of the black frame round that glass and along the top of a `grid` windscreen. It is cut in the mesh, so it stays straight and even |
-| `inlays` | Flat pieces with clean edges, `mat` and outline `d` in the top drawing, such as roof joints and louvres. The last one wins, `inside` keeps a piece within the earlier ones and `tol` simplifies its outline. Skip the drawn shapes they replace |
+| `glass_top`, `glass_half`, `rear_glass` | Rear glass as a regular trapezoid on the roof mesh: station of its upper edge, half width at the top and at the bottom. `glass_arc` is how far the middle of the upper edge bows aft, 0.02 m if missing. `rear_glass` `fixed` keeps it on the body, over a separate boot lid cut by `cuts.hatch_top` |
+| `glass_frame` | Width in metres of the black frame round that glass and along the top of a `grid` windscreen. It is cut in the mesh, so it stays straight and even. With `glass_foot` `deck`, for a glass that goes under the deck, the lower part follows the edge of the deck |
+| `inlays` | Flat pieces with clean edges, `mat` and outline `d` in the top drawing, such as roof joints and louvres. The last one wins, `inside` keeps a piece within the earlier ones and `tol` simplifies its outline. Skip the drawn shapes they replace. Instead of `d`, `grid` covers a whole surface of the skin, such as `roof`, and `shape` with `at` `[from s, to s]` cuts a named shape of the side drawing into the lower body, such as a reflector on the bumper corner |
 | `roof_ribs` | Two ends of a soft painted ridge along the roof, `[x, y]` in the top drawing, mirrored |
 | `redraw` | New paths for drawn shapes and lines of a view, by id, where the finished surface needs them. It changes the textures only, never the approved drawings |
 | `outlines` | New paths, by view and name, for the cuts in the mesh |
 | `cuts.door_window` | Outline of the door in the window area, in the side drawing, so the door never cuts the pillars |
 | `plain_cover`, `lamp_wall` | Headlight cover without the outline of the light strip, and colour of the walls inside a hollow headlight |
 | `floor_end` | Station where the floor ends. Behind the rear wheels it then reaches the skin, so no daylight shows in the open boot |
+| `hood_reach` | Station up to which the hood may take skin from outside its own surface, for a hood that wraps over the wings. `cuts.hood` still gives the outline |
+| `dlo_trim` | Name of the side outline of a bright strip round the side windows. The strip lies between it and `dlo`. With `cuts.door_window`, the part along the foot of the window opens with the door |
+| `lamp_lights`, `light_gap` | Separate lights inside a hollow headlight: names of front shapes, or `[name, material]` for another look. They hang `light_gap` metres behind the cover, 0.018 if missing. `headlight_drl` and `headlight_projector` are then optional |
+| `ducktail` | Raised tail edge in the car colour. `lid` and `side` hold sections of points `[s, half width, z]` from the centre outwards, for the boot lid and for the body, with the boot joint between them. Every section has the same number of points, from the deck up to the tip and down the rear face, and `tip` is the index of the tip |
+| `scale` | Size of the finished car over the size its tables are written at, to resize an approved shape. The model is reduced on export, and `car.json` holds the real `dims` and `unit_mm` |
+| `hood_lean` | `end` spreads only the height difference at the cowl over the last rows of the hood. Use it when a lump shows ahead of the windscreen |
+| `flat` | Own colour of a plain material, `[hex, roughness, metalness]` by name, such as `seat` or `dash`. The last two are optional |
 | `cabin.front` | Station where the top of the dash starts, for a windscreen with its foot far forward |
 | `sill_fade` | Stations between which the windows leave the foot of the cabin and return to the drawn edge |
-| `splitter`, `skirt`, `mirror`, `cabin`, `engine`, `hinges`, `absent_parts` | Extra parts and their places. A `splitter` without `fin` has no end plates. With `from` it is one blade under each front corner that follows the foot of the body. `cabin.seat_in` brings both seats towards the centre in a narrow cabin. A tailgate hinge is `[s, z]`, at the top of the glass on a fastback. `Door_axis` `[out, up, aft]` inclines the door hinge, for doors that swing up and outwards. The model carries the axis and the game opens the door about it. `Door_pivot` `[s, half width, z]` is a point on that hinge. Put it ahead of the front edge of the door and level with the skin, or the corner of the door sinks into the wing. The model check measures it. `Door_arm` `[axis, elbow, door, half width, half thickness]` with points as `[s, x, z]` draws the hinge arm. It starts on the axis well inside the wing, bends in the footwell and comes out through the door opening, never through the skin. `Door_shell` `[front points, rear points]`, each from the belt down and inside the skin, closes the door into a solid leaf for the arm to bolt to. Keep the upper front points 5 to 8 cm behind the seam so they clear the wing. `check.py` fails if the lining or arm shows through the skin during the swing |
+| `panels` | Splits the body in paint and one fixed material, `ground`, with the border cut in the mesh. Each texture sheet then holds the view twice, the fixed material above and paint below. `cuts` are outlines `d` seen from a `look` (`side`, `top`, `nose`, `tail`), limited to `grids` and a `span` in metres. `tag` `panel` makes the inside fixed, `panel_paint` paints a piece of the cabin. `arches` cuts the wheel openings too, `flange` metres deep. `on_paint` draws extra shapes on the painted half. `plain_paint` leaves the drawn shapes and lamps out of it |
+| `sunk` | Flank that lies behind the paint round it: outlines `side` and `top`, and `depth` in metres by station and height. `under` lets the gap run on beneath the paint, `lip` is the thickness of its edge, `fade` brings the depth to nothing at the foot of the cabin. `heal` closes gaps up to that size along the cuts |
+| `bay` | Rear window sunk between two buttresses. `lip` is the station of the rear edge of the roof, `floor` the rows of the deck below it |
+| `wing` | Rear wing cut out of the tail as the part `Spoiler`, with a joint round it, stays, a closed black gutter and the engine cover running on beneath. `lift` in metres and `tilt` in degrees are its travel. `hole`, `open` and `slit` are the cuts from above, from behind and from the side, `front` the joint and `tip` how many of its last points run down the end. `wall_look` is the material inside the buttress |
+| `creases` | Rows of the flank where the light breaks, `row` and `from` a station |
+| `bulge.one` | Windscreen, front pillar and side glass as one curve, so reflections run across the pillar |
+| `center_tip` | One wide central exhaust along the drawn `exhaust` outline. `out` is how far it stands out |
+| `draw_seams`, `marks` | Joints drawn inside one part, by id of the drawn line, and extra lines by view |
+| `edge_look` | Material of the thin upper edge of splitter and skirts, `edge` if missing. `graph` for dark carbon |
+| `skip_wraps` | Lamps left as texture instead of cut in the mesh |
+| `tail_wrap` | `rear` paints the tail lamp round the corner from the rear drawing alone, for a lamp whose outer tip tears where two drawings meet |
+| `cabin.card`, `cabin.card_to` | Foot of the door card `[half width, z]` and the stations where the card ends at the top and at the foot, for a door that ends above the floor. `hinges.card_foot` does the same for a step in the floor and closes the step |
+| `trims` | Modelled bright frame round windows, by the `tags` of their glass: `width`, `lift`, `over` the glass and optional `seal`, `smooth`, `tol`, `foot`, `flat` and `part`. Leave the painted frames out with `skip_shapes`. A frame belongs to the door when most of its window does |
+| `round_lamps` | Hollow round lamps with a ring standing proud: `name`, `part`, `view`, centre `x`, `y` and radius `r` in drawing units, `lens`, `s`, `axis`, `deep`, `dome`, `sides`, `hole`, `bevel` and the drawn `shapes` of its face. They replace the drawn lamps |
+| `bars`, `stalk_lamps`, `pipes` | Chrome bumpers clear of the body by part, with `path`, `profile` and overriders in `hooks`. Lamps on a stalk with `at`, `r` and `foot`. Plain tail pipes `[half width, z, radius, from s, to s]`, with `pipe_sides` |
+| `stalk_lamps` with a face | Add `shapes`, `view`, `x`, `y`, `lens` and `deep`, as in `round_lamps`, and the lamp shows its own drawing. `sides` sets how round it is |
+| `split` | Drawings whose right side needs a texture of its own, such as `{"side": [447, "number"]}`: the station they are turned about and the start of the shape ids. Without it a number on the door reads backwards on the right. The right side then wears the material `<view>_r`, with its own mask and gap |
+| `decals` | Thin plates that follow a panel a little above it, for text too small for the panel: `name`, `view` (only `top`), `shapes`, `part`, `grid`, `ppm`, `lift`. Take their shapes out of the panels with `skip_shapes` |
+| `plates`, `rods` | Plain sheets such as mud flaps and a sump guard: `mat` and `rows` of `[s, inner x, outer x, z]`. `inside` keeps them under the skin. `edge` gives the outer edge a thickness, so the sheet still shows from the side. Straight chrome tubes across the car: `[part, s, z, half length, radius]` |
+| `strips` | Straps over the body with a fine drawing of their own from `parts.<name>` in `car.json`: `name`, `part`, `x`, `width`, `points` `[s, z]` on the skin and `ppm` |
+| `spare` | Wheel lying in the cabin: `at`, `axis`, `sides` and the width of its `strap` |
+| `solid_rim` | Closed steel wheel. It has no barrel, so each wheel saves about 100 triangles, and the tyre wears its drawing (`tyre*` shapes). Give it a short `rim_profile` |
+| `pillar`, `vent_post`, `vent_steps` | Painted post between two side windows, as an outline in the side drawing. Bar across the front window from `[s, z]` to `[s, z]` with its half width, in as many steps as a bowed glass needs |
+| `rim_profile`, `drums`, `shock`, `tub` | Section of the rim as `[radius, offset]`, no discs or calipers, length of the dampers, and clearance of the wheel tubs over the tyre by axle |
+| `cabin.door`, `cabin.tub`, `cabin.bench`, `cabin.sill`, `cabin.low_seats` | For a two-door saloon: station where the door ends, wheel tub `[s, half width, z]` the rear panel steps over, rear bench, half width of the sill and seats without headrests |
+| `colors` | Colour of a plain material by name, new ones included. `flat` also sets the shine |
+| `splitter`, `skirt`, `mirror`, `cabin`, `engine`, `hinges`, `absent_parts` | Extra parts and their places. A `splitter` without `fin` has no end plates. With `from` it is one blade under each front corner that follows the foot of the body. `cabin.seat_in` brings both seats towards the centre in a narrow cabin. A tailgate hinge is `[s, z]`, at the top of the glass on a fastback. `Door_axis` `[out, up, aft]` inclines the door hinge, for doors that swing up and outwards. The model carries the axis and the game opens the door about it. `Door_pivot` `[s, half width, z]` is a point on that hinge. Put it ahead of the front edge of the door and level with the skin, or the corner of the door sinks into the wing. The model check measures it. `Door_arm` `[axis, elbow, door, half width, half thickness]` with points as `[s, x, z]` draws the hinge arm. It starts on the axis well inside the wing, bends in the footwell and comes out through the door opening, never through the skin. `Door_shell` `[front points, rear points]`, each from the belt down and inside the skin, closes the door into a solid leaf for the arm to bolt to. Keep the upper front points 5 to 8 cm behind the seam so they clear the wing. `card_foot` `[front z, rear z]` raises the lower edge of the door card over a step in the floor, when the card passes through the sill. `jamb` `[half width, z]` is the point on the skin that closes the gap behind the open door. `check.py` fails if the lining or arm shows through the skin during the swing |
 
 ### Roof doors
 
@@ -114,9 +151,10 @@ One model carries the parts of every version. `kits` holds one table per kit, wi
 | `skirt_fin` | Upright blade on the skirt at half width `x`, `pairs` of `[s, z]` along it |
 | `lip` | Raised tail edge, rows of `[half width, front s, back s, rise, aft]`. `lid` is the half width where the boot lid ends: the middle opens with it and the ends stay on the body |
 | `canards` | Blades round the front corner, `from` and `to` as `[s, z]` on the skin, `out` in metres |
-| `tips` | Round exhaust tips instead of the plain ones: centres `at` `[half width, z]`, radius `r`, how far they stand `out` and optional `sides`. The skin of the diffuser closes the opening of the plain tips |
+| `tips` | Round exhaust tips instead of the plain ones: centres `at` `[half width, z]`, radius `r`, how far they stand `out` and optional `sides`. The skin of the diffuser closes the opening of the plain tips. `turn` in degrees points them outwards, `deep` is their length, `bore` the depth of the hole and `bore_at` opens the skin round them |
 | `vents` | Louvred outlets on the hood: four `corners` `[s, half width]`, `slats` and `rise` |
-| `wing` | Fixed wing on the boot lid: `at`, `section`, `span` `[half width, drop]`, `plate`, `strut_x` and `strut` |
+| `wing` | Fixed wing on the boot lid: `at`, `section`, `span` `[half width, drop]`, `plate`, `strut_x` and `strut`. Without `plate` the ends of the blade are closed. `strut_x` as a list leans the supports, `strut_mat`, `strut_thick` and `sink` set their look and depth, and a row of `span` may add chord and shift |
+| `parts` | Parts of the car repeated for this version with its own drawings, such as `Body` and both bumpers. The drawings come from `kits.<kit>.<view>` in `car.json`: `drop` takes shapes and lines away, `shapes` and `lines` add new ones. They become `<view>_<kit>.png` with its masks |
 
 Each part is a node named `<part>_<KIT>` with the extra `kit`, and `replaces` when it stands in for a part of the plain car. Rims are children of their wheel, `Wing` and `Spoiler` of `Tailgate`, `Vent` of `Hood`. The game and the viewer show the parts of the active kit and hide the ones they replace. A form without `kits` keeps its rims in the wheels and its calipers in `Chassis`.
 
@@ -143,8 +181,9 @@ Compare `models/preview.png` with `design/reference.png`. The last row shows a h
 The game tints each car while it runs, so no car colour is baked into a texture. The export does this by itself:
 
 - `models/textures/<view>.png` keeps the paint in neutral grey, with its shading and lines. `<view>_mask.png` is white on paint and black on lamps, grilles, trim and glass.
+- `<view>_gap.png` is white in the open gap of every seam. The export puts it in the blue channel of the mask in the GLB, and `src/paint.ts` turns those texels almost black, with no metal, clear coat or reflection. **Every car must have it: a joint is a hole and never shines.**
 - `models/paint.json` lists the painted materials with their masks. `scripts/car_paint.py` in the repository reads it and marks the GLB: `extras.paint` holds the colour of plain paint in the texture, and the red channel of the metallic-roughness texture holds the mask.
-- `check.py` fails if a painted material is not marked. Blender shows the scene in grey. `preview.py` and the viewer tint it with the colour in `design/car.json`.
+- `check.py` fails if a painted material is not marked or if the seams have no gap. Blender shows the scene in grey. `preview.py` and the viewer tint it with the colour in `design/car.json`.
 
 Then write `specs/paints.json`, the range the player picks from in the garage:
 
@@ -152,7 +191,11 @@ Then write `specs/paints.json`, the range the player picks from in the garage:
 [{"id": "azul-cobalto", "name": "Azul Cobalto", "color": "#1f4f9c", "finish": "metallic"}]
 ```
 
-Ask Fran for the range of each new car: they decide the colours and want it short. Do not fill it up yourself. Finishes are `solid`, `metallic` and `matte`. Start with the design colour. Names are commercial and in Spanish, like Azul Cobalto or Rojo Magma, and never a real brand's paint name. `look.paint` in each version's spec is the id it leaves the factory with. Add `look.paints`, a list of ids, when a version does not come in the whole range. `src/models.ts` imports the file. The finishes themselves are in `src/paint.ts`.
+Ask Fran for the range of each new car: they decide the colours and want it short. Do not fill it up yourself. Finishes are `solid`, `metallic`, `matte` and `carbon`, which shows the weave. Start with the design colour. Names are commercial and in Spanish, like Azul Cobalto or Rojo Magma, and never a real brand's paint name. `look.paint` in each version's spec is the id it leaves the factory with. Add `look.paints`, a list of ids, when a version does not come in the whole range. `src/models.ts` imports the file. The finishes themselves are in `src/paint.ts`.
+
+Turn the car in the viewer until the light runs over the doors, hood and boot. Each joint must stay dark right through the highlight. Only lines of kind `seam`, which is the default, lose their shine: give folds the kind `crease` or `ledge`, or they turn into black joints.
+
+A car whose textures come from another script, such as the Crusader, writes `<material>_gap.png` beside its textures before calling `car_paint.finish`. `cars/rubens/2010 Crusader/models/gaps.py` is the example.
 
 Look at the lightest, the darkest and a matte paint in the viewer. Trim that takes colour, or paint that keeps the old one, is a wrong shape or a fixed `color` in the drawings or in `repaint`.
 
@@ -162,7 +205,7 @@ Look at the lightest, the darkest and a matte paint in the viewer. Trim that tak
 python3 scripts/viewer.py "<car folder>" "<site folder>"
 ```
 
-Serve the site folder and open the printed path. **Pintura** in the side panel switches between the paints. Always show Fran the model there, not only stills. Say what is still weak.
+Serve the site folder and open the printed path. **Pintura** at the top of the side panel switches between the paints, and **Color libre** tries any other colour and finish. Always show Fran the model there, not only stills. Say what is still weak.
 
 ## Parts
 

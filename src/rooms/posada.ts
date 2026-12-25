@@ -40,7 +40,7 @@ const talks:Record<string,Talk> = {
   tablon:{text:`Especial La Cantera. Alameda, Puerto, Ladera y Mina. Inscripciones en la carpa de la Alameda, junto al cruce. Premio de ${euros(prize.money)} por bajar de ${target}.`}
 }
 
-const finishes:Record<Finish,string> = {solid:'color sólido',metallic:'metalizada',matte:'mate'}
+const finishes:Record<Finish,string> = {solid:'color sólido',metallic:'metalizada',matte:'mate',carbon:'carbono visto'}
 
 function offer({money,owned}:Wallet):Talk {
   const next = stock.find(({paint})=>!owned.includes(paint.id))

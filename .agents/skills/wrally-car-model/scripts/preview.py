@@ -38,7 +38,7 @@ if grey:
             for k, s in enumerate(o.material_slots):
                 if s.material.name in ('front', 'rear', 'top', 'fuel', 'paint', 'glass'):
                     s.material = m
-                elif s.material.name == 'side':     # keeps its alpha, so the wheel openings stay open
+                elif s.material.name in ('side', 'side_r'):     # keeps its alpha, so the wheel openings stay open
                     t, b = s.material.node_tree, next(n for n in s.material.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
                     for k in [k for k in t.links if k.to_socket == b.inputs['Base Color']]:
                         t.links.remove(k)

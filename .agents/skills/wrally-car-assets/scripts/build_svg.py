@@ -50,7 +50,9 @@ def view(self, v, out, scale=1.0):
     defs += f'<clipPath id="body"><path d="{sil["d"]}"/></clipPath>'
     defs += ''.join(f'<filter id="b{str(k).replace(".", "_")}" filterUnits="userSpaceOnUse" x="{x}" y="{y}" width="{w}" height="{h}"><feGaussianBlur stdDeviation="{k}"/></filter>' for k in blurs)
     defs += ('<pattern id="mesh" patternUnits="userSpaceOnUse" width="8" height="7"><rect width="8" height="7" fill="#07090b"/>'
-             '<path d="M0 3.5L2 0H6L8 3.5L6 7H2Z" fill="none" stroke="#3a4046" stroke-width=".9"/></pattern>')
+             '<path d="M0 3.5L2 0H6L8 3.5L6 7H2Z" fill="none" stroke="#3a4046" stroke-width=".9"/></pattern>'
+             '<pattern id="weave" patternUnits="userSpaceOnUse" width="3" height="3"><rect width="3" height="3" fill="#232528"/>'
+             '<path d="M0 3L3 0" stroke="#2d3033" stroke-width="1"/></pattern>')
     light = ''
     for s in V['light']:
         c = glow(P, .85) if s['v'] > 0 else '#04060a'
@@ -70,8 +72,10 @@ def view(self, v, out, scale=1.0):
             lines += f'<g id="{v}-{s["id"]}">{body}</g>'
     body = f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#f5dada"/>'
     body += group('behind', ''.join(map(one, V.get('behind', []))))
-    body += '<g clip-path="url(#body)">'+f'<path d="{sil["d"]}" fill="url(#paint)"/>'+group('light', light)
-    shapes = [s for s in V['shapes'] if s['id'] != 'silhouette']
+    body += '<g clip-path="url(#body)">'+f'<path d="{sil["d"]}" fill="url(#paint)"/>'
+    lit = lambda s: self.path(tag(s), 'url(#paint)' if s.get('mat', 'paint') == 'paint' else None)
+    body += group('under', ''.join(f'<g id="{v}-{s["id"]}">{lit(s)}</g>' for s in V['shapes'] if s.get('under')))+group('light', light)
+    shapes = [s for s in V['shapes'] if s['id'] != 'silhouette' and not s.get('under')]
     detail = ''
     for s in shapes:
         detail += one(s)+(self.path(tag(s), 'none', f'stroke="{s["edge"]}" stroke-width="1"') if isinstance(s.get('edge'), str) else '')
