@@ -1,7 +1,8 @@
 import './interior.css'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import type { Reply, Room } from './rooms/room.ts'
+import { createConversation, stepBack } from './conversation.ts'
+import type { Room } from './rooms/room.ts'
 import { euros } from './shop.ts'
 import type { Wallet } from './wallet.ts'
 
@@ -63,15 +64,15 @@ async function build(renderer:T.WebGLRenderer,room:Room) {
     if(!mark) throw Error('Missing spot '+id+' in '+url)
     return mark.getWorldPosition(new T.Vector3())
   })
-  // Leave the foot of the screen to the conversation, which may cover the front
-  // corner of the floor. Returns the spots in CSS pixels.
-  function frame(width:number,height:number) {
-    const foot = Math.min(130,.18*height), margin = 20
-    const scale = Math.min((width-2*margin)/(seen.max.x-seen.min.x),(height-foot-2*margin)/(seen.max.y-seen.min.y))
+  // Fit the room beside or above the conversation, which takes `side` pixels on
+  // the right and `foot` at the bottom. Returns the spots in CSS pixels.
+  function frame(width:number,height:number,side=0,foot=0) {
+    const margin = 24
+    const scale = Math.min((width-side-2*margin)/(seen.max.x-seen.min.x),(height-foot-2*margin)/(seen.max.y-seen.min.y))
     const x = (seen.min.x+seen.max.x)/2, y = (seen.min.y+seen.max.y)/2
-    const middle = (height-foot)/2
-    camera.left = x-width/2/scale
-    camera.right = x+width/2/scale
+    const middle = (height-foot)/2, centre = (width-side)/2
+    camera.left = x-centre/scale
+    camera.right = x+(width-centre)/scale
     camera.top = y+middle/scale
     camera.bottom = y-(height-middle)/scale
     camera.updateProjectionMatrix()
@@ -96,15 +97,17 @@ async function build(renderer:T.WebGLRenderer,room:Room) {
 // and the car stays where it was. `render` draws the room once it covers the view.
 export function createInterior(renderer:T.WebGLRenderer,till:Till) {
   const dialog = element('room') as HTMLDialogElement
-  const spots = element('roomSpots'), talk = element('roomTalk')
-  const who = element('roomWho'), text = element('roomText'), replies = element('roomReplies')
+  const spots = element('roomSpots')
   const status = element('roomStatus'), money = element('roomMoney'), giveUp = element('roomGiveUp')
   type Built = Awaited<ReturnType<typeof build>>
   // Only the last room stays in memory.
   let held:{room:Room,loading:Promise<Built>,built?:Built}|undefined
   let room:Room, nearby:Room|undefined
   let buttons:HTMLButtonElement[] = []
-  let visit = 0, inside = false, laidOut = '', last = 0
+  let visit = 0, inside = false, last = 0
+  let laidOut = '', aside = 0, clock = 0
+  const talk = createConversation(dialog,hush)
+  let panel = {side:0,foot:0}
 
   function load(next:Room) {
     if(held?.room===next) return held.loading
@@ -136,34 +139,17 @@ export function createInterior(renderer:T.WebGLRenderer,till:Till) {
   function count() {
     money.textContent = euros(till.wallet().money)
   }
-  async function pay(id:string,done:string,again:string) {
-    const current = visit
-    // One press, one purchase.
-    talk.inert = true
-    const sold = await till.buy(id).finally(()=>{ talk.inert = false })
-    count()
-    if(current===visit && inside) say(sold ? done : again)
-  }
   function say(id:string) {
-    const {who:name,text:words,replies:options} = room.talk(id,till.wallet())!
-    who.textContent = name ?? ''
-    who.hidden = !name
-    text.textContent = words
-    replies.replaceChildren(...(options ?? [{label:'Cerrar'}]).map(({label,to,buy}:Reply)=>{
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.textContent = label
-      button.onclick = ()=>buy ? void pay(buy,to ?? id,id) : to ? say(to) : hush()
-      return button
-    }))
     // A pad or the Tab key stays within the conversation.
     spots.inert = true
     for(const button of buttons) button.disabled = true
-    talk.hidden = false
-    replies.querySelector('button')!.focus()
+    talk.begin({
+      talk:id=>room.talk(id,till.wallet())!,
+      buy:id=>till.buy(id).finally(count)
+    },id)
   }
   function hush() {
-    talk.hidden = true
+    talk.hide()
     spots.inert = false
     for(const button of buttons) button.disabled = false
     buttons[last].focus()
@@ -178,7 +164,7 @@ export function createInterior(renderer:T.WebGLRenderer,till:Till) {
     room = next
     buttons = label()
     spots.replaceChildren(...buttons)
-    talk.hidden = true
+    talk.clear()
     status.textContent = 'Entrando en '+room.name
     giveUp.hidden = true
     dialog.setAttribute('aria-label',room.title)
@@ -200,7 +186,7 @@ export function createInterior(renderer:T.WebGLRenderer,till:Till) {
     // Everything in the room stands still, so its shadows are drawn once.
     renderer.shadowMap.needsUpdate = true
     laidOut = ''
-    last = 0
+    aside = last = 0
     count()
     reveal(true)
     hush()
@@ -220,6 +206,7 @@ export function createInterior(renderer:T.WebGLRenderer,till:Till) {
   }
   function tidy() {
     visit++
+    talk.clear()
     reveal(false)
     dialog.classList.remove('covered')
   }
@@ -233,21 +220,10 @@ export function createInterior(renderer:T.WebGLRenderer,till:Till) {
   function back() {
     // Before the room shows there is nothing to leave.
     if(!inside) shut()
-    else if(!talk.hidden) hush()
+    else if(talk.open) hush()
     else void leave()
   }
-  dialog.oncancel = event=>{
-    event.preventDefault()
-    back()
-  }
-  // The browser closes a dialog on Escape whatever `cancel` says when it has
-  // seen no other input, so take the key first. Holding Enter must not run
-  // through the conversation.
-  dialog.onkeydown = event=>{
-    const escape = event.code==='Escape'
-    if(escape || event.repeat && (event.code==='Enter' || event.code==='NumpadEnter')) event.preventDefault()
-    if(escape && !event.repeat) back()
-  }
+  stepBack(dialog,back)
   // The browser can also close the dialog on its own.
   dialog.onclose = ()=>{ if(!dialog.open) tidy() }
   return {
@@ -255,6 +231,7 @@ export function createInterior(renderer:T.WebGLRenderer,till:Till) {
     get opened() { return dialog.open },
     open,
     back,
+    scroll:talk.scroll,
     // Fetch a room once when the car reaches its building, before the driver asks to go in.
     approach(next:Room|undefined) {
       if(next===nearby) return
@@ -265,14 +242,22 @@ export function createInterior(renderer:T.WebGLRenderer,till:Till) {
     render() {
       const built = held?.built
       if(!inside || !built) return false
-      const size = innerWidth+'x'+innerHeight
-      if(size!==laidOut) {
-        laidOut = size
+      // The room slides aside while someone talks.
+      const now = performance.now(), step = Math.min(50,now-clock)/fade
+      clock = now
+      aside = talk.open ? Math.min(1,aside+step) : Math.max(0,aside-step)
+      const layout = [innerWidth,innerHeight,aside].join()
+      if(layout!==laidOut) {
+        laidOut = layout
+        // The panel is on the right, or at the foot of a narrow window.
+        const {offsetLeft:left,offsetTop:top} = talk.panel, eased = aside*aside*(3-2*aside)
+        if(talk.open) panel = top ? {side:0,foot:innerHeight-top} : {side:innerWidth-left,foot:0}
         built.frame(innerWidth,innerHeight).forEach(({x,y},i)=>{
           const half = buttons[i].offsetWidth/2+6
           buttons[i].style.left = Math.max(half,Math.min(innerWidth-half,x))+'px'
           buttons[i].style.top = y+'px'
         })
+        built.frame(innerWidth,innerHeight,eased*panel.side,eased*panel.foot)
       }
       renderer.render(built.scene,built.camera)
       return true

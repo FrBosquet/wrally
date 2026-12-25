@@ -25,7 +25,7 @@ test('La Cantera pays 500 euros only for beating 1:40',()=>{
   assert.equal(prizeFor(99_999),500)
   assert.equal(prizeFor(100_000),0)
   assert.equal(prizeFor(130_000),0)
-  assert.equal(euros(1500),'1.500 €')
+  assert.equal(euros(1500),'1.500\u00a0€')
 })
 
 test('money buys a paint once, and never goes below zero',()=>{

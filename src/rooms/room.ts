@@ -1,8 +1,9 @@
 import type { Wallet } from '../wallet.ts'
 
-// A reply buys something, opens another talk or ends the conversation. When it
-// buys, `to` is what is said once paid; otherwise the talk it is in repeats.
-export type Reply = {label:string,to?:string,buy?:string}
+// A reply buys something, starts the rally, opens another talk or ends the
+// conversation. When it buys, `to` is what is said once paid; otherwise the talk
+// it is in repeats.
+export type Reply = {label:string,to?:string,buy?:string,start?:boolean}
 export type Talk = {who?:string,text:string,replies?:Reply[]}
 
 // The inside of a building.

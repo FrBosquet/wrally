@@ -1,4 +1,4 @@
-"""Export solid-colour meshes, circular forest markers and road curves in metres."""
+"""Export solid-colour meshes, circular forest markers, road curves and yards in metres."""
 import json
 import sys
 from pathlib import Path
@@ -86,7 +86,24 @@ def roads():
                    points=[[round(p.x, 3), round(-p.y, 3)] for p in (matrix @ c for c in controls)])
 
 
+def yards():
+    collection = bpy.data.collections.get('Aparcamientos')
+    for obj in collection.all_objects if collection else ():
+        prefix = 'Aparcamiento '
+        if obj.type != 'MESH' or not obj.name.startswith(prefix):
+            raise ValueError(f'{obj.name}: se esperaba un rectángulo llamado "{prefix}" y el nombre de un edificio')
+        loc, rot, scale = obj.matrix_world.decompose()
+        euler = rot.to_euler()
+        if max(abs(euler.x), abs(euler.y)) > .001 or min(scale) <= 0:
+            raise ValueError(f'{obj.name}: usa solo giro Z y escala positiva')
+        us, vs = ([v.co[k] for v in obj.data.vertices] for k in (0, 1))
+        if abs(max(us) + min(us)) > .001 or abs(max(vs) + min(vs)) > .001:
+            raise ValueError(f'{obj.name}: el origen debe estar en el centro')
+        yield dict(building=obj.name[len(prefix):], x=round(loc.x, 3), z=round(-loc.y, 3), angle=round(euler.z, 6),
+                   size=[round((max(us) - min(us)) * scale.x, 3), round((max(vs) - min(vs)) * scale.y, 3)])
+
+
 models, houses = buildings()
 data = dict(models=models, houses=houses, forests=list(forests()))
-for path, value in zip(sys.argv[-2:], (data, list(roads()))):
+for path, value in zip(sys.argv[-2:], (data, dict(roads=list(roads()), yards=list(yards())))):
     Path(path).write_text(json.dumps(value, separators=(',', ':'), allow_nan=False)+'\n')

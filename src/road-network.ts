@@ -1,17 +1,19 @@
 import { CubicBezierCurve3, CurvePath, LineCurve3, Vector3 } from 'three'
 import data from './valley-roads.json' with { type:'json' }
+import { yardDistance, type Yard } from './yards.ts'
 
 // `via` holds the cubic Bézier control points between both nodes: two handles
 // per segment, with the shared point in between. Empty means a straight road.
 export type Definition = {
   nodes:Record<string,number[]>
   roads:{id:string,from:string,to:string,width:number,surface:string,via:number[][]}[]
+  yards?:Yard[]
 }
 type Point = {x:number,z:number}
 const bin = 25
 const bucket = (x:number,z:number)=>Math.floor(x/bin)+1000*Math.floor(z/bin)
 
-export function createNetwork({nodes,roads}:Definition=data) {
+export function createNetwork({nodes,roads,yards=[]}:Definition=data) {
   const road:Point[] = [], headings:number[] = []
   const links = new Map<string,string[]>()
   const ids = new Set<string>()
@@ -58,6 +60,19 @@ export function createNetwork({nodes,roads}:Definition=data) {
         bins.get(key)!.push(segment)
       }
   }
+  const yardBins = new Map<number,Yard[]>()
+  for(const yard of yards) {
+    const reach = Math.hypot(yard.size[0],yard.size[1])/2+6
+    for(let i=Math.floor((yard.x-reach)/bin);i<=Math.floor((yard.x+reach)/bin);i++)
+      for(let j=Math.floor((yard.z-reach)/bin);j<=Math.floor((yard.z+reach)/bin);j++) {
+        const key = i+1000*j
+        if(!yardBins.has(key)) yardBins.set(key,[])
+        yardBins.get(key)!.push(yard)
+      }
+  }
+  // `yard` names the building of the yard under a point, give or take a metre,
+  // off the road itself.
+  // `road` is the clearance to the nearest road alone.
   function at(x:number,z:number) {
     let asphalt = Infinity, dirt = Infinity
     const list = bins.get(bucket(x,z))
@@ -68,9 +83,17 @@ export function createNetwork({nodes,roads}:Definition=data) {
       if(edge.paved) asphalt = Math.min(asphalt,distance)
       else dirt = Math.min(dirt,distance)
     }
+    const road = Math.min(asphalt,dirt)
+    let yard:string|undefined
+    const nearby = yardBins.get(bucket(x,z))
+    if(nearby) for(const entry of nearby) {
+      const distance = yardDistance(entry,x,z)
+      if(distance<1 && road>0) yard = entry.building
+      dirt = Math.min(dirt,distance)
+    }
     const clearance = Math.min(asphalt,dirt)
-    return {clearance,asphalt,grass:Math.max(0,Math.min(1,clearance/.5)),paved:asphalt<=0 || asphalt<dirt}
+    return {clearance,asphalt,grass:Math.max(0,Math.min(1,clearance/.5)),paved:asphalt<=0 || asphalt<dirt,road,yard}
   }
-  return {edges,links,road,at,heading:(i:number)=>headings[i],sample:(i:number)=>road[i]}
+  return {edges,links,yards,road,at,heading:(i:number)=>headings[i],sample:(i:number)=>road[i]}
 }
 export type Network = ReturnType<typeof createNetwork>

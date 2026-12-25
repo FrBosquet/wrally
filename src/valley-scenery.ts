@@ -31,6 +31,8 @@ export const buildings = data.houses.map(({model,name,x,z,angle,scale})=>{
     const length = Math.hypot(b.x-a.x,b.z-a.z)
     return {...a,dx:(b.x-a.x)/length,dz:(b.z-a.z)/length,length,radius:.12}
   })
+  // `mesh` is the copy in the loaded tile, if any.
+  const building = {name,x,z,radius,place,walls,mesh:undefined as T.Mesh|undefined}
   function place(group:T.Group,y:number) {
     const mesh = new T.Mesh(geometry,material)
     mesh.name = name
@@ -39,8 +41,9 @@ export const buildings = data.houses.map(({model,name,x,z,angle,scale})=>{
     mesh.position.set(x,y,z)
     mesh.castShadow = mesh.receiveShadow = true
     group.add(mesh)
+    building.mesh = mesh
   }
-  return {name,x,z,radius,place,walls}
+  return building
 })
 
 export function nearBuilding(x:number,z:number) {

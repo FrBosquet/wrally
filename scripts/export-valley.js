@@ -3,7 +3,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, copyFileSync, writeFileS
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createNetwork } from '../src/road-network.ts'
-import { buildGraph, checkRoads, checkStage } from './valley-roads.ts'
+import { buildGraph, checkRoads, checkStage, checkYards } from './valley-roads.ts'
+import { rooms } from '../src/rooms/index.ts'
 
 const mac = '/Applications/Blender.app/Contents/MacOS/Blender'
 const blender = process.env.BLENDER || (existsSync(mac) ? mac : 'blender')
@@ -15,11 +16,13 @@ try {
   if(result.error) throw result.error
   if(result.status) throw Error('Error al exportar Valle')
   const {models,houses,forests} = JSON.parse(readFileSync(file,'utf8'))
-  const graph = buildGraph(JSON.parse(readFileSync(roads,'utf8')),
-    JSON.parse(readFileSync('src/valley-roads.json','utf8')))
+  const drawn = JSON.parse(readFileSync(roads,'utf8'))
+  const graph = {...buildGraph(drawn.roads,JSON.parse(readFileSync('src/valley-roads.json','utf8'))),yards:drawn.yards}
   const net = createNetwork(graph)
   checkRoads(net)
   checkStage(net)
+  // The service tent and every room need somewhere to stop the car.
+  checkYards(net,houses,['Asistencia',...rooms.map(room=>room.building)])
   for(const house of houses) {
     const {x,z,model,scale,name} = house
     const radius = Math.max(...models[model].points.map(([u,,v])=>Math.hypot(u*scale[0],v*scale[2])))
@@ -33,11 +36,12 @@ try {
   const lines = list=>list.map(item=>'    '+item).join(',\n')
   writeFileSync('src/valley-roads.json','{\n  "nodes": {\n'
     +lines(Object.entries(graph.nodes).map(([id,at])=>JSON.stringify(id)+': '+JSON.stringify(at)))
-    +'\n  },\n  "roads": [\n'+lines(graph.roads.map(road=>JSON.stringify(road)))+'\n  ]\n}\n')
+    +'\n  },\n  "roads": [\n'+lines(graph.roads.map(road=>JSON.stringify(road)))
+    +'\n  ],\n  "yards": [\n'+lines(graph.yards.map(yard=>JSON.stringify(yard)))+'\n  ]\n}\n')
   copyFileSync(file,'src/valley-scenery.json')
   const metres = net.edges.reduce((sum,e)=>sum+e.length,0)
   console.log(houses.length+' edificios, '+forests.length+' bosques, '+net.edges.length+' carreteras, '
-    +net.links.size+' cruces y finales, '+(metres/1000).toFixed(1)+' km')
+    +net.links.size+' cruces y finales, '+net.yards.length+' aparcamientos, '+(metres/1000).toFixed(1)+' km')
 } finally {
   rmSync(temp,{recursive:true,force:true})
 }

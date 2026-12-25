@@ -27,7 +27,10 @@ import { listenKeys } from './input.ts'
 import { renderQuality } from './render-quality.ts'
 import { chooseSession } from './home.ts'
 import { loadWorld, type World } from './world.ts'
+import { createBriefing } from './briefing.ts'
 import { createInterior } from './interior.ts'
+import { mouseRay } from './outline.ts'
+import { kilometres } from './places.ts'
 import { euros, paintsFor, prizeFor, stock, target } from './shop.ts'
 import { createPurse } from './wallet-store.ts'
 
@@ -49,6 +52,7 @@ const steam = createSteam(scene)
 const afterfire = createAfterfire()
 const flames = createFlames(scene)
 const orbit = orbitCamera(renderer.domElement,camera)
+const underMouse = mouseRay(renderer.domElement,camera)
 const quality = renderQuality(renderer,{
   dust:share=>mounted?.trails.setBudget(share),
   tufts:share=>mounted?.world.setTuftDensity?.(share),
@@ -228,14 +232,17 @@ async function settle(ms:number) {
   const {money} = await purse.earn(won)
   world.note?.('+'+euros(won)+' · Tienes '+euros(money))
 }
-// Start La Cantera or walk into a building, where the car stands.
+const briefing = createBriefing(()=>{ if(world.stage?.begin()) place(false) })
+// The conversation or the room on screen.
+const visited = () => briefing.opened ? briefing : interior.opened ? interior : undefined
+// Hear about La Cantera or walk into a building, where the car stands.
 function usePlace() {
   const here = world.place?.(car)
-  if(here?.kind==='stage') {
-    if(world.stage?.begin(car)) place(false)
-  } else if(here?.ready) void interior.open(here.room)
+  if(!here?.ready) return
+  if(here.kind==='stage') briefing.open(kilometres(world.stage!))
+  else void interior.open(here.room)
 }
-const menu = () => interior.opened ? 'interior' : garageDialog.open ? 'garage' : pauseDialog.open ? 'pause' : undefined
+const menu = () => visited() ? 'interior' : garageDialog.open ? 'garage' : pauseDialog.open ? 'pause' : undefined
 const keys = listenKeys(menu, action => {
   if(action==='pause') togglePause()
   else if(action==='garage') toggleGarage()
@@ -254,13 +261,13 @@ let accepting = true
 function pressPad(press:MenuPress) {
   const open = menu()
   if(press==='start') {
-    if(open==='interior') interior.back()
+    if(open==='interior') visited()!.back()
     else if(open==='garage') toggleGarage()
     else togglePause()
   } else if(open) {
-    const dialog = open==='interior' ? interior.dialog : open==='garage' ? garageDialog : pauseDialog
+    const dialog = open==='interior' ? visited()!.dialog : open==='garage' ? garageDialog : pauseDialog
     if(press==='accept') accepting = true
-    if(press==='back' && open==='interior') interior.back()
+    if(press==='back' && open==='interior') visited()!.back()
     else if(press==='back') dialog.requestClose()
     else navigate(dialog,press)
   } else if(press==='use' && phase==='driving') usePlace()
@@ -289,6 +296,9 @@ renderer.setAnimationLoop(time => {
     rumble.stop()
     pending = 0
     if(phase==='driving') audio.update(idle,isPaved,undefined,setup.engine)
+    // The right stick scrolls what has been said.
+    const tilt = pad?.axes[3] ?? 0
+    if(Math.abs(tilt)>.16) visited()?.scroll(tilt*elapsed*900)
     if(paused==='garage') garage.render(renderer)
     else if(!interior.render()) {
       // The track stands still behind the menu, with any new surface.
@@ -388,6 +398,7 @@ renderer.setAnimationLoop(time => {
   eye.fz = -look[10]
   const here = phase==='driving' ? world.place?.(car) : undefined
   interior.approach(here?.kind==='interior' ? here.room : undefined)
+  world.point?.(underMouse())
   world.draw?.(car,eye,interpolate ? pending/dt : 1,phase==='driving')
   if(world.refreshShadows?.()) renderer.shadowMap.needsUpdate = true
   records?.update(laps,isPaved,settings.model.id,time)

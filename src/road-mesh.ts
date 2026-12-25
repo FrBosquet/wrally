@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { surfaceTexture } from './surfaces.ts'
 import type { Network } from './road-network.ts'
+import { yardOutline } from './yards.ts'
 
 type Edge = Network['edges'][number]
 type Point = {x:number,z:number}
@@ -56,7 +57,7 @@ function section(net:Network,edge:Edge,i:number,reverse=false) {
   return (s:number)=>({x:centre.x+dx*s,z:centre.z+dz*s})
 }
 
-type Batches = Record<'asphalt'|'gravel'|'shoulder'|'markings',Batch>
+type Batches = Record<'asphalt'|'gravel'|'shoulder'|'markings'|'yard'|'rim',Batch>
 function ribbon(net:Network,edge:Edge,first:number,end:number,b:Batches) {
   const road = edge.paved ? b.asphalt : b.gravel
   const w = edge.width/2, columns = Math.ceil(edge.width)
@@ -198,6 +199,33 @@ function junction(net:Network,node:string,b:Batches) {
   }
 }
 
+// A yard slips under the roads it touches and keeps just below their level.
+function yard(net:Network,entry:Network['yards'][number],b:Batches) {
+  function lift(p:Point,edge:number) {
+    const clear = net.at(p.x,p.z).road
+    return clear<-1 ? -.15 : clear<shoulder ? Math.min(-.03,edge) : edge
+  }
+  const inner = yardOutline(entry), outer = yardOutline(entry,shoulder)
+  const rings = Math.ceil(Math.max(...entry.size)/2)
+  let previous:number[] = []
+  for(let ring=0;ring<=rings;ring++) {
+    const row = inner.map(p=>{
+      const q = mix(entry,p,ring/rings)
+      return b.yard.vertex(q,lift(q,-.012))
+    })
+    if(ring) row.forEach((n,k)=>{
+      const j = (k+1)%row.length
+      b.yard.quad(previous[k],previous[j],n,row[j])
+    })
+    previous = row
+  }
+  inner.forEach((p,k)=>{
+    const j = (k+1)%inner.length, s = b.rim
+    s.quad(s.vertex(p,lift(p,-.012)),s.vertex(outer[k],lift(outer[k],-.12)),
+      s.vertex(inner[j],lift(inner[j],-.012)),s.vertex(outer[j],lift(outer[j],-.12)))
+  })
+}
+
 export function roadBuilder(net:Network,height:Height,size:number) {
   const materials = {
     asphalt:new T.MeshLambertMaterial({color:0x55545a,map:surfaceTexture('asphalt')}),
@@ -205,6 +233,7 @@ export function roadBuilder(net:Network,height:Height,size:number) {
     shoulder:new T.MeshLambertMaterial({color:0xc0a074}),
     markings:new T.MeshLambertMaterial({color:0xfff2ce})
   }
+  const surfaces = {...materials,yard:materials.gravel,rim:materials.shoulder}
   // Assign whole metre sections by midpoint. Both chunks reconstruct exactly
   // the same terminal row, including its longitudinal texture coordinate.
   const owner = (x:number,z:number)=>Math.floor(x/size+.5)+','+Math.floor(z/size+.5)
@@ -229,17 +258,18 @@ export function roadBuilder(net:Network,height:Height,size:number) {
     const p = edge.points[edge.from===node ? 0 : edge.points.length-1]
     add(owner(p.x,p.z),b=>junction(net,node,b))
   }
+  for(const entry of net.yards) add(owner(entry.x,entry.z),b=>yard(net,entry,b))
   return (group:T.Group,i:number,j:number)=>{
     const pieces = jobs.get(i+','+j)
     if(!pieces) return
     const batches = {asphalt:new Batch(height),gravel:new Batch(height),
-      shoulder:new Batch(height),markings:new Batch(height)}
+      shoulder:new Batch(height),markings:new Batch(height),yard:new Batch(height),rim:new Batch(height)}
     for(const build of pieces) build(batches)
     const buffers:T.BufferGeometry[] = []
     for(const key of Object.keys(batches) as (keyof Batches)[]) {
       if(!batches[key].indices.length) continue
       const geo = batches[key].geometry()
-      const mesh = new T.Mesh(geo,materials[key])
+      const mesh = new T.Mesh(geo,surfaces[key])
       mesh.name = 'Road '+key
       mesh.receiveShadow = true
       group.add(mesh)

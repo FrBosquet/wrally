@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildGraph, checkRoads, checkStage, type RoadCurve } from '../scripts/valley-roads.ts'
+import { buildGraph, checkRoads, checkStage, checkYards, type RoadCurve } from '../scripts/valley-roads.ts'
 import { createNetwork } from '../src/road-network.ts'
 import data from '../src/valley-roads.json' with { type:'json' }
 
@@ -12,8 +12,8 @@ const none = {nodes:{},roads:[]}
 const check = (list:RoadCurve[])=>checkRoads(createNetwork(buildGraph(list,none)))
 
 test('the committed roads survive a round trip in any order and pass every check',()=>{
-  const graph = buildGraph(curves().reverse(),data)
-  assert.deepEqual(graph,data)
+  const graph = buildGraph(curves().reverse(),data), {nodes,roads} = data
+  assert.deepEqual(graph,{nodes,roads})
   const net = createNetwork(graph)
   checkRoads(net)
   checkStage(net)
@@ -65,4 +65,17 @@ test('La Cantera keeps its roads, their direction and enough length',()=>{
   const list = curves()
   list.find(c=>c.id==='puerto')!.points.reverse()
   assert.throws(()=>stage(list),/unidas en ese sentido/)
+})
+
+test('yards touch a road, clear their building and cover everything there is to do',()=>{
+  const {roads,nodes} = data, houses = [{name:'Posada',x:66,z:-37}]
+  const good = data.yards.find(y=>y.building==='Posada')!
+  const yards = (list:typeof data.yards,needed=['Posada'])=>checkYards(createNetwork({nodes,roads,yards:list}),houses,needed)
+  yards([good])
+  assert.throws(()=>yards([{...good,building:'Molino'}]),/no hay ningún edificio Molino/)
+  assert.throws(()=>yards([good,good]),/está repetido/)
+  assert.throws(()=>yards([{...good,x:good.x+9}]),/queda debajo del edificio/)
+  assert.throws(()=>yards([{...good,size:[13,5]}]),/al menos 6 m/)
+  assert.throws(()=>yards([{...good,x:140,z:-100}]),/no toca ninguna carretera/)
+  assert.throws(()=>yards([]),/Falta el rectángulo "Aparcamiento Posada"/)
 })

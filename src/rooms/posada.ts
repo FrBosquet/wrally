@@ -28,7 +28,7 @@ const talks:Record<string,Talk> = {
     {label:'¿Y La Cantera?',to:'cantera'},
     {label:'Gracias'}
   ]},
-  cantera:{who:'Tendero',text:`Sales por la Alameda, coges el Puerto, luego la Ladera y acabas en la Mina. La Mina es tierra. Frena antes de entrar, no después. Si bajas de ${target}, te pagan ${euros(prize.money)}.`,replies:[
+  cantera:{who:'Tendero',text:`Sales por la Alameda, coges el Puerto, luego la Ladera y acabas en la Mina. La Mina es tierra. Frena antes de entrar, no después. Te apuntas en la carpa, y si bajas de ${target}, te pagan ${euros(prize.money)}.`,replies:[
     {label:'¿Qué más carreteras hay?',to:'carreteras'},
     {label:'Lo tendré en cuenta'}
   ]},
@@ -37,7 +37,7 @@ const talks:Record<string,Talk> = {
     {label:'Preguntar por la pintura',to:'venta'},
     {label:'Cerrar'}
   ]},
-  tablon:{text:`Especial La Cantera. Alameda, Puerto, Ladera y Mina. Salida en la Alameda, junto al cruce. Premio de ${euros(prize.money)} por bajar de ${target}.`}
+  tablon:{text:`Especial La Cantera. Alameda, Puerto, Ladera y Mina. Inscripciones en la carpa de la Alameda, junto al cruce. Premio de ${euros(prize.money)} por bajar de ${target}.`}
 }
 
 const finishes:Record<Finish,string> = {solid:'color sólido',metallic:'metalizada',matte:'mate'}

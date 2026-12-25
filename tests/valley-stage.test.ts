@@ -7,11 +7,10 @@ import { mount } from '../src/valley.ts'
 import { valleyStage } from '../src/valley-stage.ts'
 
 const net = createNetwork()
-test('stage needs proximity and a three second countdown, and cannot finish by shortcut',()=>{
+test('stage starts once, after a three second countdown, and cannot finish by shortcut',()=>{
   const s = valleyStage(net)
-  assert.equal(s.begin(s.finish),false)
-  assert.ok(s.begin(net.sample(0)))
-  assert.equal(s.begin(s.start),false)
+  assert.ok(s.begin())
+  assert.equal(s.begin(),false)
   for(let i=0;i<3/dt-1;i++) s.tick(s.start)
   assert.equal(s.phase,'countdown')
   s.tick(s.start)
@@ -39,7 +38,7 @@ test('the closed branches only block cars during the event',()=>{
     const contact = {normal:0,tangent:0}
     s.resolve(car,contact)
     assert.equal(contact.normal,0)
-    s.begin(s.start)
+    s.begin()
     s.resolve(car,contact)
     assert.ok(contact.normal>9)
     s.reset()
@@ -51,7 +50,7 @@ test('drive La Cantera through all junctions with streamed scenery and active cl
   const {start,step} = world.simulation, s = world.stage!
   const route = valleyStage(net)
   const points = route.route.flatMap(e=>e.points.slice(0,-1)).slice(route.start.index)
-  assert.ok(s.begin(start()))
+  assert.ok(s.begin())
   const car = start(s.recover())
   for(let i=0;i<3/dt;i++) s.tick(car)
   let k = 0
@@ -72,7 +71,7 @@ test('drive La Cantera through all junctions with streamed scenery and active cl
 
 test('road distances and turn cues follow the route, including the final dirt road',()=>{
   const s = valleyStage(net)
-  s.begin(s.start)
+  s.begin()
   for(let i=0;i<3/dt;i++) s.tick(s.start)
   const cues = new Set<number|undefined>()
   for(const edge of s.route) {

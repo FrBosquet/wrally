@@ -52,10 +52,10 @@ export function valleyStage(net:Network) {
   let ticks = 0, next = 0, result = 0
   let previous:Position = start
   const active = ()=>phase==='countdown' || phase==='racing'
-  const ready = (car:Position)=>phase==='free' && distance(car,start)<=14
   const recovery = ()=>next ? gates[next-1] : start
-  function begin(car:Position) {
-    if(!ready(car)) return false
+  // The car goes to the line, wherever the driver has accepted the rally.
+  function begin() {
+    if(phase!=='free') return false
     phase = 'countdown'
     ticks = next = result = 0
     previous = start
@@ -116,7 +116,7 @@ export function valleyStage(net:Network) {
     }
   }
   return {
-    route,start,finish,length,turns,barriers,gates,active,ready,begin,tick,resolve,
+    route,start,finish,length,turns,barriers,gates,active,begin,tick,resolve,
     reset() { phase = 'free' },
     recover() {
       if(!active()) return

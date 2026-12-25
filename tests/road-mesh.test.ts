@@ -6,7 +6,7 @@ import { createNetwork } from '../src/road-network.ts'
 import { grade, size, tiles } from '../src/valley-land.ts'
 
 test('Valley roads follow driving height and meet across junctions and tiles',()=>{
-  const build = roadBuilder(createNetwork(),grade,size)
+  const net = createNetwork(), build = roadBuilder(net,grade,size)
   const edges = new Map<string,number>(), names = new Set<string>()
   let maxError = 0
   for(const tile of tiles) {
@@ -18,6 +18,16 @@ test('Valley roads follow driving height and meet across junctions and tiles',()
       names.add(mesh.name)
       mesh.geometry.addEventListener('dispose',()=>released++)
       if(mesh.name==='Road markings') continue
+      if(mesh.name==='Road yard') {
+        // Just over the terrain, and out of sight below the roads.
+        const p = mesh.geometry.getAttribute('position')
+        for(let i=0;i<p.count;i++) {
+          const x = p.getX(i), z = p.getZ(i), depth = grade(x,z)-p.getY(i)
+          const {road} = net.at(x,z)
+          assert.ok(road>.5 ? depth>0 && depth<.045 : depth>.02,'Yard depth '+depth)
+        }
+      }
+      if(mesh.name==='Road yard' || mesh.name==='Road rim') continue
       const p = mesh.geometry.getAttribute('position'), index = mesh.geometry.getIndex()!
       const points = Array.from({length:p.count},(_,i)=>new Vector3().fromBufferAttribute(p,i))
       const buried = points.map(v=>grade(v.x,v.z)-v.y>.1)
@@ -40,7 +50,7 @@ test('Valley roads follow driving height and meet across junctions and tiles',()
     dispose?.()
     assert.equal(released,group.children.length)
   }
-  assert.deepEqual(names,new Set(['Road asphalt','Road gravel','Road shoulder','Road markings']))
+  assert.deepEqual(names,new Set(['Road asphalt','Road gravel','Road shoulder','Road markings','Road yard','Road rim']))
   assert.ok(maxError<.005,'Height error in metres '+maxError)
   for(const [edge,count] of edges) assert.equal(count,2,edge)
 })

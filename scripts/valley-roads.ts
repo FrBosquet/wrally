@@ -1,5 +1,6 @@
 // Turn the road curves drawn in Blender into the game's graph and reject
 // layouts that the road mesh, the terrain or La Cantera cannot handle.
+import { yardDistance } from '../src/yards.ts'
 import type { Definition, Network } from '../src/road-network.ts'
 import { valleyStage } from '../src/valley-stage.ts'
 
@@ -124,6 +125,22 @@ export function checkRoads(net:Network) {
   }
   const loose = edges.filter(e=>!reached.has(e.from))
   if(loose.length) throw Error('Sin conexión con '+edges[0].id+': '+loose.map(e=>e.id).join(', '))
+}
+
+// A car has to reach each yard, and every building with something to do needs one.
+export function checkYards({yards,edges}:Network, houses:readonly {name:string,x:number,z:number}[], needed:readonly string[]) {
+  for(const yard of yards) {
+    const {building,size} = yard, name = 'Aparcamiento '+building
+    const house = houses.find(h=>h.name===building)
+    if(!house) throw Error(name+': no hay ningún edificio '+building)
+    if(yards.filter(other=>other.building===building).length>1) throw Error(name+' está repetido')
+    if(Math.min(...size)<6) throw Error(name+' debe medir al menos 6 m de ancho y de fondo')
+    if(yardDistance(yard,house.x,house.z)<1) throw Error(name+' queda debajo del edificio')
+    if(!edges.some(e=>e.points.some(p=>yardDistance(yard,p.x,p.z)<e.width/2-.5)))
+      throw Error(name+' no toca ninguna carretera')
+  }
+  for(const building of needed) if(!yards.some(y=>y.building===building))
+    throw Error('Falta el rectángulo "Aparcamiento '+building+'" en Aparcamientos')
 }
 
 // La Cantera drives fixed roads in their drawn direction.

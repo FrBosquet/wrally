@@ -7,6 +7,7 @@ import { surfaceTexture } from './surfaces.ts'
 import * as T from 'three'
 import { arms, hit, push, type Contact, type Obstacle } from './contact.ts'
 import type { Car } from './simulation.ts'
+import { yardLogs } from './yards.ts'
 
 export const size = 300, radius = 2, limit = (radius+.5)*size
 export const cell = (value:number)=>Math.floor(value/size+.5)
@@ -93,6 +94,32 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
   const land = new T.MeshLambertMaterial({map:grass,vertexColors:true,flatShading:true})
   const stone = new T.MeshLambertMaterial({color:0x857867,flatShading:true})
   const boulder = new T.DodecahedronGeometry(1)
+  const timber = [0x6f4c30,0xc09a68,0xc09a68].map(color=>new T.MeshLambertMaterial({color,flatShading:true}))
+  const trunk = new T.CylinderGeometry(1,1,1,7)
+  const yards = (network?.yards ?? []).map(yard=>({...yard,
+    reach:Math.hypot(yard.size[0],yard.size[1])/2+4,
+    logs:yardLogs(yard,buildings.find(b=>b.name===yard.building) ?? yard)}))
+  // Logs lie on the slope, half a radius into the gravel.
+  function layLogs(group:T.Group,logs:Obstacle[]) {
+    if(!logs.length) return
+    const mesh = new T.InstancedMesh(trunk,timber,logs.length)
+    const pose = new T.Object3D(), up = new T.Vector3(0,1,0)
+    logs.forEach((log,k)=>{
+      const a = new T.Vector3(log.x,grade(log.x,log.z),log.z)
+      const x = log.x+log.dx*log.length, z = log.z+log.dz*log.length
+      const b = new T.Vector3(x,grade(x,z),z)
+      pose.position.copy(a).lerp(b,.5)
+      pose.position.y += log.radius/2
+      pose.scale.set(log.radius,a.distanceTo(b),log.radius)
+      pose.quaternion.setFromUnitVectors(up,b.sub(a).normalize())
+      pose.updateMatrix()
+      mesh.setMatrixAt(k,pose.matrix)
+    })
+    mesh.name = 'Logs'
+    mesh.castShadow = mesh.receiveShadow = true
+    group.add(mesh)
+    return mesh
+  }
   const buildRoads = network && roadBuilder(network,grade,size)
   const active = new Map<number,ReturnType<typeof build>>()
   function build(tile:Tile) {
@@ -118,6 +145,7 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
     if(network) for(const b of buildings) {
       if(cell(b.x)===tile.i && cell(b.z)===tile.j) b.place(group,grade(b.x,b.z))
     }
+    const logs = layLogs(group,yards.filter(y=>cell(y.x)===tile.i && cell(y.z)===tile.j).flatMap(y=>y.logs))
     const releaseRoads = buildRoads?.(group,tile.i,tile.j)
     scene.add(group)
     return {
@@ -128,6 +156,7 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
         releaseRoads?.()
         grove.remove()
         stones.dispose()
+        logs?.dispose()
       }
     }
   }
@@ -175,6 +204,14 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
       if((car.x-b.x)**2+(car.z-b.z)**2>(b.radius+3)**2) continue
       for(const wall of b.walls) for(const arm of arms) {
         if(!push(car,wall,Math.sin(car.yaw)*arm,-Math.cos(car.yaw)*arm) || !contact) continue
+        contact.normal = Math.max(contact.normal,hit.closing)
+        contact.tangent = Math.max(contact.tangent,hit.slide)
+      }
+    }
+    for(const yard of yards) {
+      if((car.x-yard.x)**2+(car.z-yard.z)**2>yard.reach**2) continue
+      for(const log of yard.logs) for(const arm of arms) {
+        if(!push(car,log,Math.sin(car.yaw)*arm,-Math.cos(car.yaw)*arm) || !contact) continue
         contact.normal = Math.max(contact.normal,hit.closing)
         contact.tangent = Math.max(contact.tangent,hit.slide)
       }

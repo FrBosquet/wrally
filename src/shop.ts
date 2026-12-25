@@ -25,8 +25,9 @@ export function prizeFor(ms:number) {
   return ms<prize.seconds*1000 ? prize.money : 0
 }
 
+// The space does not break, so the sign stays with its amount.
 export function euros(amount:number) {
-  return amount.toLocaleString('es-ES',{useGrouping:true})+' €'
+  return amount.toLocaleString('es-ES',{useGrouping:true})+'\u00a0€'
 }
 // 100 seconds read as 1:40.
 export const target = Math.floor(prize.seconds/60)+':'+String(prize.seconds%60).padStart(2,'0')

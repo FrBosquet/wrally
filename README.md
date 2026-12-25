@@ -16,7 +16,7 @@ Open the URL Vite prints. In **Partida rápida**, select the scenario and use **
 | Scenario | URL preset | Driving |
 | --- | --- | --- |
 | Costa · Circuito | `?world=coast` (default) | Timed laps, session ghost and saved records |
-| Valle · Exploración libre | `?world=valley` | Explore connected roads, visit the Posada or press Enter at the start of La Cantera. B cycles the map and tile boundaries. |
+| Valle · Exploración libre | `?world=valley` | Explore connected roads, visit the Posada or stop at the service tent to run La Cantera. B cycles the map and tile boundaries. |
 | Valle · Circuito | `?world=valley&mode=lap` | Timed laps with a session ghost |
 
 Both circuits offer gravel and asphalt. In free exploration each wheel follows the surface under it. The surface and ghost settings are hidden in that mode.
@@ -31,7 +31,7 @@ On Costa the car starts at the checkered line. The first bend turns left after t
 | Space | Handbrake. Hold with throttle to rev, then release Space to launch. |
 | Q or L1 / LB | Hold the current gear until released. The rev limiter stays active. |
 | R | Return to the road at the current position |
-| Enter | Restart at lap one. In Valley exploration, Enter or X / □ starts La Cantera or enters a building. |
+| Enter | Restart at lap one. In Valley exploration, Enter or X / □ talks to the marshal at the service tent or enters a building, with the car stopped in its yard. |
 | Esc (Start / Options on a gamepad) | Pause and open the options |
 | M | Pause and go straight to the garage |
 | T | Toggle gravel and asphalt without resetting the car |
@@ -43,9 +43,11 @@ Cross the line to continue into the next lap. The 42 cm shoulder blends gravel a
 
 In exploration you start on Alameda at the central crossroads. Drive north on asphalt or turn east onto Vado for gravel. The outer loop follows Puerto, Ladera, Pinar and Barranco. Cumbre and Mina are dead ends. The map shows asphalt in solid white and gravel in dashed amber. Press **B** for tile boundaries, again to hide both overlays and once more to restore the map. Green tiles are loaded and orange marks the car's tile. **R** returns to the nearest road sample. Restarting from the pause menu returns to the start. The outer barrier marks the map limit. Timing, ghost recording, the global surface switch and automatic recovery are off in exploration.
 
-For **La Cantera**, press **Enter** or gamepad **X / □** within 14 m of the Alameda start line. The spawn is in range. The car lines up for a three-second countdown, then the clock starts. Follow the arrows and highlighted route through Puerto and Ladera to Mina. Temporary barriers close other branches. **R** returns to the last cleared gate without resetting time. **Enter** abandons the run and **Start** pauses it. The finish restores free exploration and displays the time for seven seconds. Beating 1:40 pays 500 €, every time.
+For **La Cantera**, pull over at the service tent on the left, just past the start line, and press **Enter** or gamepad **X / □**. The marshal explains the route, the time to beat and the prize. Choose **Aceptar el rally** and the car lines up for a three-second countdown, then the clock starts. Follow the arrows and highlighted route through Puerto and Ladera to Mina. Temporary barriers close other branches. **R** returns to the last cleared gate without resetting time. **Enter** abandons the run and **Start** pauses it. The finish restores free exploration and displays the time for seven seconds. Beating 1:40 pays 500 €, every time.
 
-To visit the **Posada**, stop beside it, up Alameda on the right, and press **Enter** or **X / □**. The drive stands still while you are inside. Pick a spot to talk to the shopkeeper, look at the shelves or read the board. **Esc** or **B / ○** closes the conversation, then returns to the car. [Places](src/places.ts) decides what the driver can do and where. Each building to walk into has a file in [src/rooms](src/rooms), like [the Posada's](src/rooms/posada.ts), with its spots and conversations. [Interior](src/interior.ts) draws the room on the game canvas under a dialog. It fetches a room when the car reaches the building and keeps only the last one in memory.
+To visit the **Posada**, stop in its yard, up Alameda on the right, and press **Enter** or **X / □**. The drive stands still while you are inside. Pick a spot to talk to the shopkeeper, look at the shelves or read the board. **Esc** or **B / ○** closes the conversation, then returns to the car. [Places](src/places.ts) decides what the driver can do and where. Each building to walk into has a file in [src/rooms](src/rooms), like [the Posada's](src/rooms/posada.ts), with its spots and conversations. [Interior](src/interior.ts) draws the room on the game canvas under a dialog. It fetches a room when the car reaches the building and keeps only the last one in memory. [Conversation](src/conversation.ts) is the panel at the side, shared with the marshal. It keeps what has been said above the options: scroll with the mouse wheel, **Page Up** and **Page Down** or the right stick, and choose with the arrows and Enter, the number keys, the mouse or the pad.
+
+Point the mouse at a building with something to do and an orange [outline](src/outline.ts) marks it. Each has a gravel [yard](src/yards.ts) joined to the road, where the prompt appears.
 
 The shopkeeper sells **Morado Vendimia**, a paint for every car, for 1,500 €. Once bought it appears under **Pintura** in the garage. [shop.json](src/shop.json) sets the prize, the time to beat and the paints on sale. The money and purchases are saved in this browser next to the lap records. [Wallet](src/wallet.ts) holds the rules and [wallet store](src/wallet-store.ts) reads and spends the money in one IndexedDB transaction.
 

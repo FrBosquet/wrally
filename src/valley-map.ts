@@ -97,7 +97,7 @@ export function valleyMap(network:Network,active:ReadonlyMap<number,unknown>) {
     ctx.fillStyle = '#fff9ed'
     const edge = network.edges.find(e=>car.index>=e.offset && car.index<e.offset+e.points.length)!
     const location = network.at(car.x,car.z)
-    const name = location.grass===1 ? 'Campo' : edge.id.toUpperCase()+' · '+(location.paved ? 'Asfalto' : 'Tierra')
+    const name = location.yard && location.grass<1 ? location.yard.toUpperCase()+' · Tierra' : location.grass===1 ? 'Campo' : edge.id.toUpperCase()+' · '+(location.paved ? 'Asfalto' : 'Tierra')
     ctx.fillText(name,10,226)
     ctx.font = '10px Arial'
     ctx.fillStyle = '#bbbbaf'

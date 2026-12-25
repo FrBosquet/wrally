@@ -8,6 +8,8 @@ import { surfaceTexture } from './surfaces.ts'
 import { createLand, grade, key, limit, size } from './valley-land.ts'
 import { valleyMap } from './valley-map.ts'
 import { placeAt } from './places.ts'
+import { createOutline, pointedAt } from './outline.ts'
+import { buildings } from './valley-scenery.ts'
 import * as T from 'three'
 import { createSimulation } from './simulation.ts'
 import type { World } from './world.ts'
@@ -38,6 +40,8 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets()):World 
   const stage = network && valleyStage(network)
   const drawStage = stage && typeof document!=='undefined' ? stageView(scene,stage) : undefined
   let note = ''
+  const outline = createOutline()
+  const inviting = new Set(network?.yards.map(yard=>yard.building))
   const simulation = createSimulation({
     road:network?.road ?? road, sample:network?.sample ?? sample, heading:network?.heading ?? heading,
     roadAt:network?.at,halfWidth,shoulder,grade,groundHeight:grade,drivingHeight:grade,
@@ -89,7 +93,12 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets()):World 
   return {
     simulation, probe:new T.Vector3(start.x,start.y+1.5,start.z), coastRecords:false,
     stage,focus:assets.focus,setTuftDensity:land.forest.setTuftDensity,
-    place:stage && (car=>placeAt(car,stage)),
+    place:stage && (car=>placeAt(car,stage,network)),
+    point(ray) {
+      const standing = buildings.flatMap(b=>b.mesh?.parent?.parent===scene ? b.mesh : [])
+      const mesh = ray && pointedAt(standing,ray)
+      outline.show(mesh && inviting.has(mesh.name) ? mesh : undefined)
+    },
     note(text) { note = text },
     setLongShadows:sun.setLongShadows,refreshShadows:sun.refresh,
     reset() {
@@ -102,7 +111,7 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets()):World 
       needles.update(elapsed,height)
     },
     draw(car,_eye,_alpha,driving) {
-      drawStage?.(car,driving ? placeAt(car,stage!) : undefined,note)
+      drawStage?.(car,driving ? placeAt(car,stage!,network!) : undefined,note)
       land.update(car)
       sun.follow(car)
       if(course) course.group.visible = land.active.has(key(0,0))
