@@ -1,4 +1,5 @@
-- 2026-12-25 Trim and centre the nine make logos so they carry the same visual weight in the garage
+- 2026-12-25 Add thirteen songs to the jukebox, rename Nitro Boost to Reincarnated and loop a shop song with its own fade inside the Posada
+- 2026-12-25 `6c82a82` Trim and centre the nine make logos so they carry the same visual weight in the garage
 - 2026-12-25 `183d0a9` Add the 1958 Superturismo 158 and the 1959 158 Tour des Alpes with carburetted straight sixes, three and four-speed manual gates and a rally kit
 - 2026-12-25 `205b0f2` Add the Orbis Predator with a 720 CV twin-turbo V8, a seven-speed sequential gearbox, a rising wing and a violet, black or carbon body
 - 2026-12-25 `432a130` Stop the panel seams of every car from reflecting light, add a carbon paint finish and extend the car asset and model tools with saloons, version kits, trims, lamps and decals

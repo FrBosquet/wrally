@@ -284,6 +284,7 @@ renderer.setAnimationLoop(time => {
   for(const press of readPresses(pad,time)) pressPad(press)
   const paused = menu()
   audio.thinMusic(!!paused)
+  audio.shopMusic(interior.opened)
   audio.pauseStart(!!paused && phase!=='driving')
   quality.frame(time,!!paused)
   const elapsed = Math.min(.1,advance(time)/1000)

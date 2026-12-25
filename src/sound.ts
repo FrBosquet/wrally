@@ -4,7 +4,7 @@ import { engines, redlineOf, type Engine, type Pipes } from './engines.ts'
 import { engineVoice } from './engine-voice.ts'
 import { tyreVoice } from './tyre-voice.ts'
 import { catchAt, controlAt, crankAt, doorAt, doorSlam, ignitionGas, ignitionRpm, starterCrank } from './ignition.ts'
-import { jukebox, menuSong } from './jukebox.ts'
+import { jukebox, menuSong, shopSong } from './jukebox.ts'
 
 const unit = (v:number)=>Math.min(1,Math.max(0,v))
 // Levels for the wall impact, grind and marker post knock, relative to the tyre bus.
@@ -641,23 +641,60 @@ export function createMix(ctx:BaseAudioContext,wheelGrass:Simulation['wheelGrass
   return {update,volume,pipes,knock,pop,ignite,ready}
 }
 
+// A streamed song with its own fade. It pauses once it has faded out.
+function createTrack(context:AudioContext,url:string,output:AudioNode,level:number) {
+  const song = new Audio(url), gain = context.createGain()
+  let timer = 0
+  gain.gain.value = level
+  context.createMediaElementSource(song).connect(gain).connect(output)
+  function fade(on:boolean) {
+    clearTimeout(timer)
+    gain.gain.cancelScheduledValues(context.currentTime)
+    gain.gain.setTargetAtTime(on ? 1 : 0,context.currentTime,on ? .3 : .25)
+    if(!on) timer = window.setTimeout(()=>song.pause(),1500)
+  }
+  return {song,fade}
+}
+type Track = ReturnType<typeof createTrack>
+
 export function drivingAudio(wheelGrass:Simulation['wheelGrass']) {
   let context:AudioContext|undefined, mix:ReturnType<typeof createMix>|undefined
   let motor = 0, wheels = 0, music = 0, outlets:Pipes|undefined
   // The song that comes in with the engine. Streamed, because three minutes of
   // decoded audio would hold some 70 MB.
   const box = jukebox()
-  let theme:HTMLAudioElement|undefined, themeLevel:GainNode|undefined, themeFilter:BiquadFilterNode|undefined, thinned = false
-  // The song that loops in the main menu, with its own fade.
-  let menuTheme:HTMLAudioElement|undefined, menuLevel:GainNode|undefined, inMenu = false
+  let theme:Track|undefined, musicLevel:GainNode|undefined, themeFilter:BiquadFilterNode|undefined, thinned = false
+  // The places whose own song loops instead, and the one the player is in.
+  const loops:{menu?:Track,shop?:Track} = {}
+  let place:keyof typeof loops|undefined
   // Whether the engine has caught, which is the theme's cue.
   let cued = false, paused = false, sequence = 0
   function playMusic() {
-    const song = inMenu ? menuTheme : cued ? theme : undefined
+    const song = (place ? loops[place] : cued ? theme : undefined)?.song
     // Browsers may refuse until the next key press or click, which tries again.
     if(song?.paused && !document.hidden && !paused) song.play().catch(error => {
       if(error.name!=='NotAllowedError') console.warn('Music unavailable',error)
     })
+  }
+  function enterLoop() {
+    if(!context || !place) return
+    if(!loops[place]) {
+      loops[place] = createTrack(context,place==='menu' ? menuSong : shopSong,musicLevel!,0)
+      loops[place]!.song.loop = true
+    }
+    loops[place]!.fade(true)
+  }
+  function moveTo(next:typeof place) {
+    if(place===next) return
+    if(place) loops[place]?.fade(false)
+    else theme?.fade(false)
+    place = next
+    if(next) enterLoop()
+    else theme?.fade(true)
+    // Works without a click when the browser already trusts the page, as
+    // after coming back from the track. Otherwise the first one starts it.
+    if(next) unlock()
+    else if(context) playMusic()
   }
   // When the start sequence began on the audio clock.
   let ignited:number|undefined
@@ -668,28 +705,23 @@ export function drivingAudio(wheelGrass:Simulation['wheelGrass']) {
       mix = createMix(context,wheelGrass)
       mix.volume(motor,wheels)
       if(outlets) mix.pipes(outlets)
-      theme = new Audio(box.url)
-      theme.preload = 'auto'
-      theme.addEventListener('ended',()=>{
-        box.next()
-        theme!.src = box.url
-        playMusic()
-      })
       // Past the mix, so its peaks do not push the engine into the ceiling.
-      themeLevel = context.createGain()
-      themeLevel.gain.value = music/100
+      musicLevel = context.createGain()
+      musicLevel.gain.value = music/100
+      musicLevel.connect(context.destination)
       themeFilter = context.createBiquadFilter()
       themeFilter.type = 'highpass'
       themeFilter.frequency.value = thinned ? THIN : OPEN
-      context.createMediaElementSource(theme).connect(themeFilter).connect(themeLevel).connect(context.destination)
-      if(inMenu) {
-        menuTheme = new Audio(menuSong)
-        menuTheme.loop = true
-        menuLevel = context.createGain()
-        menuLevel.gain.value = 0
-        menuLevel.gain.setTargetAtTime(1,context.currentTime,.3)
-        context.createMediaElementSource(menuTheme).connect(menuLevel).connect(themeLevel)
-      }
+      themeFilter.connect(musicLevel)
+      theme = createTrack(context,box.url,themeFilter,place ? 0 : 1)
+      const {song} = theme
+      song.preload = 'auto'
+      song.addEventListener('ended',()=>{
+        box.next()
+        song.src = box.url
+        playMusic()
+      })
+      enterLoop()
     }
     if(context.state!=='running') void context.resume()
     playMusic()
@@ -699,8 +731,7 @@ export function drivingAudio(wheelGrass:Simulation['wheelGrass']) {
   window.addEventListener('pointerup',unlock)
   function syncPlayback() {
     if(document.hidden || paused) {
-      theme?.pause()
-      menuTheme?.pause()
+      for(const track of [theme,loops.menu,loops.shop]) track?.song.pause()
       void context?.suspend()
     } else if(context) {
       void context.resume()
@@ -718,15 +749,11 @@ export function drivingAudio(wheelGrass:Simulation['wheelGrass']) {
     get active() { return context?.state==='running' },
     // Loop the menu song, or fade it out before the start sequence.
     menuMusic(value:boolean) {
-      if(inMenu===value) return
-      inMenu = value
-      // Works without a click when the browser already trusts the page, as
-      // after coming back from the track. Otherwise the first one starts it.
-      if(value) return unlock()
-      if(!context || !menuTheme) return
-      menuLevel!.gain.cancelScheduledValues(context.currentTime)
-      menuLevel!.gain.setTargetAtTime(0,context.currentTime,.25)
-      setTimeout(()=>menuTheme!.pause(),1500)
+      moveTo(value ? 'menu' : undefined)
+    },
+    // Loop the shop song inside a shop. Outside, the song of the drive goes on where it was.
+    shopMusic(value:boolean) {
+      moveTo(value ? 'shop' : undefined)
     },
     // Thin the music out behind a menu and bring it back on track.
     thinMusic(value:boolean) {
@@ -739,7 +766,7 @@ export function drivingAudio(wheelGrass:Simulation['wheelGrass']) {
       wheels = w
       music = level
       mix?.volume(m,w)
-      if(context) themeLevel?.gain.setTargetAtTime(level/100,context.currentTime,.035)
+      if(context) musicLevel?.gain.setTargetAtTime(level/100,context.currentTime,.035)
     },
     update(car:Car,paved:boolean,contact?:Contact,spec:Engine=engines.i4,view?:View) {
       if(context?.state!=='running') return
@@ -763,8 +790,8 @@ export function drivingAudio(wheelGrass:Simulation['wheelGrass']) {
       // Another start leaves the door and the starter in the clear, then cues the theme again.
       cued = false
       if(theme) {
-        theme.pause()
-        theme.currentTime = 0
+        theme.song.pause()
+        theme.song.currentTime = 0
       }
       unlock()
       // A gamepad button does not unlock audio, and resuming would never settle.
