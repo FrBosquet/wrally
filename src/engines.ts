@@ -1,4 +1,4 @@
-export type EngineId = 'i4'|'i6'|'turbo'|'v6'|'turbo14'|'v6tt'|'v6tts'|'v8'|'v10'|'v10s'|'v10r'|'v12'|'b4t'|'b6t'|'b6ts'
+export type EngineId = 'i4'|'i6'|'turbo'|'v6'|'turbo14'|'v6tt'|'v6tts'|'v8'|'v10'|'v10s'|'v10r'|'v12'|'b4t'|'b6t'|'b6ts'|'v8tt'
 // Which side the tailpipe exits, and its diameter in millimetres. Each model sets its own.
 export const layouts = ['left','right','dual'] as const
 export type Layout = typeof layouts[number]
@@ -26,6 +26,8 @@ export type Engine = {
 // below 5,000 rpm, close to the Aston Martin Vanquish's 6.0 V12.
 // The Silberfuchs has turbo boxers: 140 CV per litre from the 2.0 four and 131 and 162 from the
 // two tunes of the 2.6 six, close to the Porsche 718's four and the 911's six.
+// The Predator's twin-turbo V8 makes 189 CV and 193 Nm per litre, close to the 3.8 V8 of the
+// McLaren 675LT and 720S.
 export const engines:Record<EngineId,Engine> = {
   i4:{id:'i4',name:'I4 2.0',cylinders:4,torque:170,peak:4300,width:4550,boost:0},
   i6:{id:'i6',name:'I6 2.8',cylinders:6,torque:240,peak:4200,width:5500,boost:0},
@@ -41,7 +43,8 @@ export const engines:Record<EngineId,Engine> = {
   v12:{id:'v12',name:'V12 6.0',cylinders:12,torque:610,peak:4900,width:8280,boost:0,redline:8000},
   b4t:{id:'b4t',name:'B4 2.0 Turbo',cylinders:4,torque:211.4,peak:4400,width:4720,boost:.75,boxer:true},
   b6t:{id:'b6t',name:'B6 2.6 Turbo',cylinders:6,torque:245.7,peak:4500,width:5200,boost:.75,boxer:true},
-  b6ts:{id:'b6ts',name:'B6 2.6 Turbo R',cylinders:6,torque:277.8,peak:5000,width:4890,boost:.8,redline:8000,boxer:true}
+  b6ts:{id:'b6ts',name:'B6 2.6 Turbo R',cylinders:6,torque:277.8,peak:5000,width:4890,boost:.8,redline:8000,boxer:true},
+  v8tt:{id:'v8tt',name:'V8 3.8 Biturbo',cylinders:8,torque:420,peak:5600,width:6400,boost:.75,redline:8500}
 }
 
 export function boostTarget(rpm:number) {

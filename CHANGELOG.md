@@ -1,4 +1,5 @@
-- 2026-12-25 Stop the panel seams of every car from reflecting light, add a carbon paint finish and extend the car asset and model tools with saloons, version kits, trims, lamps and decals
+- 2026-12-25 Add the Orbis Predator with a 720 CV twin-turbo V8, a seven-speed sequential gearbox, a rising wing and a violet, black or carbon body
+- 2026-12-25 `432a130` Stop the panel seams of every car from reflecting light, add a carbon paint finish and extend the car asset and model tools with saloons, version kits, trims, lamps and decals
 - 2026-12-25 `dce1cf9` Restore the player announcements dropped from FEATURES.md by the Bosquet Bled commit
 - 2026-12-25 `e4e906d` Add the Riedel Silberfuchs 20T, 26T and 26R with turbo boxer engines and sound, six-speed sequential gearboxes and a 26R body kit
 - 2026-12-25 `1088ba8` Add the Bosquet Bled with a 6.0 V12, an eight-speed automatic, its own engine sound and four exhaust outlets

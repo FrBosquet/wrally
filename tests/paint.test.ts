@@ -7,7 +7,7 @@ import type {WebGLProgramParametersWithUniforms,WebGLRenderer} from 'three'
 import {brands,familyOf,modelById,models,paintOf,paintsOf,parsePaints} from '../src/models.ts'
 import {paintRig,surfaces} from '../src/paint.ts'
 import {imperoUrl} from '../src/impero.ts'
-import {bledUrl,crusaderUrl,fjordalUrl,scolaUrl,shrikeUrl,silberfuchsUrl,toscanaUrl} from '../src/car-assets.ts'
+import {bledUrl,crusaderUrl,fjordalUrl,predatorUrl,scolaUrl,shrikeUrl,silberfuchsUrl,toscanaUrl} from '../src/car-assets.ts'
 import * as assets from '../src/car-assets.ts'
 import {defined,stub} from './helpers.ts'
 
@@ -68,7 +68,7 @@ test('every export marks its paint and keeps a mask where trim shares the textur
   const mixed = {[imperoUrl]:['DoorPaint'],[crusaderUrl]:['FrontPaint','RearPaint','valance'],
     [scolaUrl]:['front','rear','side'],[fjordalUrl]:['front','rear','side','top'],[shrikeUrl]:['front','rear','side','top'],
     [toscanaUrl]:['front','rear','side','top'],[bledUrl]:['front','rear','side'],
-    [silberfuchsUrl]:['front','rear','side','front_26r','rear_26r','side_26r']}
+    [silberfuchsUrl]:['front','rear','side','front_26r','rear_26r','side_26r'],[predatorUrl]:['front','rear','side','top']}
   for(const [url,names] of Object.entries(mixed)) {
     const bytes = readFileSync(new URL(url))
     const {materials} = JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12))) as {materials:Marked[]}
@@ -107,7 +107,7 @@ const lowestBlue = (png:Buffer)=>{
 
 test('the door seams of every car are open gaps that never shine',()=>{
   // The Impero is not in this list: its seams are strips of a dull black material, with no paint on them.
-  const doors = {[crusaderUrl]:'Flank',[scolaUrl]:'side',[fjordalUrl]:'side',[shrikeUrl]:'side',[toscanaUrl]:'side',[bledUrl]:'side',[silberfuchsUrl]:'side'}
+  const doors = {[crusaderUrl]:'Flank',[scolaUrl]:'side',[fjordalUrl]:'side',[shrikeUrl]:'side',[toscanaUrl]:'side',[bledUrl]:'side',[silberfuchsUrl]:'side',[predatorUrl]:'side'}
   assert.deepEqual(new Set(Object.keys(doors)),new Set(Object.values(assets).filter(url=>typeof url==='string' && url.endsWith('.glb'))))
   for(const [url,name] of Object.entries(doors)) {
     const bytes = readFileSync(new URL(url)), end = 20+bytes.readUInt32LE(12)

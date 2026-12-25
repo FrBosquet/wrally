@@ -86,9 +86,9 @@ test('the chassis sets weight and body motion',()=>{
 test('with full assists every model can be caught in a slide on both surfaces',()=>{
   for(const model of models) for(const paved of [false,true]) for(const degrees of [20,32,45]) {
     const setup = assisted(model,paved), name = `${model.id} ${paved ? 'asphalt' : 'gravel'} ${degrees}`
-    // The Shrike arrives faster and answers the wheel sooner, so this fixed .6 s of opposite
-    // lock is too much for it and it swings a little further the other way.
-    const [rebound,settled] = model.id==='shrike-5.0' ? [17,12] : [11,8]
+    // The Shrike and the Predator arrive faster and answer the wheel sooner, so this fixed .6 s of
+    // opposite lock is too much for them and they swing a little further the other way.
+    const [rebound,settled] = /^(shrike|predator)-/.test(model.id) ? [17,12] : [11,8]
     const entry = drive(drive(stationary(),4.6,1,0,setup),.2,0,1,setup)
     // Power pulls a front-wheel drive car straight, so it needs the handbrake all the way.
     for(let i=0;i<360 && -angle(entry)<degrees;i++) integrate(entry,{throttle:1,steer:1,slide:i<120 || model.drive==='fwd'},undefined,setup)
@@ -202,7 +202,8 @@ test('factory equipment is independent of surface',()=>{
     [true,.65,.55,true,.59,.13],
     [true,.5,.45,true,.6,.11],
     [true,.45,.4,true,.6,.1],
-    [true,.3,.25,true,.59,.08]
+    [true,.3,.25,true,.59,.08],
+    [true,.3,.22,true,.57,.07]
   ]
   for(const paved of [false,true]) {
     assert.deepEqual(models.map(model=>{
@@ -222,7 +223,7 @@ test('the Fjordal drives its rear wheels only and the 77S outruns the 77, the Im
     assert.ok(model.chassis.frontWeight<.5)
   }
   const time = (model:typeof base) => sprint(setupFor(model,true))
-  const rest = models.filter(model=>!/^(fjordal|shrike|toscana|bled|silberfuchs)-/.test(model.id)).map(time)
+  const rest = models.filter(model=>!/^(fjordal|shrike|toscana|bled|silberfuchs|predator)-/.test(model.id)).map(time)
   assert.ok(time(f77s)<time(f77)-.3 && time(f77)<Math.min(...rest))
 })
 
@@ -254,7 +255,7 @@ test('the Fjordal corners tighter and stops shorter than an Impero and does not 
 })
 
 test('an engine with its own rev limit shifts and cuts later, the others keep the baseline',()=>{
-  const limits:Record<string,number> = {'shrike-5.0':9000,'toscana-gt':9000,'toscana-gts':9500,'toscana-gtr':10000,'bled-v12':8000,'silberfuchs-26r':8000}
+  const limits:Record<string,number> = {'shrike-5.0':9000,'toscana-gt':9000,'toscana-gts':9500,'toscana-gtr':10000,'bled-v12':8000,'silberfuchs-26r':8000,'predator-v8':8500}
   for(const model of models) {
     const setup = setupFor(model,true), limit = limits[model.id] ?? gravel.redline
     assert.deepEqual([setup.redline,setup.shiftRpm],[limit,limit-600],model.id)
@@ -268,13 +269,13 @@ test('an engine with its own rev limit shifts and cuts later, the others keep th
   }
 })
 
-test('the Shrike runs up through seven gears, the Toscana and the Silberfuchs through six, the Bled through eight and the others through the baseline five',()=>{
+test('the Shrike and the Predator run up through seven gears, the Toscana and the Silberfuchs through six, the Bled through eight and the others through the baseline five',()=>{
   for(const model of models) {
-    const setup = setupFor(model,true), own = model.id==='shrike-5.0' ? 7 : model.id==='bled-v12' ? 8 : /^(toscana|silberfuchs)-/.test(model.id) ? 6 : 5
+    const setup = setupFor(model,true), own = /^(shrike|predator)-/.test(model.id) ? 7 : model.id==='bled-v12' ? 8 : /^(toscana|silberfuchs)-/.test(model.id) ? 6 : 5
     assert.equal(setup.gears.length,own,model.id)
     if(own===5) assert.deepEqual(setup.gears,gravel.gears,model.id)
   }
-  for(const [id,kmh] of [['shrike-5.0',250],['toscana-gt',220],['toscana-gts',240],['toscana-gtr',255],['silberfuchs-20t',190],['silberfuchs-26t',205],['silberfuchs-26r',220]] as const) {
+  for(const [id,kmh] of [['shrike-5.0',250],['toscana-gt',220],['toscana-gts',240],['toscana-gtr',255],['silberfuchs-20t',190],['silberfuchs-26t',205],['silberfuchs-26r',220],['predator-v8',260]] as const) {
     const setup = setupFor(defined(modelById(id)),true), c = stationary(), used = [0]
     for(let i=0;i<40/dt;i++) {
       drive(c,dt,1,0,setup)
@@ -380,6 +381,33 @@ test('each Silberfuchs is quicker and grips harder than the one below, and all a
       for(let i=0;i<2.5/dt;i++) assert.ok(Math.abs(angle(drive(c,dt,1,1,setup)))<12,model.id+' '+kmh)
     }
   }
+})
+
+test('the Predator waits for its turbos, then outruns every car, and is planted at speed but loose in the slowest bends',()=>{
+  const predator = defined(modelById('predator-v8')), rivals = ['shrike-5.0','toscana-gtr'].map(id=>defined(modelById(id)))
+  // Time at full throttle between two speeds, from a rolling start with the turbos asleep.
+  const pull = (model:typeof base,from:number,to:number)=>{
+    const setup = setupFor(model,true), v = from/3.6, omega = v/setup.wheelRadius
+    const c = {...stationary(),vz:-v,leftOmega:omega,rightOmega:omega,frontLeftOmega:omega,frontRightOmega:omega}
+    for(let i=1;i<30/dt;i++) if(speed(drive(c,dt,1,0,setup))*3.6>=to) return i*dt
+    return Infinity
+  }
+  for(const rival of rivals) assert.ok(pull(predator,80,220)<pull(rival,80,220)-.3,rival.id)
+  const lag = stationary(), setup = setupFor(predator,true)
+  drive(lag,.1,1,0,setup)
+  assert.ok(lag.boost<.1)
+  assert.ok(torqueAt(5600,setup,1)>torqueAt(5600,setup,0)*1.7)
+  const slide = (model:typeof base,kmh:number)=>{
+    const own = setupFor(model,true), v = kmh/3.6, omega = v/own.wheelRadius
+    const c = {...stationary(),vz:-v,leftOmega:omega,rightOmega:omega,frontLeftOmega:omega,frontRightOmega:omega}
+    let most = 0
+    for(let i=0;i<2.5/dt;i++) most = Math.max(most,Math.abs(angle(drive(c,dt,1,1,own))))
+    return most
+  }
+  assert.ok(slide(predator,30)>20 && slide(predator,30)<slide(rivals[0],30))
+  for(const kmh of [80,140,200]) assert.ok(slide(predator,kmh)<6,String(kmh))
+  const grip = (model:typeof base)=>{ const c = steadyCircle(setupFor(model,true),160,1); return speed(c)*c.turn/9.81 }
+  for(const rival of rivals) assert.ok(grip(predator)>grip(rival),rival.id)
 })
 
 test('on mixed roads each wheel takes the balance of the surface under it',()=>{

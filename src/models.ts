@@ -16,6 +16,7 @@ import toscanaGtr from '../cars/cta/2016 Toscana/specs/toscana-gtr.json' with { 
 import silberfuchs20t from '../cars/riedel/2020 Silberfuchs/specs/silberfuchs-20t.json' with { type: 'json' }
 import silberfuchs26t from '../cars/riedel/2020 Silberfuchs/specs/silberfuchs-26t.json' with { type: 'json' }
 import silberfuchs26r from '../cars/riedel/2020 Silberfuchs/specs/silberfuchs-26r.json' with { type: 'json' }
+import predator from '../cars/orbis/2015 Predator/specs/predator-v8.json' with { type: 'json' }
 import bled from '../cars/bosquet/2021 Bled/specs/bled-v12.json' with { type: 'json' }
 import imperoPaints from '../cars/rubens/1986 Impero/specs/paints.json' with { type: 'json' }
 import crusaderPaints from '../cars/rubens/2010 Crusader/specs/paints.json' with { type: 'json' }
@@ -24,6 +25,7 @@ import fjordalPaints from '../cars/fjordal/2026 77/specs/paints.json' with { typ
 import shrikePaints from '../cars/alder/2020 Shrike/specs/paints.json' with { type: 'json' }
 import toscanaPaints from '../cars/cta/2016 Toscana/specs/paints.json' with { type: 'json' }
 import silberfuchsPaints from '../cars/riedel/2020 Silberfuchs/specs/paints.json' with { type: 'json' }
+import predatorPaints from '../cars/orbis/2015 Predator/specs/paints.json' with { type: 'json' }
 import bledPaints from '../cars/bosquet/2021 Bled/specs/paints.json' with { type: 'json' }
 import { baseDials, type Dials } from './dials.ts'
 import { finishes, type Paint } from './paint.ts'
@@ -302,10 +304,11 @@ export const models = parseModels([
   ['bled-v12.json',bled],
   ['silberfuchs-20t.json',silberfuchs20t],
   ['silberfuchs-26t.json',silberfuchs26t],
-  ['silberfuchs-26r.json',silberfuchs26r]
+  ['silberfuchs-26r.json',silberfuchs26r],
+  ['predator-v8.json',predator]
 ])
 
-export type Family = {body:'impero'|'crusader'|'scola'|'fjordal'|'shrike'|'toscana'|'bled'|'silberfuchs',name:string,year:number,versions:readonly CarModel[],paints:readonly Paint[]}
+export type Family = {body:'impero'|'crusader'|'scola'|'fjordal'|'shrike'|'toscana'|'bled'|'silberfuchs'|'predator',name:string,year:number,versions:readonly CarModel[],paints:readonly Paint[]}
 type Brand = {name:string,country:string,logo:string,cars:readonly Family[]}
 export const brands:readonly Brand[] = [{
   name:'Rubens', country:'Reino Unido', logo:new URL('../brands/rubens/logo.webp',import.meta.url).href,
@@ -331,6 +334,9 @@ export const brands:readonly Brand[] = [{
 },{
   name:'Riedel', country:'Alemania', logo:new URL('../brands/riedel/logo.webp',import.meta.url).href,
   cars:[{body:'silberfuchs',name:'Silberfuchs',year:2020,versions:models.filter(m=>m.id.startsWith('silberfuchs-')),paints:parsePaints(silberfuchsPaints,'Silberfuchs')}]
+},{
+  name:'Orbis', country:'Países Bajos', logo:new URL('../brands/orbis/logo.webp',import.meta.url).href,
+  cars:[{body:'predator',name:'Predator',year:2015,versions:models.filter(m=>m.id.startsWith('predator-')),paints:parsePaints(predatorPaints,'Predator')}]
 }]
 export function familyOf(model:CarModel) {
   return brands.flatMap(brand=>brand.cars).find(car=>car.versions.includes(model))!

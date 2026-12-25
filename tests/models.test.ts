@@ -40,7 +40,8 @@ test('each version uses its engine and the 2.0 is the default',()=>{
     ['Bled V12',engines.v12],
     ['Silberfuchs 20T',engines.b4t],
     ['Silberfuchs 26T',engines.b6t],
-    ['Silberfuchs 26R',engines.b6ts]
+    ['Silberfuchs 26R',engines.b6ts],
+    ['Predator',engines.v8tt]
   ])
   assert.equal(defaultModel.id,'impero-2.0')
   for(const model of models) assert.ok(model.description.length>20,model.id+' has a garage description')
@@ -62,14 +63,15 @@ test('only the Crusader has white analog dials, the 2.0, the 2.8, the Toscana GT
     ['bled-v12','analog'],
     ['silberfuchs-20t','analog'],
     ['silberfuchs-26t','analog'],
-    ['silberfuchs-26r','digital']
+    ['silberfuchs-26r','digital'],
+    ['predator-v8','digital']
   ])
 })
 
 test('only the Crusader RPV opts into the wheel torque meter',()=>{
   assert.deepEqual(models.filter(model=>model.torqueMeter).map(model=>model.id),['crusader-rpv'])
   assert.deepEqual(models.filter(model=>model.gearbox==='automatic').map(model=>model.id),['crusader-rpv','fjordal-77','fjordal-77s','bled-v12'])
-  assert.deepEqual(models.filter(model=>model.gearbox==='sequential').map(model=>model.id),['shrike-5.0','toscana-gtr','silberfuchs-20t','silberfuchs-26t','silberfuchs-26r'])
+  assert.deepEqual(models.filter(model=>model.gearbox==='sequential').map(model=>model.id),['shrike-5.0','toscana-gtr','silberfuchs-20t','silberfuchs-26t','silberfuchs-26r','predator-v8'])
 })
 
 test('each model has its own fixed exhaust',()=>{
@@ -78,7 +80,8 @@ test('each model has its own fixed exhaust',()=>{
     {layout:'dual',diameter:100},{layout:'dual',diameter:100},{layout:'dual',diameter:110},
     {layout:'dual',diameter:105},{layout:'dual',diameter:112},{layout:'dual',diameter:120},
     {layout:'dual',diameter:100},
-    {layout:'dual',diameter:90},{layout:'dual',diameter:100},{layout:'dual',diameter:115}
+    {layout:'dual',diameter:90},{layout:'dual',diameter:100},{layout:'dual',diameter:115},
+    {layout:'dual',diameter:125}
   ])
 })
 
@@ -87,14 +90,14 @@ test('the Scola vents only on the left behind the bumper and the other cars keep
   const tips = outfit('scola',body).tips()
   assert.equal(tips.length,1)
   assert.ok(tips[0].x<0 && tips[0].z>0)
-  for(const car of ['crusader','fjordal','shrike','toscana','bled','silberfuchs'] as const) {
+  for(const car of ['crusader','fjordal','shrike','toscana','bled','silberfuchs','predator'] as const) {
     const [left,right] = outfit(car,body).tips()
     assert.ok(left.x<0 && right.x===-left.x)
   }
 })
 
 test('only the RS has dirt tyres',()=>{
-  assert.deepEqual(models.map(model => model.tyres),['road','road','dirt','sport','road','sport','sport','sport','sport','sport','sport','sport','sport','sport','sport'])
+  assert.deepEqual(models.map(model => model.tyres),['road','road','dirt','sport','road','sport','sport','sport','sport','sport','sport','sport','sport','sport','sport','sport'])
 })
 
 test('a spec with a missing, unknown or misspelt field is rejected',()=>{

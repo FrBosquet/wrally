@@ -18,6 +18,7 @@ body:has(#garage[open]) > :is(aside,section,#pause) { visibility:hidden }
 #paints button { min-width:0; height:34px; padding:0; border:1px solid #ffffff38; background:var(--paint) }
 #paints .solid { background:linear-gradient(168deg,#ffffff70 0 16%,#fff0 17%) var(--paint) }
 #paints .metallic { background:linear-gradient(115deg,#0007,#fff0 32%,#ffffffa0 50%,#fff0 68%,#0007) var(--paint) }
+#paints .carbon { background:repeating-conic-gradient(#0008 0 25%,#ffffff24 0 50%) 0 0/8px 8px var(--paint) }
 #paints button[aria-pressed=true] { box-shadow:0 0 0 2px #191a1c,0 0 0 4px var(--accent) }
 #garage #paints button:focus-visible { outline-offset:4px }
 #modelInfo { margin:0; line-height:1.45 }

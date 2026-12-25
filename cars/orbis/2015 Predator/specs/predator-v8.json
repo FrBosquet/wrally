@@ -1,0 +1,24 @@
+{
+  "id": "predator-v8",
+  "name": "Predator",
+  "description": "Superdeportivo holandés con un V8 biturbo detrás de los asientos. Los turbos tardan un instante y después empuja como ningún otro. En rápido va clavado al suelo; al salir de las curvas lentas, espera a tenerlo recto para dar gas.",
+  "engine": "v8tt",
+  "exhaust": {"layout": "dual", "diameter": 125, "afterfire": 0.9},
+  "dashboard": "digital",
+  "gearbox": "sequential",
+  "gears": [3.2, 2.4, 1.9, 1.55, 1.3, 1.1, 0.94],
+  "brakeBias": 0.57,
+  "brakeForce": 1.36,
+  "aero": {"downforce": 0.34, "frontShare": 0.36},
+  "balance": {
+    "asphalt": {"frontGrip": 1.14, "rearGrip": 1.045, "yawDamping": 0.88},
+    "gravel": {"frontGrip": 1.08, "rearGrip": 1.15, "yawDamping": 0.9}
+  },
+  "shiftTime": 0.07,
+  "assists": {"abs": true, "tractionControl": 0.3, "stabilityControl": 0.22, "brakeAssist": true},
+  "tyres": "sport",
+  "drive": "rwd",
+  "handling": {"wheelbase": 2.48, "track": 1.618, "wheelRadius": 0.355, "wheelInertia": 2.4, "steerRate": 7, "steerReturn": 15, "yawInertia": 1780},
+  "chassis": {"mass": 1395, "frontWeight": 0.42, "cgHeight": 0.41, "stiffness": 2.3, "damping": 1.95},
+  "look": {"paint": "violeta-orbital", "rims": "#3a3b3e", "kit": []}
+}
