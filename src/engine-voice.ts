@@ -15,7 +15,8 @@ class EngineVoice extends AudioWorkletProcessor {
       {name:'rpm',defaultValue:950,minValue:0,maxValue:12000},
       {name:'load',defaultValue:0,minValue:0,maxValue:1},
       {name:'cylinders',defaultValue:4,minValue:1,maxValue:12,automationRate:'k-rate'},
-      {name:'redline',defaultValue:7600,minValue:1000,maxValue:12000,automationRate:'k-rate'}
+      {name:'redline',defaultValue:7600,minValue:1000,maxValue:12000,automationRate:'k-rate'},
+      {name:'boxer',defaultValue:0,minValue:0,maxValue:1,automationRate:'k-rate'}
     ]
   }
   constructor() {
@@ -49,6 +50,15 @@ class EngineVoice extends AudioWorkletProcessor {
     // A V12 is two straight sixes a beat apart, each balanced on its own, so its
     // twelve pulses are nearly alike and blend into one smooth note.
     this.sixes = [1,.93,.98,.91,.99,.94,.97,.92,1,.93,.98,.95]
+    // A boxer four fires each bank twice in a row. One bank has the longer header, so its
+    // pulses arrive late and weaker, and the pairs beat at half the firing rate: the burble.
+    this.flatfour = [1,.9,.62,.7]
+    this.fourLate = [0,.06,.3,.2]
+    // A boxer six swaps banks on every firing. The far bank is a touch late and softer,
+    // so three hard beats per turn stand out over an otherwise even six.
+    this.flatsix = [1,.7,.96,.66,.98,.72]
+    this.sixLate = [0,.12,0,.12,0,.12]
+    this.boxer = false
     // Ignition cut during an upshift, in samples.
     this.cut = 0
     this.echoIn = 0
@@ -65,7 +75,7 @@ class EngineVoice extends AudioWorkletProcessor {
     let amp = .38+.62*load
     // Lean, uneven combustion at idle and on a closed throttle.
     const jitter = smooth*(.05+.3*(1-load)*(1-rev)+.18*(1-rev)*(1-rev))
-    const balance = cyl===8 ? this.flatplane : cyl===10 ? this.fives : cyl===12 ? this.sixes : this.balance
+    const balance = this.boxer ? (cyl>4 ? this.flatsix : this.flatfour) : cyl===8 ? this.flatplane : cyl===10 ? this.fives : cyl===12 ? this.sixes : this.balance
     amp *= balance[k%balance.length]*Math.max(.2,1+jitter*gauss())
     // Gurgle: at low revs a slug of gas bounces back up the header and
     // adds a weaker, late pulse between firings.
@@ -88,6 +98,8 @@ class EngineVoice extends AudioWorkletProcessor {
     const intake = outputs[0][1]
     const cyl = Math.max(1,Math.round(params.cylinders[0]))
     const redline = params.redline[0]
+    this.boxer = params.boxer[0]>.5
+    const late = this.boxer ? (cyl>4 ? this.sixLate : this.fourLate) : null
     const rpm0 = Math.max(300,params.rpm[0])
     const load0 = params.load[0]
     const interval = 120/(rpm0*cyl)
@@ -110,7 +122,10 @@ class EngineVoice extends AudioWorkletProcessor {
       this.drift += (gauss()*wander-this.drift)*.0006
       this.phase += rpm/120/sr*(1+this.drift)
       if(this.phase>=1) this.phase -= 1
-      const slot = Math.floor(this.phase*cyl)
+      const beat = this.phase*cyl
+      let slot = Math.floor(beat)
+      // Until a late pulse arrives, the previous one still rings.
+      if(late && beat-slot<late[slot]) slot = (slot+cyl-1)%cyl
       if(slot!==this.slot) {
         this.slot = slot
         this.fire(slot,cyl,rpm,load,redline)

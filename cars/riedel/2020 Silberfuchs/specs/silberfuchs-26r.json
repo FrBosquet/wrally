@@ -1,0 +1,24 @@
+{
+  "id": "silberfuchs-26r",
+  "name": "Silberfuchs 26R",
+  "description": "El Silberfuchs más rápido, y sigue siendo de calle: los seis cilindros llegan a 420 CV y 8.000 rpm, pesa 30 kg menos que el 26T y su alerón lo asienta cuando corre.",
+  "engine": "b6ts",
+  "exhaust": {"layout": "dual", "diameter": 115, "afterfire": 0.75},
+  "dashboard": "digital",
+  "gearbox": "sequential",
+  "gears": [2.95, 2.12, 1.65, 1.34, 1.12, 0.95],
+  "brakeBias": 0.59,
+  "brakeForce": 1.32,
+  "aero": {"downforce": 0.24, "frontShare": 0.4},
+  "balance": {
+    "asphalt": {"frontGrip": 1.15, "rearGrip": 1.25, "yawDamping": 1.0},
+    "gravel": {"frontGrip": 1.09, "rearGrip": 1.18, "yawDamping": 0.85}
+  },
+  "shiftTime": 0.08,
+  "assists": {"abs": true, "tractionControl": 0.3, "stabilityControl": 0.25, "brakeAssist": true},
+  "tyres": "sport",
+  "drive": "rwd",
+  "handling": {"wheelbase": 2.496, "track": 1.514, "wheelRadius": 0.316, "wheelInertia": 1.9, "steerRate": 7.5, "steerReturn": 16, "yawInertia": 1470},
+  "chassis": {"mass": 1240, "frontWeight": 0.52, "cgHeight": 0.43, "stiffness": 2.1, "damping": 1.85},
+  "look": {"paint": "blanco-alpino", "rims": "#c3cad0", "kit": [], "bodykit": "26r"}
+}

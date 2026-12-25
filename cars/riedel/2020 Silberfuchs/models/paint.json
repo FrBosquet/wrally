@@ -1,0 +1,13 @@
+{
+ "materials": {
+  "front": "front_mask.png",
+  "front_26r": "front_26r_mask.png",
+  "fuel": "fuel_mask.png",
+  "paint": true,
+  "rear": "rear_mask.png",
+  "rear_26r": "rear_26r_mask.png",
+  "side": "side_mask.png",
+  "side_26r": "side_26r_mask.png",
+  "top": "top_mask.png"
+ }
+}

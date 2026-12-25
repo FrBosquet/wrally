@@ -1,0 +1,6 @@
+[
+  {"id": "azul-danubio", "name": "Azul Danubio", "color": "#1c4c92", "finish": "metallic"},
+  {"id": "verde-abeto", "name": "Verde Abeto", "color": "#1d4034", "finish": "metallic"},
+  {"id": "gris-basalto", "name": "Gris Basalto", "color": "#4a4d50", "finish": "matte"},
+  {"id": "blanco-alpino", "name": "Blanco Alpino", "color": "#e9eae6", "finish": "solid"}
+]

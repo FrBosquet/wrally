@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Group} from 'three'
-import {bledUrl,fjordalUrl,kitRig,outfit,scolaUrl,shrikeUrl,toscanaUrl} from '../src/car-assets.ts'
+import {bledUrl,fjordalUrl,kitRig,outfit,scolaUrl,shrikeUrl,silberfuchsUrl,toscanaUrl} from '../src/car-assets.ts'
 import {heading,sample,speed,start,step} from '../src/drive.ts'
 import {familyOf,modelById,models,paintOf} from '../src/models.ts'
 import {dt,setupFor} from '../src/vehicle.ts'
@@ -38,7 +38,7 @@ function shown(model:Group) {
   })
   return {names,triangles}
 }
-const exports:Record<string,string> = {scola:scolaUrl,fjordal:fjordalUrl,shrike:shrikeUrl,toscana:toscanaUrl,bled:bledUrl}
+const exports:Record<string,string> = {scola:scolaUrl,fjordal:fjordalUrl,shrike:shrikeUrl,toscana:toscanaUrl,bled:bledUrl,silberfuchs:silberfuchsUrl}
 
 test('every kit named in a spec is in its model, and every kit in a model has a version',()=>{
   for(const [body,url] of Object.entries(exports)) {
@@ -97,10 +97,33 @@ test('the Bled vents through two round pipes on each side',()=>{
   assert.deepEqual(xs,[-.512,-.413,.413,.512])
 })
 
+test('the Silberfuchs 26R brings its own bumpers, outlet and wing, and one round pipe on each side',()=>{
+  const model = load(silberfuchsUrl), wear = kitRig(model)
+  const plain = ['Body','Bumper_F','Bumper_R','Exhaust'], own = [...plain.map(part=>part+'_26R'),'Diffuser_26R','Wing_26R']
+  for(const kit of [undefined,'26r',undefined]) {
+    wear(kit)
+    const {names,triangles} = shown(model)
+    for(const part of plain) assert.equal(names.has(part),!kit,part)
+    for(const part of own) assert.equal(names.has(part),!!kit,part)
+    assert.ok(names.has('Rim_FL') && names.has('Taillight'))
+    assert.ok(triangles>5000 && triangles<=7000,String(triangles))
+  }
+  // The wing stands on the boot lid, so it opens with it.
+  assert.equal(defined(model.getObjectByName('Wing_26R')).parent?.name,'Tailgate')
+  const clothes = outfit('silberfuchs',new Group())
+  for(const [id,count] of [['silberfuchs-26r',2],['silberfuchs-20t',4],['silberfuchs-26t',4]] as const) {
+    const version = defined(modelById(id))
+    clothes.apply(version,paintOf(version))
+    const xs = clothes.tips().map(tip=>tip.x)
+    assert.equal(xs.length,count,id)
+    assert.ok(Math.abs(xs.reduce((sum,x)=>sum+x,0))<1e-9,id)
+  }
+})
+
 const turnBetween = (from:number,to:number)=>Math.atan2(Math.sin(to-from),Math.cos(to-from))
 
-test('on half throttle every Toscana and the Bled follow the gravel coast road for a minute without spinning',()=>{
-  for(const id of ['toscana-gt','toscana-gts','toscana-gtr','bled-v12']) {
+test('on half throttle every Toscana, the Bled and every Silberfuchs follow the gravel coast road for a minute without spinning',()=>{
+  for(const id of ['toscana-gt','toscana-gts','toscana-gtr','bled-v12','silberfuchs-20t','silberfuchs-26t','silberfuchs-26r']) {
     const setup = setupFor(defined(modelById(id)),false), car = start()
     let most = 0, metres = 0
     for(let i=0;i<60/dt;i++) {

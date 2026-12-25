@@ -1,0 +1,25 @@
+{
+  "id": "silberfuchs-20t",
+  "name": "Silberfuchs 20T",
+  "description": "El Silberfuchs de entrada: cupé ligero con un bóxer turbo de cuatro cilindros, propulsión trasera y cambio secuencial de seis marchas. Pesa poco, entra en la curva en cuanto giras y perdona los errores.",
+  "engine": "b4t",
+  "exhaust": {"layout": "dual", "diameter": 90, "afterfire": 0.4},
+  "dashboard": "analog",
+  "dials": {"rpm": 8000, "redline": 7000, "speed": 280},
+  "gearbox": "sequential",
+  "gears": [3.1, 2.25, 1.72, 1.38, 1.14, 0.95],
+  "brakeBias": 0.6,
+  "brakeForce": 1.2,
+  "aero": {"downforce": 0.12, "frontShare": 0.45},
+  "balance": {
+    "asphalt": {"frontGrip": 1.13, "rearGrip": 1.2, "yawDamping": 0.9},
+    "gravel": {"frontGrip": 1.08, "rearGrip": 1.14, "yawDamping": 0.85}
+  },
+  "shiftTime": 0.11,
+  "assists": {"abs": true, "tractionControl": 0.5, "stabilityControl": 0.45, "brakeAssist": true},
+  "tyres": "sport",
+  "drive": "rwd",
+  "handling": {"wheelbase": 2.496, "track": 1.514, "wheelRadius": 0.316, "wheelInertia": 1.9, "steerRate": 7.5, "steerReturn": 16, "yawInertia": 1380},
+  "chassis": {"mass": 1220, "frontWeight": 0.52, "cgHeight": 0.44, "stiffness": 1.6, "damping": 1.5},
+  "look": {"paint": "azul-danubio", "rims": "#c3cad0", "kit": []}
+}

@@ -9,6 +9,7 @@ export const fjordalUrl = new URL('../cars/fjordal/2026 77/models/model.glb',imp
 export const shrikeUrl = new URL('../cars/alder/2020 Shrike/models/model.glb',import.meta.url).href
 export const toscanaUrl = new URL('../cars/cta/2016 Toscana/models/model.glb',import.meta.url).href
 export const bledUrl = new URL('../cars/bosquet/2021 Bled/models/model.glb',import.meta.url).href
+export const silberfuchsUrl = new URL('../cars/riedel/2020 Silberfuchs/models/model.glb',import.meta.url).href
 export type Bodies = Record<Family['body'],T.Group>
 
 // The Crusader export has both front doors in one node. Split the indexed
@@ -53,11 +54,13 @@ const outlets:Record<Exclude<Family['body'],'impero'>,readonly [x:number,y:numbe
   fjordal:[[-.368,.31,2.15],[.368,.31,2.15]],
   shrike:[[-.077,.243,2.125],[.077,.243,2.125]],
   toscana:[[-.13,.304,2.25],[.13,.304,2.25]],
-  bled:[[-.512,.296,2.31],[.512,.296,2.31],[-.413,.296,2.31],[.413,.296,2.31]]
+  bled:[[-.512,.296,2.31],[.512,.296,2.31],[-.413,.296,2.31],[.413,.296,2.31]],
+  silberfuchs:[[-.63,.295,2.045],[.63,.295,2.045],[-.525,.295,2.067],[.525,.295,2.067]]
 }
 // Pipe ends of the kits with an exhaust of their own.
 const kitOutlets:Partial<Record<Family['body'],Record<string,readonly [x:number,y:number,z:number][]>>> = {
-  toscana:{gtr:[[-.172,.303,2.273],[-.075,.303,2.273],[.075,.303,2.273],[.172,.303,2.273]]}
+  toscana:{gtr:[[-.172,.303,2.273],[-.075,.303,2.273],[.075,.303,2.273],[.172,.303,2.273]]},
+  silberfuchs:{'26r':[[-.589,.309,2.06],[.589,.309,2.06]]}
 }
 // Some exports carry the parts of several versions, rims included. Their nodes name the
 // kit they belong to and the plain part they stand in for. Returns a function that

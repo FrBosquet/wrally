@@ -1,0 +1,25 @@
+{
+  "id": "silberfuchs-26t",
+  "name": "Silberfuchs 26T",
+  "description": "El mismo cupé con un bóxer turbo de seis cilindros. Empuja más y desde más abajo, y sigue siendo ligero, ágil y fácil de llevar.",
+  "engine": "b6t",
+  "exhaust": {"layout": "dual", "diameter": 100, "afterfire": 0.5},
+  "dashboard": "analog",
+  "dials": {"rpm": 8000, "redline": 7000, "speed": 280},
+  "gearbox": "sequential",
+  "gears": [3.0, 2.15, 1.65, 1.32, 1.09, 0.91],
+  "brakeBias": 0.6,
+  "brakeForce": 1.25,
+  "aero": {"downforce": 0.13, "frontShare": 0.45},
+  "balance": {
+    "asphalt": {"frontGrip": 1.13, "rearGrip": 1.23, "yawDamping": 0.95},
+    "gravel": {"frontGrip": 1.08, "rearGrip": 1.15, "yawDamping": 0.85}
+  },
+  "shiftTime": 0.1,
+  "assists": {"abs": true, "tractionControl": 0.45, "stabilityControl": 0.4, "brakeAssist": true},
+  "tyres": "sport",
+  "drive": "rwd",
+  "handling": {"wheelbase": 2.496, "track": 1.514, "wheelRadius": 0.316, "wheelInertia": 1.9, "steerRate": 7.5, "steerReturn": 16, "yawInertia": 1500},
+  "chassis": {"mass": 1270, "frontWeight": 0.52, "cgHeight": 0.44, "stiffness": 1.75, "damping": 1.6},
+  "look": {"paint": "verde-abeto", "rims": "#c3cad0", "kit": []}
+}

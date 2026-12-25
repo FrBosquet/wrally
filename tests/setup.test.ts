@@ -199,7 +199,10 @@ test('factory equipment is independent of surface',()=>{
     [true,.55,.45,true,.6,.19],
     [true,.35,.25,true,.595,.16],
     [true,.2,.12,false,.585,.08],
-    [true,.65,.55,true,.59,.13]
+    [true,.65,.55,true,.59,.13],
+    [true,.5,.45,true,.6,.11],
+    [true,.45,.4,true,.6,.1],
+    [true,.3,.25,true,.59,.08]
   ]
   for(const paved of [false,true]) {
     assert.deepEqual(models.map(model=>{
@@ -219,7 +222,7 @@ test('the Fjordal drives its rear wheels only and the 77S outruns the 77, the Im
     assert.ok(model.chassis.frontWeight<.5)
   }
   const time = (model:typeof base) => sprint(setupFor(model,true))
-  const rest = models.filter(model=>!/^(fjordal|shrike|toscana|bled)-/.test(model.id)).map(time)
+  const rest = models.filter(model=>!/^(fjordal|shrike|toscana|bled|silberfuchs)-/.test(model.id)).map(time)
   assert.ok(time(f77s)<time(f77)-.3 && time(f77)<Math.min(...rest))
 })
 
@@ -251,7 +254,7 @@ test('the Fjordal corners tighter and stops shorter than an Impero and does not 
 })
 
 test('an engine with its own rev limit shifts and cuts later, the others keep the baseline',()=>{
-  const limits:Record<string,number> = {'shrike-5.0':9000,'toscana-gt':9000,'toscana-gts':9500,'toscana-gtr':10000,'bled-v12':8000}
+  const limits:Record<string,number> = {'shrike-5.0':9000,'toscana-gt':9000,'toscana-gts':9500,'toscana-gtr':10000,'bled-v12':8000,'silberfuchs-26r':8000}
   for(const model of models) {
     const setup = setupFor(model,true), limit = limits[model.id] ?? gravel.redline
     assert.deepEqual([setup.redline,setup.shiftRpm],[limit,limit-600],model.id)
@@ -265,13 +268,13 @@ test('an engine with its own rev limit shifts and cuts later, the others keep th
   }
 })
 
-test('the Shrike runs up through seven gears, the Toscana through six, the Bled through eight and the others through the baseline five',()=>{
+test('the Shrike runs up through seven gears, the Toscana and the Silberfuchs through six, the Bled through eight and the others through the baseline five',()=>{
   for(const model of models) {
-    const setup = setupFor(model,true), own = model.id==='shrike-5.0' ? 7 : model.id==='bled-v12' ? 8 : model.id.startsWith('toscana-') ? 6 : 5
+    const setup = setupFor(model,true), own = model.id==='shrike-5.0' ? 7 : model.id==='bled-v12' ? 8 : /^(toscana|silberfuchs)-/.test(model.id) ? 6 : 5
     assert.equal(setup.gears.length,own,model.id)
     if(own===5) assert.deepEqual(setup.gears,gravel.gears,model.id)
   }
-  for(const [id,kmh] of [['shrike-5.0',250],['toscana-gt',220],['toscana-gts',240],['toscana-gtr',255]] as const) {
+  for(const [id,kmh] of [['shrike-5.0',250],['toscana-gt',220],['toscana-gts',240],['toscana-gtr',255],['silberfuchs-20t',190],['silberfuchs-26t',205],['silberfuchs-26r',220]] as const) {
     const setup = setupFor(defined(modelById(id)),true), c = stationary(), used = [0]
     for(let i=0;i<40/dt;i++) {
       drive(c,dt,1,0,setup)
@@ -348,6 +351,35 @@ test('the Bled pulls from low revs, stays calm on the throttle and keeps eighth 
   const c = drive(stationary(),60,1,0,setup)
   assert.equal(c.gear,6)
   assert.ok(speed(c)*3.6>225 && speed(c)*3.6<245)
+})
+
+test('each Silberfuchs is quicker and grips harder than the one below, and all are light, eager to turn and easy to hold',()=>{
+  const range = ['silberfuchs-20t','silberfuchs-26t','silberfuchs-26r'].map(id=>defined(modelById(id))), gt = defined(modelById('toscana-gt'))
+  const rising = (measure:(model:typeof base)=>number, gap:number)=>{
+    const [a,b,c] = range.map(measure)
+    assert.ok(b>a+gap && c>b+gap,`${a} ${b} ${c}`)
+  }
+  rising(model=>-sprint(setupFor(model,true)),.2)
+  rising(model=>{ const c = steadyCircle(setupFor(model,true),140,1); return speed(c)*c.turn/9.81 },.01)
+  // Time after turning in at 100 km/h until the car rotates at 0.4 rad/s.
+  const rolling = (setup:Setup,kmh:number)=>{
+    const v = kmh/3.6, omega = v/setup.wheelRadius
+    return {...stationary(),vz:-v,leftOmega:omega,rightOmega:omega,frontLeftOmega:omega,frontRightOmega:omega}
+  }
+  function response(model:typeof base) {
+    const setup = setupFor(model,true), c = rolling(setup,100)
+    for(let i=1;i<1/dt;i++) if(Math.abs(drive(c,dt,.25,1,setup).turn)>.4) return i*dt
+    return Infinity
+  }
+  for(const model of range) {
+    assert.ok(model.chassis.mass<gt.chassis.mass-250 && response(model)<response(gt),model.id)
+    // Full throttle and full lock never swing the tail beyond an easy catch.
+    const setup = setupFor(model,true)
+    for(const kmh of [35,50,80,140]) {
+      const c = rolling(setup,kmh)
+      for(let i=0;i<2.5/dt;i++) assert.ok(Math.abs(angle(drive(c,dt,1,1,setup)))<12,model.id+' '+kmh)
+    }
+  }
 })
 
 test('on mixed roads each wheel takes the balance of the surface under it',()=>{
