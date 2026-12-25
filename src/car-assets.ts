@@ -11,6 +11,8 @@ export const toscanaUrl = new URL('../cars/cta/2016 Toscana/models/model.glb',im
 export const bledUrl = new URL('../cars/bosquet/2021 Bled/models/model.glb',import.meta.url).href
 export const silberfuchsUrl = new URL('../cars/riedel/2020 Silberfuchs/models/model.glb',import.meta.url).href
 export const predatorUrl = new URL('../cars/orbis/2015 Predator/models/model.glb',import.meta.url).href
+export const st158Url = new URL('../cars/superturismo/1958 158/models/model.glb',import.meta.url).href
+export const alpesUrl = new URL('../cars/superturismo/1959 158 Tour des Alpes/models/model.glb',import.meta.url).href
 export type Bodies = Record<Family['body'],T.Group>
 
 // The Crusader export has both front doors in one node. Split the indexed
@@ -57,7 +59,9 @@ const outlets:Record<Exclude<Family['body'],'impero'>,readonly [x:number,y:numbe
   toscana:[[-.13,.304,2.25],[.13,.304,2.25]],
   bled:[[-.512,.296,2.31],[.512,.296,2.31],[-.413,.296,2.31],[.413,.296,2.31]],
   silberfuchs:[[-.63,.295,2.045],[.63,.295,2.045],[-.525,.295,2.067],[.525,.295,2.067]],
-  predator:[[-.1,.297,2.14],[.1,.297,2.14]]
+  predator:[[-.1,.297,2.14],[.1,.297,2.14]],
+  st158:[[-.376,.228,1.976],[.376,.228,1.976]],
+  alpes:[[-.376,.228,1.976],[.376,.228,1.976]]
 }
 // Pipe ends of the kits with an exhaust of their own.
 const kitOutlets:Partial<Record<Family['body'],Record<string,readonly [x:number,y:number,z:number][]>>> = {

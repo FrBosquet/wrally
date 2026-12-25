@@ -1,0 +1,24 @@
+{
+  "id": "st158-n58",
+  "name": "158",
+  "description": "El primer Superturismo: un cupé francés de acero, rematado a mano, con un seis en línea propio de 1,8 litros. Tres marchas largas, eje trasero rígido y frenos de tambor: pide anticiparse, frenar pronto y dejarlo correr.",
+  "engine": "st1812n",
+  "exhaust": {"layout": "dual", "diameter": 80, "afterfire": 0.1},
+  "dashboard": "analog",
+  "dials": {"rpm": 7000, "redline": 5500, "speed": 180},
+  "gearbox": "manual",
+  "gears": [1.97, 1.16, 0.76],
+  "brakeBias": 0.64,
+  "brakeForce": 0.7,
+  "aero": {"downforce": 0, "frontShare": 0.5},
+  "balance": {
+    "asphalt": {"frontGrip": 0.8, "rearGrip": 0.83, "yawDamping": 0.95},
+    "gravel": {"frontGrip": 0.95, "rearGrip": 1.01, "yawDamping": 1.08}
+  },
+  "shiftTime": 0.4,
+  "tyres": "road",
+  "drive": "rwd",
+  "handling": {"wheelbase": 2.385, "track": 1.31, "wheelRadius": 0.267, "wheelInertia": 1.1, "steerRate": 3.7, "steerReturn": 9, "yawInertia": 1480},
+  "chassis": {"mass": 1220, "frontWeight": 0.55, "cgHeight": 0.52, "stiffness": 0.7, "damping": 0.6},
+  "look": {"paint": "marfil-lario", "rims": "#c9ccce", "kit": []}
+}

@@ -1,0 +1,9 @@
+{
+ "materials": {
+  "front": "front_mask.png",
+  "fuel": "fuel_mask.png",
+  "rear": "rear_mask.png",
+  "side": "side_mask.png",
+  "top": "top_mask.png"
+ }
+}

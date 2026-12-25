@@ -2,7 +2,7 @@ import type { Car } from './drive.ts'
 import type { Drive } from './transmissions.ts'
 import { marks, needleAngle, revScale, speedScale, type Dials, type Scale } from './dials.ts'
 import { torquePercentages } from './readout.ts'
-import { createLever, gateFor } from './shifter.ts'
+import { createLever, gateFor, gatePath } from './shifter.ts'
 
 // SVG faces drawn once per range, with only the two needle transforms updated while driving.
 function gauge(label:string) {
@@ -90,7 +90,7 @@ const gearMarks = new Map(slots.map(([gear])=>{
 let lever = createLever(), gears = 0
 let engagedMark:Element|undefined
 
-// Draw the gate of a manual gearbox with five or six forward gears.
+// Draw the gate of a manual gearbox with three to six forward gears.
 export function fitShifter(count:number) {
   if(count===gears) return
   gears = count
@@ -100,6 +100,7 @@ export function fitShifter(count:number) {
     if(gate[gear]) place(mark,gate[gear])
     mark.toggleAttribute('hidden',!gate[gear])
   }
+  for(const slot of shifter.querySelectorAll('.gate')) slot.setAttribute('d',gatePath(gate))
   shifter.classList.toggle('six',count>5)
 }
 fitShifter(5)

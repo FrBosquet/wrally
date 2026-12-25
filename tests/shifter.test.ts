@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createLever, gate, gateFor, leverPath, sixSpeed } from '../src/shifter.ts'
+import { createLever, gate, gateFor, gatePath, leverPath, sixSpeed, threeSpeed } from '../src/shifter.ts'
 import { gearLabel } from '../src/readout.ts'
 import { models } from '../src/models.ts'
 import { dt, integrate, setupFor } from '../src/vehicle.ts'
@@ -33,7 +33,7 @@ test('the lever moves for exactly the shift time of each manual car',()=>{
       if(engaged) assert.deepEqual({x,y},slots[gearLabel(car)])
       else moving++
     }
-    assert.ok(shifts>=3,model.id)
+    assert.ok(shifts>=Math.min(3,setup.gears.length-1),model.id)
     assert.ok(Math.abs(moving*dt/shifts-setup.shiftTime)<=dt+1e-9,model.id)
   }
 })
@@ -50,6 +50,19 @@ test('a sixth gear pushes reverse out to a channel of its own beside first',()=>
   assert.ok(lever('1',0,.2,1).engaged)
   assert.deepEqual(lever('R',0,.2,2),{...sixSpeed['1'],engaged:false})
   assert.deepEqual(lever('R',0,.2,3),{...sixSpeed.R,engaged:true})
+})
+
+test('the gate has a slot for each gear and no more, and three gears sit in two columns',()=>{
+  for(const count of [3,4,5,6]) {
+    const slots = gateFor(count)
+    assert.deepEqual(Object.keys(slots).sort(),['N','R',...Array.from({length:count},(_,i)=>String(i+1))].sort())
+    assert.equal(new Set(Object.values(slots).map(({x,y})=>x+','+y)).size,count+2)
+  }
+  assert.ok(threeSpeed.R.x===threeSpeed['1'].x && threeSpeed.R.y<0 && threeSpeed['1'].y>0)
+  assert.equal(gatePath(gate),'M-28 -30V30M0 -30V30M28 -30V30M-28 0H28')
+  assert.equal(gatePath(gateFor(4)),'M-28 -30V30M0 -30V30M28 0V30M-28 0H28')
+  assert.equal(gatePath(threeSpeed),'M-14 -30V30M14 -30V30M-14 0H14')
+  assert.equal(gatePath(sixSpeed),'M-56 -30V0M-28 -30V30M0 -30V30M28 -30V30M-56 0H28')
 })
 
 test('reverse has no simulated shift, so the lever takes the shift time by the clock',()=>{

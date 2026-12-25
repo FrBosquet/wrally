@@ -1,0 +1,24 @@
+{
+  "id": "alpes-r59",
+  "name": "158 Tour des Alpes",
+  "description": "El 158 preparado para los rallies alpinos de 1959: tres carburadores dobles, árbol de levas de carreras, escape libre y cuatro marchas cortas. Más ligero, firme y ruidoso, y sin ninguna ayuda.",
+  "engine": "st1812r",
+  "exhaust": {"layout": "dual", "diameter": 95, "afterfire": 0.6},
+  "dashboard": "analog",
+  "dials": {"rpm": 8000, "redline": 6500, "speed": 180},
+  "gearbox": "manual",
+  "gears": [2.4, 1.65, 1.22, 0.93],
+  "brakeBias": 0.6,
+  "brakeForce": 0.88,
+  "aero": {"downforce": 0, "frontShare": 0.5},
+  "balance": {
+    "asphalt": {"frontGrip": 0.94, "rearGrip": 0.99, "yawDamping": 0.95},
+    "gravel": {"frontGrip": 0.96, "rearGrip": 1.04, "yawDamping": 1.02}
+  },
+  "shiftTime": 0.28,
+  "tyres": "dirt",
+  "drive": "rwd",
+  "handling": {"wheelbase": 2.385, "track": 1.31, "wheelRadius": 0.267, "wheelInertia": 1.1, "steerRate": 4.4, "steerReturn": 11, "yawInertia": 1360},
+  "chassis": {"mass": 1130, "frontWeight": 0.52, "cgHeight": 0.5, "stiffness": 1.05, "damping": 1.15},
+  "look": {"paint": "marfil-lario", "rims": "#e6dfcb", "kit": []}
+}

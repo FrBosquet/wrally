@@ -605,7 +605,7 @@ export function createMix(ctx:BaseAudioContext,wheelGrass:Simulation['wheelGrass
       p.get('redline')!.value = redline
       p.get('boxer')!.value = spec.boxer ? 1 : 0
       set(airbox.frequency,280+620*rev,.05)
-      set(inductionLevel.gain,(.04+.3*load*(.3+.7*rev))*(1+.7*Math.max(0,-behind)),.03)
+      set(inductionLevel.gain,(spec.intake ?? 1)*(.04+.3*load*(.3+.7*rev))*(1+.7*Math.max(0,-behind)),.03)
       set(tailpipe.frequency,(750+rev*2800+load*1700)*tone*(.75+.25*rear))
       set(soften.gain,-5+10*rev*rev,.05)
       set(scream.frequency,1400+1900*rev,.04)

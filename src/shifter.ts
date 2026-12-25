@@ -10,7 +10,20 @@ export const gate:Gate = {
 }
 // A sixth gear takes the slot of reverse, which moves to a channel of its own beside first.
 export const sixSpeed:Gate = {...gate, 6:gate.R, R:{x:-2*column,y:-throwLength}}
-export const gateFor = (gears:number)=>gears>5 ? sixSpeed : gate
+const {5:_,...fourSpeed} = gate
+// Three gears need two columns, with reverse above first.
+export const threeSpeed:Gate = {
+  R:{x:-column/2,y:-throwLength}, 1:{x:-column/2,y:throwLength}, N:{x:0,y:0},
+  2:{x:column/2,y:-throwLength}, 3:{x:column/2,y:throwLength}
+}
+export const gateFor = (gears:number):Gate=>gears>5 ? sixSpeed : gears===5 ? gate : gears===4 ? fourSpeed : threeSpeed
+
+// SVG path of the slots and the neutral channel that joins them.
+export function gatePath(slots:Gate) {
+  const columns = [...new Set(Object.entries(slots).flatMap(([gear,{x}])=>gear==='N' ? [] : [x]))].sort((a,b)=>a-b)
+  const ends = (x:number)=>[0,...Object.entries(slots).flatMap(([gear,slot])=>gear!=='N' && slot.x===x ? [slot.y] : [])]
+  return columns.map(x=>`M${x} ${Math.min(...ends(x))}V${Math.max(...ends(x))}`).join('')+`M${columns[0]} 0H${columns.at(-1)}`
+}
 
 // Out of one slot, along the neutral channel and into the other, at a fraction
 // of the shift from 0 to 1. The lever starts and stops smoothly.

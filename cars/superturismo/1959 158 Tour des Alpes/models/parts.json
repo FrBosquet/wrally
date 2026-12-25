@@ -1,0 +1,22 @@
+{
+ "Body": 1930,
+ "Bumper_F": 756,
+ "Bumper_R": 252,
+ "Chassis": 212,
+ "Door_FL": 279,
+ "Door_FR": 279,
+ "Engine": 24,
+ "Exhaust": 144,
+ "Glass": 212,
+ "Headlight": 448,
+ "Hood": 196,
+ "Interior": 224,
+ "Seat": 80,
+ "Shock": 32,
+ "Tailgate": 218,
+ "Taillight": 432,
+ "Wheel_FL": 320,
+ "Wheel_FR": 320,
+ "Wheel_RL": 320,
+ "Wheel_RR": 320
+}

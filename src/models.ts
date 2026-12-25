@@ -18,6 +18,8 @@ import silberfuchs26t from '../cars/riedel/2020 Silberfuchs/specs/silberfuchs-26
 import silberfuchs26r from '../cars/riedel/2020 Silberfuchs/specs/silberfuchs-26r.json' with { type: 'json' }
 import predator from '../cars/orbis/2015 Predator/specs/predator-v8.json' with { type: 'json' }
 import bled from '../cars/bosquet/2021 Bled/specs/bled-v12.json' with { type: 'json' }
+import st158 from '../cars/superturismo/1958 158/specs/st158-n58.json' with { type: 'json' }
+import alpes from '../cars/superturismo/1959 158 Tour des Alpes/specs/alpes-r59.json' with { type: 'json' }
 import imperoPaints from '../cars/rubens/1986 Impero/specs/paints.json' with { type: 'json' }
 import crusaderPaints from '../cars/rubens/2010 Crusader/specs/paints.json' with { type: 'json' }
 import scolaPaints from '../cars/andretti/2022 Scola/specs/paints.json' with { type: 'json' }
@@ -27,6 +29,8 @@ import toscanaPaints from '../cars/cta/2016 Toscana/specs/paints.json' with { ty
 import silberfuchsPaints from '../cars/riedel/2020 Silberfuchs/specs/paints.json' with { type: 'json' }
 import predatorPaints from '../cars/orbis/2015 Predator/specs/paints.json' with { type: 'json' }
 import bledPaints from '../cars/bosquet/2021 Bled/specs/paints.json' with { type: 'json' }
+import st158Paints from '../cars/superturismo/1958 158/specs/paints.json' with { type: 'json' }
+import alpesPaints from '../cars/superturismo/1959 158 Tour des Alpes/specs/paints.json' with { type: 'json' }
 import { baseDials, type Dials } from './dials.ts'
 import { finishes, type Paint } from './paint.ts'
 
@@ -305,10 +309,12 @@ export const models = parseModels([
   ['silberfuchs-20t.json',silberfuchs20t],
   ['silberfuchs-26t.json',silberfuchs26t],
   ['silberfuchs-26r.json',silberfuchs26r],
-  ['predator-v8.json',predator]
+  ['predator-v8.json',predator],
+  ['st158-n58.json',st158],
+  ['alpes-r59.json',alpes]
 ])
 
-export type Family = {body:'impero'|'crusader'|'scola'|'fjordal'|'shrike'|'toscana'|'bled'|'silberfuchs'|'predator',name:string,year:number,versions:readonly CarModel[],paints:readonly Paint[]}
+export type Family = {body:'impero'|'crusader'|'scola'|'fjordal'|'shrike'|'toscana'|'bled'|'silberfuchs'|'predator'|'st158'|'alpes',name:string,year:number,versions:readonly CarModel[],paints:readonly Paint[]}
 type Brand = {name:string,country:string,logo:string,cars:readonly Family[]}
 export const brands:readonly Brand[] = [{
   name:'Rubens', country:'Reino Unido', logo:new URL('../brands/rubens/logo.webp',import.meta.url).href,
@@ -337,6 +343,12 @@ export const brands:readonly Brand[] = [{
 },{
   name:'Orbis', country:'Países Bajos', logo:new URL('../brands/orbis/logo.webp',import.meta.url).href,
   cars:[{body:'predator',name:'Predator',year:2015,versions:models.filter(m=>m.id.startsWith('predator-')),paints:parsePaints(predatorPaints,'Predator')}]
+},{
+  name:'Superturismo', country:'Francia', logo:new URL('../brands/superturismo/logo.webp',import.meta.url).href,
+  cars:[
+    {body:'st158',name:'158',year:1958,versions:models.filter(m=>m.id.startsWith('st158-')),paints:parsePaints(st158Paints,'158')},
+    {body:'alpes',name:'158 Tour des Alpes',year:1959,versions:models.filter(m=>m.id.startsWith('alpes-')),paints:parsePaints(alpesPaints,'158 Tour des Alpes')}
+  ]
 }]
 export function familyOf(model:CarModel) {
   return brands.flatMap(brand=>brand.cars).find(car=>car.versions.includes(model))!

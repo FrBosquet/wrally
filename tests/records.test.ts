@@ -10,7 +10,7 @@ const date = '2026-12-18T10:00:00.000Z'
 test('records are keyed by surface and model',()=>{
   assert.equal(recordKey('gravel','impero-2.0'),'gravel/impero-2.0')
   assert.equal(recordKey('asphalt','impero-rs'),'asphalt/impero-rs')
-  assert.equal(recordKeys.length,32)
+  assert.equal(recordKeys.length,36)
   assert.ok(recordKeys.includes('asphalt/crusader-rpv'))
   assert.ok(recordKeys.includes('gravel/crusader-rpv'))
   assert.ok(recordKeys.includes('asphalt/impero-2.8'))

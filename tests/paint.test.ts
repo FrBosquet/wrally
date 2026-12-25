@@ -7,19 +7,20 @@ import type {WebGLProgramParametersWithUniforms,WebGLRenderer} from 'three'
 import {brands,familyOf,modelById,models,paintOf,paintsOf,parsePaints} from '../src/models.ts'
 import {paintRig,surfaces} from '../src/paint.ts'
 import {imperoUrl} from '../src/impero.ts'
-import {bledUrl,crusaderUrl,fjordalUrl,predatorUrl,scolaUrl,shrikeUrl,silberfuchsUrl,toscanaUrl} from '../src/car-assets.ts'
+import {alpesUrl,bledUrl,crusaderUrl,fjordalUrl,predatorUrl,scolaUrl,shrikeUrl,silberfuchsUrl,st158Url,toscanaUrl} from '../src/car-assets.ts'
 import * as assets from '../src/car-assets.ts'
 import {defined,stub} from './helpers.ts'
 
 type Marked = {name:string,extras?:{paint?:number[]},pbrMetallicRoughness:{metallicRoughnessTexture?:{index:number}}}
 
-test('every model comes in a choice of its car\'s paints and starts with one of them',()=>{
+test('every model comes in its car\'s paints and starts with one of them',()=>{
   for(const {name,paints} of brands.flatMap(brand=>brand.cars)) {
     assert.equal(new Set(paints.map(paint=>paint.color)).size,paints.length,name+' repeats a colour')
   }
   for(const model of models) {
     const own = paintsOf(model).map(paint=>paint.id)
-    assert.ok(own.length>1 && own.includes(model.look.paint),model.id)
+    // The Tour des Alpes was only entered in ivory. The other cars offer a choice.
+    assert.ok(own.length>(model.id==='alpes-r59' ? 0 : 1) && own.includes(model.look.paint),model.id)
     // An id missing from paints.json would vanish from the garage without a word.
     assert.equal(own.length,model.look.paints?.length ?? familyOf(model).paints.length,model.id)
     assert.equal(paintOf(model).id,model.look.paint)
@@ -68,7 +69,8 @@ test('every export marks its paint and keeps a mask where trim shares the textur
   const mixed = {[imperoUrl]:['DoorPaint'],[crusaderUrl]:['FrontPaint','RearPaint','valance'],
     [scolaUrl]:['front','rear','side'],[fjordalUrl]:['front','rear','side','top'],[shrikeUrl]:['front','rear','side','top'],
     [toscanaUrl]:['front','rear','side','top'],[bledUrl]:['front','rear','side'],
-    [silberfuchsUrl]:['front','rear','side','front_26r','rear_26r','side_26r'],[predatorUrl]:['front','rear','side','top']}
+    [silberfuchsUrl]:['front','rear','side','front_26r','rear_26r','side_26r'],[predatorUrl]:['front','rear','side','top'],
+    [st158Url]:['front','rear','side'],[alpesUrl]:['front','rear','side','side_r']}
   for(const [url,names] of Object.entries(mixed)) {
     const bytes = readFileSync(new URL(url))
     const {materials} = JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12))) as {materials:Marked[]}
@@ -107,7 +109,7 @@ const lowestBlue = (png:Buffer)=>{
 
 test('the door seams of every car are open gaps that never shine',()=>{
   // The Impero is not in this list: its seams are strips of a dull black material, with no paint on them.
-  const doors = {[crusaderUrl]:'Flank',[scolaUrl]:'side',[fjordalUrl]:'side',[shrikeUrl]:'side',[toscanaUrl]:'side',[bledUrl]:'side',[silberfuchsUrl]:'side',[predatorUrl]:'side'}
+  const doors = {[crusaderUrl]:'Flank',[scolaUrl]:'side',[fjordalUrl]:'side',[shrikeUrl]:'side',[toscanaUrl]:'side',[bledUrl]:'side',[silberfuchsUrl]:'side',[predatorUrl]:'side',[st158Url]:'side',[alpesUrl]:'side_r'}
   assert.deepEqual(new Set(Object.keys(doors)),new Set(Object.values(assets).filter(url=>typeof url==='string' && url.endsWith('.glb'))))
   for(const [url,name] of Object.entries(doors)) {
     const bytes = readFileSync(new URL(url)), end = 20+bytes.readUInt32LE(12)

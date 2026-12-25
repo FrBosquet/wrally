@@ -1,4 +1,5 @@
-- 2026-12-25 Add the Orbis Predator with a 720 CV twin-turbo V8, a seven-speed sequential gearbox, a rising wing and a violet, black or carbon body
+- 2026-12-25 Add the 1958 Superturismo 158 and the 1959 158 Tour des Alpes with carburetted straight sixes, three and four-speed manual gates and a rally kit
+- 2026-12-25 `205b0f2` Add the Orbis Predator with a 720 CV twin-turbo V8, a seven-speed sequential gearbox, a rising wing and a violet, black or carbon body
 - 2026-12-25 `432a130` Stop the panel seams of every car from reflecting light, add a carbon paint finish and extend the car asset and model tools with saloons, version kits, trims, lamps and decals
 - 2026-12-25 `dce1cf9` Restore the player announcements dropped from FEATURES.md by the Bosquet Bled commit
 - 2026-12-25 `e4e906d` Add the Riedel Silberfuchs 20T, 26T and 26R with turbo boxer engines and sound, six-speed sequential gearboxes and a 26R body kit

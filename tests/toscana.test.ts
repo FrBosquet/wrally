@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Group} from 'three'
-import {bledUrl,fjordalUrl,kitRig,outfit,predatorUrl,scolaUrl,shrikeUrl,silberfuchsUrl,toscanaUrl} from '../src/car-assets.ts'
+import {alpesUrl,bledUrl,fjordalUrl,kitRig,outfit,predatorUrl,scolaUrl,shrikeUrl,silberfuchsUrl,st158Url,toscanaUrl} from '../src/car-assets.ts'
 import {heading,sample,speed,start,step} from '../src/drive.ts'
 import {familyOf,modelById,models,paintOf} from '../src/models.ts'
 import {dt,setupFor} from '../src/vehicle.ts'
@@ -38,7 +38,7 @@ function shown(model:Group) {
   })
   return {names,triangles}
 }
-const exports:Record<string,string> = {scola:scolaUrl,fjordal:fjordalUrl,shrike:shrikeUrl,toscana:toscanaUrl,bled:bledUrl,silberfuchs:silberfuchsUrl,predator:predatorUrl}
+const exports:Record<string,string> = {scola:scolaUrl,fjordal:fjordalUrl,shrike:shrikeUrl,toscana:toscanaUrl,bled:bledUrl,silberfuchs:silberfuchsUrl,predator:predatorUrl,st158:st158Url,alpes:alpesUrl}
 
 test('every kit named in a spec is in its model, and every kit in a model has a version',()=>{
   for(const [body,url] of Object.entries(exports)) {
@@ -122,8 +122,8 @@ test('the Silberfuchs 26R brings its own bumpers, outlet and wing, and one round
 
 const turnBetween = (from:number,to:number)=>Math.atan2(Math.sin(to-from),Math.cos(to-from))
 
-test('on half throttle every Toscana, the Bled, every Silberfuchs and the Predator follow the gravel coast road for a minute without spinning',()=>{
-  for(const id of ['toscana-gt','toscana-gts','toscana-gtr','bled-v12','silberfuchs-20t','silberfuchs-26t','silberfuchs-26r','predator-v8']) {
+test('on half throttle every Toscana, the Bled, every Silberfuchs, the Predator and both 158s follow the gravel coast road for a minute without spinning',()=>{
+  for(const id of ['toscana-gt','toscana-gts','toscana-gtr','bled-v12','silberfuchs-20t','silberfuchs-26t','silberfuchs-26r','predator-v8','st158-n58','alpes-r59']) {
     const setup = setupFor(defined(modelById(id)),false), car = start()
     let most = 0, metres = 0
     for(let i=0;i<60/dt;i++) {
@@ -140,6 +140,7 @@ test('on half throttle every Toscana, the Bled, every Silberfuchs and the Predat
       if(speed(car)>4) most = Math.max(most,Math.abs(Math.atan2(car.vx*k+car.vz*s,car.vx*s-car.vz*k)))
       metres += speed(car)*dt
     }
-    assert.ok(most<45*Math.PI/180 && metres>900,`${id} ${most} ${metres}`)
+    // Half the throttle of 93 or 120 CV covers less road.
+    assert.ok(most<45*Math.PI/180 && metres>(/^(st158|alpes)-/.test(id) ? 800 : 900),`${id} ${most} ${metres}`)
   }
 })

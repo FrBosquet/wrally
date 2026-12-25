@@ -12,7 +12,8 @@ test('full-load charts use the drivetrain curve and metric horsepower',()=>{
     [engines.v10,490,550],[engines.v10s,530,640],[engines.v10r,545,708],
     [engines.v12,610,590],
     [engines.b4t,370,280],[engines.b6t,430,340],[engines.b6ts,500,420],
-    [engines.v8tt,735,720]] as const) {
+    [engines.v8tt,735,720],
+    [engines.st1812n,150,93],[engines.st1812r,162,120]] as const) {
     const data = curve(engine)
     assert.equal(data.torque,nm)
     assert.equal(data.power,cv)
