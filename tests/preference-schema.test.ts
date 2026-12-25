@@ -33,7 +33,7 @@ test('version 1 engines map to the Impero that uses them',()=>{
     assert.ok(loaded && !('pipes' in loaded),'the model sets the exhaust')
   }
   // An unknown engine falls back to the default model.
-  assert.deepEqual(readPreferences({version:1, engine:'v12', pipes:{v12:{layout:'dual',diameter:100}}}),defaultPreferences)
+  assert.deepEqual(readPreferences({version:1, engine:'w16', pipes:{w16:{layout:'dual',diameter:100}}}),defaultPreferences)
 })
 
 test('version 2 loads without its dashboard and exhaust choices, which now come from the model',()=>{

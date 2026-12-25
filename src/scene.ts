@@ -5,7 +5,7 @@ import { axleCentre, imperoUrl, rigCar } from './impero.ts'
 import * as T from 'three'
 import type { GhostPose } from './ghost.ts'
 import { forwardSpeed } from './frame.ts'
-import { crusaderUrl, fjordalUrl, scolaUrl, shrikeUrl, toscanaUrl, doorControl, outfit, type Bodies } from './car-assets.ts'
+import { bledUrl, crusaderUrl, fjordalUrl, scolaUrl, shrikeUrl, toscanaUrl, doorControl, outfit, type Bodies } from './car-assets.ts'
 import { brands, familyOf, type CarModel, type Family } from './models.ts'
 import type { Paint } from './paint.ts'
 import { gravel } from './vehicle.ts'
@@ -13,15 +13,15 @@ import { gravel } from './vehicle.ts'
 export const scene = new T.Scene()
 let world:World
 const loader = new GLTFLoader()
-const [impero,crusader,scola,fjordal,shrike,toscana] = await Promise.all([
+const [impero,crusader,scola,fjordal,shrike,toscana,bled] = await Promise.all([
   loader.loadAsync(imperoUrl),loader.loadAsync(crusaderUrl),loader.loadAsync(scolaUrl),loader.loadAsync(fjordalUrl),
-  loader.loadAsync(shrikeUrl),loader.loadAsync(toscanaUrl)
+  loader.loadAsync(shrikeUrl),loader.loadAsync(toscanaUrl),loader.loadAsync(bledUrl)
 ])
 export function setWorld(selected:World) {
   world = selected
   ghostView = world.simulation.start()
 }
-export const displayCars:Bodies = {impero:impero.scene,crusader:crusader.scene,scola:scola.scene,fjordal:fjordal.scene,shrike:shrike.scene,toscana:toscana.scene}
+export const displayCars:Bodies = {impero:impero.scene,crusader:crusader.scene,scola:scola.scene,fjordal:fjordal.scene,shrike:shrike.scene,toscana:toscana.scene,bled:bled.scene}
 export const body = new T.Group(), ghost = new T.Group()
 scene.add(body,ghost)
 const ghostOpacity = .42

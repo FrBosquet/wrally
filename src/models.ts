@@ -13,12 +13,14 @@ import shrike from '../cars/alder/2020 Shrike/specs/shrike-5.0.json' with { type
 import toscanaGt from '../cars/cta/2016 Toscana/specs/toscana-gt.json' with { type: 'json' }
 import toscanaGts from '../cars/cta/2016 Toscana/specs/toscana-gts.json' with { type: 'json' }
 import toscanaGtr from '../cars/cta/2016 Toscana/specs/toscana-gtr.json' with { type: 'json' }
+import bled from '../cars/bosquet/2021 Bled/specs/bled-v12.json' with { type: 'json' }
 import imperoPaints from '../cars/rubens/1986 Impero/specs/paints.json' with { type: 'json' }
 import crusaderPaints from '../cars/rubens/2010 Crusader/specs/paints.json' with { type: 'json' }
 import scolaPaints from '../cars/andretti/2022 Scola/specs/paints.json' with { type: 'json' }
 import fjordalPaints from '../cars/fjordal/2026 77/specs/paints.json' with { type: 'json' }
 import shrikePaints from '../cars/alder/2020 Shrike/specs/paints.json' with { type: 'json' }
 import toscanaPaints from '../cars/cta/2016 Toscana/specs/paints.json' with { type: 'json' }
+import bledPaints from '../cars/bosquet/2021 Bled/specs/paints.json' with { type: 'json' }
 import { baseDials, type Dials } from './dials.ts'
 import { finishes, type Paint } from './paint.ts'
 
@@ -292,10 +294,11 @@ export const models = parseModels([
   ['shrike-5.0.json',shrike],
   ['toscana-gt.json',toscanaGt],
   ['toscana-gts.json',toscanaGts],
-  ['toscana-gtr.json',toscanaGtr]
+  ['toscana-gtr.json',toscanaGtr],
+  ['bled-v12.json',bled]
 ])
 
-export type Family = {body:'impero'|'crusader'|'scola'|'fjordal'|'shrike'|'toscana',name:string,year:number,versions:readonly CarModel[],paints:readonly Paint[]}
+export type Family = {body:'impero'|'crusader'|'scola'|'fjordal'|'shrike'|'toscana'|'bled',name:string,year:number,versions:readonly CarModel[],paints:readonly Paint[]}
 type Brand = {name:string,country:string,logo:string,cars:readonly Family[]}
 export const brands:readonly Brand[] = [{
   name:'Rubens', country:'Reino Unido', logo:new URL('../brands/rubens/logo.webp',import.meta.url).href,
@@ -315,6 +318,9 @@ export const brands:readonly Brand[] = [{
 },{
   name:'CTA', country:'España', logo:new URL('../brands/cta/logo.webp',import.meta.url).href,
   cars:[{body:'toscana',name:'Toscana',year:2016,versions:models.filter(m=>m.id.startsWith('toscana-')),paints:parsePaints(toscanaPaints,'Toscana')}]
+},{
+  name:'Bosquet', country:'España', logo:new URL('../brands/bosquet/logo.webp',import.meta.url).href,
+  cars:[{body:'bled',name:'Bled',year:2021,versions:models.filter(m=>m.id.startsWith('bled-')),paints:parsePaints(bledPaints,'Bled')}]
 }]
 export function familyOf(model:CarModel) {
   return brands.flatMap(brand=>brand.cars).find(car=>car.versions.includes(model))!

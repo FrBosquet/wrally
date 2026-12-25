@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {dt,gravel,asphalt,integrate,setupFor,stationary,type Setup} from '../src/vehicle.ts'
+import {torqueAt} from '../src/engines.ts'
 import {modelById,models} from '../src/models.ts'
 import {defined} from './helpers.ts'
 
@@ -197,7 +198,8 @@ test('factory equipment is independent of surface',()=>{
     [true,.15,.15,true,.57,.07],
     [true,.55,.45,true,.6,.19],
     [true,.35,.25,true,.595,.16],
-    [true,.2,.12,false,.585,.08]
+    [true,.2,.12,false,.585,.08],
+    [true,.65,.55,true,.59,.13]
   ]
   for(const paved of [false,true]) {
     assert.deepEqual(models.map(model=>{
@@ -217,7 +219,7 @@ test('the Fjordal drives its rear wheels only and the 77S outruns the 77, the Im
     assert.ok(model.chassis.frontWeight<.5)
   }
   const time = (model:typeof base) => sprint(setupFor(model,true))
-  const rest = models.filter(model=>!/^(fjordal|shrike|toscana)-/.test(model.id)).map(time)
+  const rest = models.filter(model=>!/^(fjordal|shrike|toscana|bled)-/.test(model.id)).map(time)
   assert.ok(time(f77s)<time(f77)-.3 && time(f77)<Math.min(...rest))
 })
 
@@ -249,7 +251,7 @@ test('the Fjordal corners tighter and stops shorter than an Impero and does not 
 })
 
 test('an engine with its own rev limit shifts and cuts later, the others keep the baseline',()=>{
-  const limits:Record<string,number> = {'shrike-5.0':9000,'toscana-gt':9000,'toscana-gts':9500,'toscana-gtr':10000}
+  const limits:Record<string,number> = {'shrike-5.0':9000,'toscana-gt':9000,'toscana-gts':9500,'toscana-gtr':10000,'bled-v12':8000}
   for(const model of models) {
     const setup = setupFor(model,true), limit = limits[model.id] ?? gravel.redline
     assert.deepEqual([setup.redline,setup.shiftRpm],[limit,limit-600],model.id)
@@ -263,9 +265,9 @@ test('an engine with its own rev limit shifts and cuts later, the others keep th
   }
 })
 
-test('the Shrike runs up through seven gears, the Toscana through six and the others through the baseline five',()=>{
+test('the Shrike runs up through seven gears, the Toscana through six, the Bled through eight and the others through the baseline five',()=>{
   for(const model of models) {
-    const setup = setupFor(model,true), own = model.id==='shrike-5.0' ? 7 : model.id.startsWith('toscana-') ? 6 : 5
+    const setup = setupFor(model,true), own = model.id==='shrike-5.0' ? 7 : model.id==='bled-v12' ? 8 : model.id.startsWith('toscana-') ? 6 : 5
     assert.equal(setup.gears.length,own,model.id)
     if(own===5) assert.deepEqual(setup.gears,gravel.gears,model.id)
   }
@@ -329,6 +331,23 @@ test('each Toscana is quicker, livelier in slow bends and stickier at speed than
   rising(model=>slide(model,35),5)
   assert.ok(slide(gt,35)<15)
   for(const model of [gt,gts,gtr]) for(const kmh of [50,80,140]) assert.ok(slide(model,kmh)<12,model.id+' '+kmh)
+})
+
+test('the Bled pulls from low revs, stays calm on the throttle and keeps eighth gear for cruising',()=>{
+  const [bled,gt,gts] = ['bled-v12','toscana-gt','toscana-gts'].map(id=>defined(modelById(id)))
+  // More torque than the V10 all the way up to 6,000 rpm, from a heavier car, sprung between the Toscana GT and GTS.
+  for(let rpm=1500;rpm<=6000;rpm+=500) assert.ok(torqueAt(rpm,setupFor(bled,true),0)>torqueAt(rpm,setupFor(gt,true),0)*1.1,String(rpm))
+  assert.ok(bled.chassis.mass>gt.chassis.mass && bled.chassis.frontWeight<.5)
+  assert.ok(bled.chassis.stiffness>gt.chassis.stiffness && bled.chassis.stiffness<gts.chassis.stiffness)
+  const setup = setupFor(bled,true)
+  for(const kmh of [35,50,80,140]) {
+    const v = kmh/3.6, omega = v/setup.wheelRadius
+    const c = {...stationary(),vz:-v,leftOmega:omega,rightOmega:omega,frontLeftOmega:omega,frontRightOmega:omega}
+    for(let i=0;i<2.5/dt;i++) assert.ok(Math.abs(angle(drive(c,dt,1,1,setup)))<9,String(kmh))
+  }
+  const c = drive(stationary(),60,1,0,setup)
+  assert.equal(c.gear,6)
+  assert.ok(speed(c)*3.6>225 && speed(c)*3.6<245)
 })
 
 test('on mixed roads each wheel takes the balance of the surface under it',()=>{

@@ -1,4 +1,5 @@
-- 2026-12-25 Start La Cantera at a service tent, add yards and mouse outlines to buildings with something to do, and hold conversations in a side panel with history
+- 2026-12-25 Add the Bosquet Bled with a 6.0 V12, an eight-speed automatic, its own engine sound and four exhaust outlets
+- 2026-12-25 `134e8b4` Start La Cantera at a service tent, add yards and mouse outlines to buildings with something to do, and hold conversations in a side panel with history
 - 2026-12-24 `4eedcf4` Add the CTA Toscana GT, GTS and GTR with V10 engines, per-version body kits, six-speed manual gate and configurable analog dials
 - 2026-12-24 `68ecb72` Export every building interior with one command and register rooms in src/rooms
 - 2026-12-24 `20fa458` Add the Alder Shrike with a 9,000 rpm V8, a seven-speed sequential gearbox and per-car aerodynamics, and extend the car model tool with roof doors

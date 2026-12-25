@@ -608,7 +608,7 @@ export function createMix(ctx:BaseAudioContext,wheelGrass:Simulation['wheelGrass
       set(tailpipe.frequency,(750+rev*2800+load*1700)*tone*(.75+.25*rear))
       set(soften.gain,-5+10*rev*rev,.05)
       set(scream.frequency,1400+1900*rev,.04)
-      set(screamLevel.gain,(spec.cylinders===10 ? 1.2 : spec.cylinders>4 ? .8 : 2.2)*rev**2*(.35+.65*load)*rear,.04)
+      set(screamLevel.gain,(spec.cylinders>=10 ? 1.2 : spec.cylinders>4 ? .8 : 2.2)*rev**2*(.35+.65*load)*rear,.04)
     }
     set(facing.gain,.7+.3*rear,.08)
     // Mirror the outlet side when the camera looks back at the car.

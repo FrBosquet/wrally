@@ -8,6 +8,7 @@ export const scolaUrl = new URL('../cars/andretti/2022 Scola/models/model.glb',i
 export const fjordalUrl = new URL('../cars/fjordal/2026 77/models/model.glb',import.meta.url).href
 export const shrikeUrl = new URL('../cars/alder/2020 Shrike/models/model.glb',import.meta.url).href
 export const toscanaUrl = new URL('../cars/cta/2016 Toscana/models/model.glb',import.meta.url).href
+export const bledUrl = new URL('../cars/bosquet/2021 Bled/models/model.glb',import.meta.url).href
 export type Bodies = Record<Family['body'],T.Group>
 
 // The Crusader export has both front doors in one node. Split the indexed
@@ -51,7 +52,8 @@ const outlets:Record<Exclude<Family['body'],'impero'>,readonly [x:number,y:numbe
   scola:[[-.36,.16,2.05]],
   fjordal:[[-.368,.31,2.15],[.368,.31,2.15]],
   shrike:[[-.077,.243,2.125],[.077,.243,2.125]],
-  toscana:[[-.13,.304,2.25],[.13,.304,2.25]]
+  toscana:[[-.13,.304,2.25],[.13,.304,2.25]],
+  bled:[[-.512,.296,2.31],[.512,.296,2.31],[-.413,.296,2.31],[.413,.296,2.31]]
 }
 // Pipe ends of the kits with an exhaust of their own.
 const kitOutlets:Partial<Record<Family['body'],Record<string,readonly [x:number,y:number,z:number][]>>> = {

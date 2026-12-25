@@ -36,13 +36,14 @@ test('each version uses its engine and the 2.0 is the default',()=>{
     ['Shrike 5.0',engines.v8],
     ['Toscana GT',engines.v10],
     ['Toscana GTS',engines.v10s],
-    ['Toscana GTR',engines.v10r]
+    ['Toscana GTR',engines.v10r],
+    ['Bled V12',engines.v12]
   ])
   assert.equal(defaultModel.id,'impero-2.0')
   for(const model of models) assert.ok(model.description.length>20,model.id+' has a garage description')
 })
 
-test('only the Crusader has white analog dials, the 2.0, the 2.8 and the Toscana GT and GTS have dark ones and the rest are digital',()=>{
+test('only the Crusader has white analog dials, the 2.0, the 2.8, the Toscana GT and GTS and the Bled have dark ones and the rest are digital',()=>{
   assert.deepEqual(models.map(model => [model.id,model.dashboard]),[
     ['impero-2.0','analog'],
     ['impero-2.8','analog'],
@@ -54,13 +55,14 @@ test('only the Crusader has white analog dials, the 2.0, the 2.8 and the Toscana
     ['shrike-5.0','digital'],
     ['toscana-gt','analog'],
     ['toscana-gts','analog'],
-    ['toscana-gtr','digital']
+    ['toscana-gtr','digital'],
+    ['bled-v12','analog']
   ])
 })
 
 test('only the Crusader RPV opts into the wheel torque meter',()=>{
   assert.deepEqual(models.filter(model=>model.torqueMeter).map(model=>model.id),['crusader-rpv'])
-  assert.deepEqual(models.filter(model=>model.gearbox==='automatic').map(model=>model.id),['crusader-rpv','fjordal-77','fjordal-77s'])
+  assert.deepEqual(models.filter(model=>model.gearbox==='automatic').map(model=>model.id),['crusader-rpv','fjordal-77','fjordal-77s','bled-v12'])
   assert.deepEqual(models.filter(model=>model.gearbox==='sequential').map(model=>model.id),['shrike-5.0','toscana-gtr'])
 })
 
@@ -68,7 +70,8 @@ test('each model has its own fixed exhaust',()=>{
   assert.deepEqual(models.map(({exhaust:{layout,diameter}}) => ({layout,diameter})),[
     {layout:'left',diameter:114},{layout:'dual',diameter:100},{layout:'left',diameter:130},{layout:'dual',diameter:124},{layout:'left',diameter:90},
     {layout:'dual',diameter:100},{layout:'dual',diameter:100},{layout:'dual',diameter:110},
-    {layout:'dual',diameter:105},{layout:'dual',diameter:112},{layout:'dual',diameter:120}
+    {layout:'dual',diameter:105},{layout:'dual',diameter:112},{layout:'dual',diameter:120},
+    {layout:'dual',diameter:100}
   ])
 })
 
@@ -84,7 +87,7 @@ test('the Scola vents only on the left behind the bumper and the other cars keep
 })
 
 test('only the RS has dirt tyres',()=>{
-  assert.deepEqual(models.map(model => model.tyres),['road','road','dirt','sport','road','sport','sport','sport','sport','sport','sport'])
+  assert.deepEqual(models.map(model => model.tyres),['road','road','dirt','sport','road','sport','sport','sport','sport','sport','sport','sport'])
 })
 
 test('a spec with a missing, unknown or misspelt field is rejected',()=>{

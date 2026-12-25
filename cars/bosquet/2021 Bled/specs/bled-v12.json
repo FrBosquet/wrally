@@ -1,0 +1,25 @@
+{
+  "id": "bled-v12",
+  "name": "Bled V12",
+  "description": "Gran turismo español con un V12 atmosférico bajo un capó enorme y el cambio automático de ocho marchas junto al eje trasero. Empuja con ganas desde abajo, sin prisa por estirar las marchas, y hace kilómetros con calma y aplomo.",
+  "engine": "v12",
+  "exhaust": {"layout": "dual", "diameter": 100, "afterfire": 0.25},
+  "dashboard": "analog",
+  "dials": {"rpm": 9000, "redline": 7500, "speed": 280},
+  "gearbox": "automatic",
+  "gears": [3.3, 2.35, 1.8, 1.45, 1.2, 1.02, 0.87, 0.74],
+  "brakeBias": 0.59,
+  "brakeForce": 1.2,
+  "aero": {"downforce": 0.14, "frontShare": 0.45},
+  "balance": {
+    "asphalt": {"frontGrip": 1.1, "rearGrip": 1.2, "yawDamping": 1.0},
+    "gravel": {"frontGrip": 1.04, "rearGrip": 1.12, "yawDamping": 0.95}
+  },
+  "shiftTime": 0.13,
+  "assists": {"abs": true, "tractionControl": 0.65, "stabilityControl": 0.55, "brakeAssist": true},
+  "tyres": "sport",
+  "drive": "rwd",
+  "handling": {"wheelbase": 2.827, "track": 1.605, "wheelRadius": 0.338, "wheelInertia": 2.4, "steerRate": 6, "steerReturn": 14, "yawInertia": 2450},
+  "chassis": {"mass": 1640, "frontWeight": 0.48, "cgHeight": 0.46, "stiffness": 2.0, "damping": 1.8},
+  "look": {"paint": "gris-triglav", "rims": "#a98a4c", "kit": []}
+}

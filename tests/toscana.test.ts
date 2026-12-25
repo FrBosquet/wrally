@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Group} from 'three'
-import {fjordalUrl,kitRig,outfit,scolaUrl,shrikeUrl,toscanaUrl} from '../src/car-assets.ts'
+import {bledUrl,fjordalUrl,kitRig,outfit,scolaUrl,shrikeUrl,toscanaUrl} from '../src/car-assets.ts'
 import {heading,sample,speed,start,step} from '../src/drive.ts'
 import {familyOf,modelById,models,paintOf} from '../src/models.ts'
 import {dt,setupFor} from '../src/vehicle.ts'
@@ -38,7 +38,7 @@ function shown(model:Group) {
   })
   return {names,triangles}
 }
-const exports:Record<string,string> = {scola:scolaUrl,fjordal:fjordalUrl,shrike:shrikeUrl,toscana:toscanaUrl}
+const exports:Record<string,string> = {scola:scolaUrl,fjordal:fjordalUrl,shrike:shrikeUrl,toscana:toscanaUrl,bled:bledUrl}
 
 test('every kit named in a spec is in its model, and every kit in a model has a version',()=>{
   for(const [body,url] of Object.entries(exports)) {
@@ -92,10 +92,15 @@ test('a model without kits is left as it is',()=>{
   assert.deepEqual(shown(model),before)
 })
 
+test('the Bled vents through two round pipes on each side',()=>{
+  const xs = outfit('bled',new Group()).tips().map(tip=>tip.x).sort((a,b)=>a-b)
+  assert.deepEqual(xs,[-.512,-.413,.413,.512])
+})
+
 const turnBetween = (from:number,to:number)=>Math.atan2(Math.sin(to-from),Math.cos(to-from))
 
-test('on half throttle every Toscana follows the gravel coast road for a minute without spinning',()=>{
-  for(const id of ['toscana-gt','toscana-gts','toscana-gtr']) {
+test('on half throttle every Toscana and the Bled follow the gravel coast road for a minute without spinning',()=>{
+  for(const id of ['toscana-gt','toscana-gts','toscana-gtr','bled-v12']) {
     const setup = setupFor(defined(modelById(id)),false), car = start()
     let most = 0, metres = 0
     for(let i=0;i<60/dt;i++) {
