@@ -1,4 +1,5 @@
-- 2026-12-26 Keep a camera view set with the mouse until the car goes over 25 km/h
+- 2026-12-26 Raise the speed that releases a mouse camera view from 25 to 50 km/h
+- 2026-12-26 `56d1ef9` Keep a camera view set with the mouse until the car goes over 25 km/h
 - 2026-12-26 `a179d10` Draw the concrete, iron and wooden bridges in the hard speckle of the stone ones, and make the boards of a wooden bridge rattle under the tyres and rock the car's body
 - 2026-12-26 `0e89dfb` Build the stone bridges from separate blocks with voussoirs and stepped plinths, and draw stone and valley ground in the hard speckle of the pines
 - 2026-12-26 `1fbee48` Add bridges to the valley as a Blender road modifier with four materials and optional parapets, and carry Barranco over the hollow on one

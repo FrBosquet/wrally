@@ -36,7 +36,7 @@ test('uphill framing shows more road without zoom or abrupt changes',()=>{
   assert.ok(Math.abs(camera.position.y-y-10.5)<.001)
 })
 
-test('a view set with the mouse stays until the car passes 25 km/h',()=>{
+test('a view set with the mouse stays until the car passes 50 km/h',()=>{
   globalThis.window = stub<typeof window>(new EventTarget())
   const camera = new PerspectiveCamera(54,16/9,.1,500)
   const canvas = Object.assign(new EventTarget(),{
@@ -59,12 +59,12 @@ test('a view set with the mouse stays until the car passes 25 km/h',()=>{
   assert.ok(run(0,1)>10)
   fire('lostpointercapture')
   assert.ok(run(0,10)>10)
-  assert.ok(run(24,10)>10)
-  assert.ok(run(26,3)<.01)
+  assert.ok(run(49,10)>10)
+  assert.ok(run(51,3)<.01)
   // Once it starts to return it finishes, even if the car slows down again.
   drag()
   fire('lostpointercapture')
-  run(26,.1)
+  run(51,.1)
   assert.ok(run(10,3)<.01)
   // Holding the button keeps the view at any speed.
   drag()

@@ -3,7 +3,7 @@ import type { PerspectiveCamera } from 'three'
 const restElevation = Math.atan2(10.5-.7,10.5)
 const restRadius = Math.hypot(10.5-.7,10.5)
 // A view set with the mouse stays until the car goes faster than this, in m/s.
-const returnSpeed = 25/3.6
+const returnSpeed = 50/3.6
 const wrap = (angle:number) => Math.atan2(Math.sin(angle),Math.cos(angle))
 
 // What the camera follows: ground position, chase heading, ground height, the

@@ -35,7 +35,7 @@ On Costa the car starts at the checkered line. The first bend turns left after t
 | Esc (Start / Options on a gamepad) | Pause and open the options |
 | M | Pause and go straight to the garage |
 | T | Toggle gravel and asphalt without resetting the car |
-| Left mouse drag or right stick | Orbit the car. Release the stick to return to the chase camera. A view set with the mouse stays until the car goes over 25 km/h. |
+| Left mouse drag or right stick | Orbit the car. Release the stick to return to the chase camera. A view set with the mouse stays until the car goes over 50 km/h. |
 
 Cross the line to continue into the next lap. The 42 cm shoulder blends gravel and grass under each wheel. Each tyre has independent longitudinal slip and braking. Lateral slip angles are shared per axle. Grass retains 82% of gravel grip and adds rolling resistance in proportion to the number of wheels off the road. Going more than 13 m from the centerline automatically resets the car to the road. Stone walls, the first row of inland boulders and the steel start-line posts use approximate collision shapes. The roadside marker posts can be knocked over: a struck post flies off as a light rigid box with gravity, air drag, ground bounce and friction, barely slowing the car, and returns upright once the car is more than 60 m away and the spot is out of view. Restarting puts every post back. Pine trunks within reach of the road are rigid discs: striking one shakes needles, twigs and bark loose from the tree and plays a woody knock with a rustle of branches.
 
