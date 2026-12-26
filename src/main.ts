@@ -12,7 +12,7 @@ import { padRumble } from './rumble.ts'
 import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
 import { body, displayCars, shadow, setLook, captureEnvironment, exhaustTips, openDoor, scene, poseCar, setWorld, ghost as ghostCar, poseGhost } from './scene.ts'
 import { ghostPose, ghostRecorder } from './ghost.ts'
-import { dt, type Car } from './simulation.ts'
+import { dt, speed, type Car } from './simulation.ts'
 import { revUnloaded } from './vehicle.ts'
 import { forwardOf, forwardSpeed, lateralOf, lateralSpeed } from './frame.ts'
 import type { Contact } from './roadside.ts'
@@ -391,7 +391,7 @@ renderer.setAnimationLoop(time => {
   const replay = laps.clock-(interpolate ? dt-pending : 0)
   poseGhost(!circuit.freeRoam && settings.ghost && ghost.pose(replay,ghostShown) ? ghostShown : undefined,drawn,elapsed)
   const bridge = circuit.footing?.(drawn.x,drawn.z,drawn.y)
-  orbit.update({x:drawn.x,z:drawn.z,chase:drawnChase,height:ground,y:drawn.y},elapsed,{pad,
+  orbit.update({x:drawn.x,z:drawn.z,chase:drawnChase,height:ground,y:drawn.y,speed:speed(car)},elapsed,{pad,
     floor:bridge ? bridge.height : groundHeight,grade:bridge ? bridge.height : grade,roof:bridge ? undefined : world.roof})
   camera.updateMatrixWorld()
   const look = camera.matrixWorld.elements
