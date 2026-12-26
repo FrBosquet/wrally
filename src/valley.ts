@@ -5,7 +5,9 @@ import { valleyStage } from './valley-stage.ts'
 import { stageView } from './stage-view.ts'
 import { createNetwork } from './road-network.ts'
 import { surfaceTexture } from './surfaces.ts'
-import { createLand, grade, key, limit, size } from './valley-land.ts'
+import { lip } from './earthworks.ts'
+import { createLand, key, limit, size } from './valley-land.ts'
+import { grade } from './valley-relief.ts'
 import { valleyMap } from './valley-map.ts'
 import { placeAt } from './places.ts'
 import { createOutline, pointedAt } from './outline.ts'
@@ -33,18 +35,19 @@ export async function loadValley(scene:T.Scene,freeRoam:boolean) {
   return mount(scene,freeRoam,typeof document==='undefined' ? foliageAssets() : await loadPines())
 }
 
-export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets()):World {
-  const network = freeRoam ? createNetwork() : undefined
-  const land = createLand(scene,network,assets,network ? undefined : {road,heading})
+export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets(),
+  network=freeRoam ? createNetwork() : undefined,terrain=grade):World {
+  const land = createLand(scene,network,assets,network ? undefined : {road,heading},terrain)
+  const {height} = land.works
   const needles = needleEffects(scene,land.forest)
   const stage = network && valleyStage(network)
-  const drawStage = stage && typeof document!=='undefined' ? stageView(scene,stage) : undefined
+  const drawStage = stage && typeof document!=='undefined' ? stageView(scene,stage,height) : undefined
   let note = ''
   const outline = createOutline()
   const inviting = new Set(network?.yards.map(yard=>yard.building))
   const simulation = createSimulation({
     road:network?.road ?? road, sample:network?.sample ?? sample, heading:network?.heading ?? heading,
-    roadAt:network?.at,halfWidth,shoulder,grade,groundHeight:grade,drivingHeight:grade,
+    roadAt:network?.at,bare:(x,z)=>land.works.touches(x,z,-lip),halfWidth,shoulder,grade:height,groundHeight:height,drivingHeight:height,
     freeRoam,recoveryDistance:freeRoam ? Infinity : 18,resolve(car,contact) {
       land.resolve(car,contact)
       stage?.resolve(car,contact)
@@ -66,7 +69,7 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets()):World 
     const fixed = side*(limit-2)
     for(let d=-limit+1.5;d<limit;d+=3) {
       const x = alongX ? d : fixed, z = alongX ? fixed : d
-      block.position.set(x,grade(x,z)+.45,z)
+      block.position.set(x,height(x,z)+.45,z)
       block.rotation.y = alongX ? 0 : Math.PI/2
       block.updateMatrix()
       barrier.setMatrixAt(slot,block.matrix)
@@ -78,8 +81,8 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets()):World 
   const lines:number[] = []
   for(let edge=-limit;edge<=limit;edge+=size) {
     for(let d=-limit;d<limit;d+=3) {
-      for(const v of [d,d+3]) lines.push(edge,grade(edge,v)+.15,v)
-      for(const v of [d,d+3]) lines.push(v,grade(v,edge)+.15,edge)
+      for(const v of [d,d+3]) lines.push(edge,height(edge,v)+.15,v)
+      for(const v of [d,d+3]) lines.push(v,height(v,edge)+.15,edge)
     }
   }
   const geometry = new T.BufferGeometry()
@@ -88,7 +91,7 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets()):World 
   grid.visible = false
   scene.add(grid)
 
-  const course = network ? undefined : lapCourse(scene)
+  const course = network ? undefined : lapCourse(scene,terrain)
   const start = simulation.start()
   return {
     simulation, probe:new T.Vector3(start.x,start.y+1.5,start.z), coastRecords:false,
@@ -106,9 +109,9 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets()):World 
       needles.reset()
       land.forest.reset()
     },
-    effects(contact,car,elapsed,height) {
+    effects(contact,car,elapsed,ground) {
       needles.hit(contact,car)
-      needles.update(elapsed,height)
+      needles.update(elapsed,ground)
     },
     draw(car,_eye,_alpha,driving) {
       drawStage?.(car,driving ? placeAt(car,stage!,network!) : undefined,note)
@@ -129,7 +132,7 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets()):World 
   }
 }
 
-function lapCourse(scene:T.Scene) {
+function lapCourse(scene:T.Scene,grade:(x:number,z:number)=>number) {
   const course = new T.Group()
   scene.add(course)
   function point(i:number,side:number,lift:number) {

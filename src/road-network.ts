@@ -4,9 +4,11 @@ import { yardDistance, type Yard } from './yards.ts'
 
 // `via` holds the cubic Bézier control points between both nodes: two handles
 // per segment, with the shared point in between. Empty means a straight road.
+// `heights` sets the level at each point of the curve, both ends and handles
+// included. Null leaves that point on the terrain.
 export type Definition = {
   nodes:Record<string,number[]>
-  roads:{id:string,from:string,to:string,width:number,surface:string,via:number[][]}[]
+  roads:{id:string,from:string,to:string,width:number,surface:string,via:number[][],heights?:(number|null)[]}[]
   yards?:Yard[]
 }
 type Point = {x:number,z:number}
@@ -17,7 +19,7 @@ export function createNetwork({nodes,roads,yards=[]}:Definition=data) {
   const road:Point[] = [], headings:number[] = []
   const links = new Map<string,string[]>()
   const ids = new Set<string>()
-  const edges = roads.map(({id,from,to,width,surface,via})=>{
+  const edges = roads.map(({id,from,to,width,surface,via,heights})=>{
     if(ids.has(id) || !nodes[from] || !nodes[to] || from===to || !(width>0 && width<=16)
       || !['gravel','asphalt'].includes(surface)) throw Error('Invalid road: '+id)
     ids.add(id)
@@ -27,6 +29,7 @@ export function createNetwork({nodes,roads,yards=[]}:Definition=data) {
     }
     const controls = [nodes[from],...via,nodes[to]].map(([x,z])=>new Vector3(x,0,z))
     if(via.length && via.length%3!==2) throw Error('Invalid curve: '+id)
+    if(heights && (!via.length || heights.length!==controls.length)) throw Error('Invalid heights: '+id)
     const curve = new CurvePath<Vector3>()
     if(!via.length) curve.add(new LineCurve3(controls[0],controls[1]))
     else for(let i=0;i+3<controls.length;i+=3) {
@@ -42,7 +45,15 @@ export function createNetwork({nodes,roads,yards=[]}:Definition=data) {
       headings.push(Math.atan2(b.x-a.x,a.z-b.z))
       road.push(points[i])
     }
-    return {id,from,to,width,paved:surface==='asphalt',length,points,offset}
+    // Which part of the curve each sample is on, and how far along its controls.
+    const lengths = curve.getCurveLengths()
+    const rise = heights && {heights,controls,marks:points.map((_,i):[number,number]=>{
+      const d = i/(points.length-1)*length
+      const part = Math.max(0,lengths.findIndex(end=>end>=d-1e-9))
+      const from = part ? lengths[part-1] : 0
+      return [part,curve.curves[part].getUtoTmapping((d-from)/(lengths[part]-from),0)]
+    })}
+    return {id,from,to,width,paved:surface==='asphalt',length,points,offset,rise}
   })
   // Each segment belongs to every search bin touched by its verge and clearance.
   // Never connect the last sample of one edge to the first of the next.

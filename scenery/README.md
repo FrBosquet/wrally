@@ -1,13 +1,29 @@
 # Editing Valley in Blender
 
-Open [Valle.blend](Valle.blend) in Blender 5.3. The scene uses metres and north is +Y. Top view (numpad 7) is the easiest place to work. Everything editable lives in four collections, whose names the exporter relies on: **Carreteras** (roads), **Edificios** (buildings), **Aparcamientos** (yards) and **Bosques** (woodland).
+Open [Valle.blend](Valle.blend) in Blender 5.3. The scene uses metres and north is +Y. Top view (numpad 7) is the easiest place to work. Everything editable lives in five collections, whose names the exporter relies on: **Relieve** (the ground), **Carreteras** (roads), **Edificios** (buildings), **Aparcamientos** (yards) and **Bosques** (woodland).
+
+## Relief
+
+The mesh **Relieve** is the ground of the game: hills, valleys, cliffs and river beds, up to the edge of the map. Click on it and press **Ctrl Tab** to enter **Sculpt Mode**.
+
+- **Raise and lower.** Use the **Draw** brush, and hold **Ctrl** to dig. **F** changes its size and **Shift F** its strength. The size is in metres and does not depend on the zoom.
+- **Smooth.** Hold **Shift** with any brush.
+- **Level.** The **Flatten/Contrast** and **Plateau** brushes make terraces and plateaus.
+- **Finish.** Press **Ctrl Tab** again to go back to **Object Mode**.
+
+The brushes only move the ground up and down, because **Lock X** and **Lock Y** are on in the **Symmetry** options. Keep them on. Roads, buildings, yards and woods follow the new ground in the game. In Blender the yards stay at their old height, and so does a building without the **Sobre el terreno** constraint. While sculpting, the cuttings are hidden and the whole ground shows.
+
+The mesh has a vertex every 3 m, the same as the game. The game rounds off anything as narrow as that, so a stream needs a bed at least 10 m wide to keep its shape. Do not remesh it, turn on **Dyntopo** or add vertices: the export still works, but the roads respond slowly in Blender.
+
+A road without its own height climbs whatever the ground climbs, up to 35 %. If the export rejects it, smooth the ground there, move the road or give it its own height. A road with its own height stays where it was when the ground changes, so check its cuttings and embankments. Cars cannot rush up a hillside steeper than about 30°.
 
 ## Roads
 
-Each object in **Carreteras** is one road between two junctions. Its name is the road's ID in the game. The ribbon shows the real width and follows the terrain. It is only a preview: the game builds its own mesh and takes the height from the terrain, so the height of the curve does not matter.
+Each object in **Carreteras** is one road between two junctions. Its name is the road's ID in the game. The ribbon shows the real width and height. It is only a preview: the game builds its own mesh. Unless **Altura propia** is on, the road follows the terrain and the height of the curve does not matter.
 
 - **Reshape.** Select a road and press **Tab**. Move points and handles with **G, Shift Z**. To add a point, select two neighbours and use **Segments › Subdivide**.
 - **Width and surface.** Set **Ancho** (3 to 16 m) and **Asfalto** in the **Carretera** modifier. Without **Asfalto** the road is gravel.
+- **Height.** See [Cuttings and embankments](#cuttings-and-embankments).
 - **Add.** Duplicate a road with **Shift D**, rename it and move its points. Duplicating keeps the modifier that the exporter needs.
 - **Remove.** Delete the object.
 
@@ -19,9 +35,26 @@ The export stops, names the road and keeps the previous files when:
 - two roads overlap away from a shared junction, or meet there at too narrow an angle
 - a road stops just short of another one, or has no connection to the rest
 - a building is too close to a road
+- an end of a road with its own height is off the terrain, or a raised or lowered point is within 30 m of it
+- a road is more than 15 m from the terrain or its ramps climb more than 25 %
+- the relief under a road climbs more than 35 %, or the relief has a hole
+- the slopes of a road reach another road, a building or a yard, or do not fit between two of its own bends
 - a yard touches no road, lies under its building or is missing where the game needs one
 
 **La Cantera** drives `alameda`, `puerto`, `ladera` and `mina` in their drawn direction. Keep those names, their direction, the junctions between them and at least 120 m of each. The car spawns at the start of `alameda`. All other roads are free to change.
+
+### Cuttings and embankments
+
+Tick **Altura propia** in the **Carretera** modifier to give a road its own height. Then press **Tab**, select a point and move it with **G, Z**. The road passes through that height, and the handles shape the ramp on both sides. A point less than a metre from the terrain stays on it. Leave both ends there.
+
+The slopes appear by themselves:
+
+- **Below the terrain** the road runs in a cutting. The earth above it is gone, for the eye and for the car, and a bank rises at 45° on each side until it meets the terrain.
+- **Above the terrain** it runs on an embankment, which drops 1 m for every 1.5 m.
+
+The preview shows both in brown and hides the earth that is dug out. The edges look jagged in Blender. In the game they are rounded, and grass gives way to earth in ragged patches, so a bank less than about a metre high stays mostly green. A car can drive on the slopes, but a fast one loses its speed against the side of a cutting. Pines, rocks and grass keep off them. There is nothing to model.
+
+To put points back on the terrain, select them, right-click and choose **Pegar al terreno**. Clearing **Altura propia** does it for the whole road. The command is a script inside `Valle.blend`, so allow its execution when Blender asks on opening the file. Its source is [road_tools.py](../scripts/blender/road_tools.py).
 
 ## Buildings
 
@@ -62,6 +95,6 @@ npm run export:valley
 npm run dev
 ```
 
-If Vite is already running, exporting is enough. Open the Vite address with `?world=valley`. On macOS the script looks for Blender in Applications. Set the `BLENDER` environment variable to use another executable. Run `npm test` after changing roads: it drives every road and checks that the meshes have no gaps. Commit the Blender file together with the generated [valley-roads.json](../src/valley-roads.json) and [valley-scenery.json](../src/valley-scenery.json). Do not edit either JSON by hand, because the next export overwrites it.
+If Vite is already running, exporting is enough. Open the Vite address with `?world=valley`. On macOS the script looks for Blender in Applications. Set the `BLENDER` environment variable to use another executable. Run `npm test` after changing roads: it drives every road and checks that the meshes have no gaps. Commit the Blender file together with the generated [valley-relief.json](../src/valley-relief.json), [valley-roads.json](../src/valley-roads.json) and [valley-scenery.json](../src/valley-scenery.json). Do not edit them by hand, because the next export overwrites them.
 
-**Referencia · Valle** is a locked copy of the terrain. Terrain height is still defined in [valley-land.ts](../src/valley-land.ts), so changing the reference in Blender does not affect the game.
+**Relieve** also holds a hidden second object, **Relieve base**. It shares its mesh with the visible one, without the cuttings, and the roads and buildings use it to find the ground. Do not delete it.

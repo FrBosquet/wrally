@@ -11,6 +11,8 @@ export type Circuit = {
   recoveryDistance:number
   freeRoam?:boolean
   roadAt?(x:number,z:number):{grass:number,paved:boolean}
+  // Is the ground off the road bare earth here, with no grass on it?
+  bare?(x:number,z:number):boolean
   grade(x:number,z:number):number
   groundHeight(x:number,z:number):number
   drivingHeight(x:number,z:number,offset:number):number

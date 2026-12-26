@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { Group, Mesh, Vector3 } from 'three'
 import { roadBuilder } from '../src/road-mesh.ts'
 import { createNetwork } from '../src/road-network.ts'
-import { grade, size, tiles } from '../src/valley-land.ts'
+import { size, tiles } from '../src/valley-land.ts'
+import { grade } from '../src/valley-relief.ts'
 
 test('Valley roads follow driving height and meet across junctions and tiles',()=>{
   const net = createNetwork(), build = roadBuilder(net,grade,size)

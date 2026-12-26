@@ -134,7 +134,8 @@ export function createTrails(scene:T.Scene,{wheelGrass,circuit}:Simulation) {
       const outside = grass[wheel.contact]
       const loose = paved ? outside : 1
       // The verge is never paved, so a wheel on the grass throws earth in either mode.
-      const turf = outside
+      // The slopes of a cutting or embankment have no grass and raise road dust.
+      const turf = outside && circuit.bare?.(x,z) ? 0 : outside
       const slip = Math.abs(car[wheel.slip])
       // Slip uses a 3 m/s denominator near rest. Spinning tyres can smoke in place.
       const activity = Math.max(velocity,Math.min(18,3*slip))

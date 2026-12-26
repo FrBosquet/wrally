@@ -1,24 +1,30 @@
 // Turn the road curves drawn in Blender into the game's graph and reject
 // layouts that the road mesh, the terrain or La Cantera cannot handle.
+import { createEarthworks } from '../src/earthworks.ts'
+import { grade } from '../src/valley-relief.ts'
 import { yardDistance } from '../src/yards.ts'
 import type { Definition, Network } from '../src/road-network.ts'
 import { valleyStage } from '../src/valley-stage.ts'
 
 type Position = number[]
-export type RoadCurve = {id:string,width:number,surface:string,points:Position[]}
+type Height = (x:number,z:number)=>number
+export type RoadCurve = {id:string,width:number,surface:string,points:Position[],heights?:number[]}
 type End = {id:string,side:'from'|'to',at:Position,was?:string}
 
 const snap = 3 // metres between road ends that count as the same junction
 const apron = 10 // samples that the junction mesh takes from each road
 const shoulder = .5
 const edgeOfMap = 740
+const loose = 1 // metres off the terrain where a point starts to set the height
+const rampEnd = 30 // samples that a road needs to leave the level of its junction
+const deepest = 15, steepest = .25, steepestGround = .35
 
 const gap = (a:Position,b:Position)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 const round = (value:number)=>Math.round(value*1000)/1000+0
 // Blender's Y axis points north, against the game's Z.
 const place = ({x,z}:{x:number,z:number})=>'X '+Math.round(x)+', Y '+Math.round(-z)
 
-export function buildGraph(curves:RoadCurve[],previous:Definition):Definition {
+export function buildGraph(curves:RoadCurve[],previous:Definition,terrain:Height = grade):Definition {
   // Keep the order of known roads. The first one holds the spawn point.
   const rank = (id:string)=>{
     const i = previous.roads.findIndex(r=>r.id===id)
@@ -60,7 +66,12 @@ export function buildGraph(curves:RoadCurve[],previous:Definition):Definition {
     // Coincident ends keep their exact position. Otherwise meet halfway.
     nodes[name] = [0,1].map(k=>round(group.reduce((sum,e)=>sum+e.at[k],0)/group.length))
   }
-  const roads = sorted.map(({id,width,surface,points})=>{
+  // A point close to the terrain follows it, and so do its handles.
+  function rise(points:Position[],heights:number[]) {
+    const own = points.map((p,i)=>i%3===0 && Math.abs(heights[i]-terrain(p[0],p[1]))>loose)
+    return heights.map((y,i)=>own[Math.round(i/3)*3] ? y : null)
+  }
+  const roads = sorted.map(({id,width,surface,points,heights})=>{
     if(!(width>=3 && width<=16)) throw Error(id+': el ancho debe estar entre 3 y 16 m')
     const name = (side:End['side'])=>names.get(groups.find(g=>g.some(e=>e.id===id && e.side===side))!)!
     const from = name('from'), to = name('to')
@@ -72,7 +83,8 @@ export function buildGraph(curves:RoadCurve[],previous:Definition):Definition {
     }
     carry(via[0],points[0],nodes[from])
     carry(via.at(-1)!,points.at(-1)!,nodes[to])
-    return {id,from,to,width,surface,via}
+    const levels = heights && rise(points,heights)
+    return {id,from,to,width,surface,via,...levels?.some(y=>y!==null) && {heights:levels}}
   })
   return {nodes,roads}
 }
@@ -123,8 +135,80 @@ export function checkRoads(net:Network) {
     if(e.from===node) reached.add(e.to)
     if(e.to===node) reached.add(e.from)
   }
-  const loose = edges.filter(e=>!reached.has(e.from))
-  if(loose.length) throw Error('Sin conexión con '+edges[0].id+': '+loose.map(e=>e.id).join(', '))
+  const apart = edges.filter(e=>!reached.has(e.from))
+  if(apart.length) throw Error('Sin conexión con '+edges[0].id+': '+apart.map(e=>e.id).join(', '))
+}
+
+// Cuttings and embankments need room, and a car has to manage the ramps.
+export function checkSlopes(net:Network, houses:readonly {name:string,x:number,z:number,radius:number}[],
+  terrain:Height = grade) {
+  for(const edge of net.edges) {
+    const {id,rise,points,width} = edge
+    if(!rise) continue
+    const last = points.length-1
+    rise.heights.forEach((y,i)=>{
+      if(y===null || i%3) return
+      const c = rise.controls[i], at = place({x:c.x,z:c.z})
+      if(i===0 || i===rise.heights.length-1)
+        throw Error(id+': los extremos deben apoyarse en el terreno. Baja o sube el de '+at)
+      const sample = points.reduce((best,p,k)=>Math.hypot(p.x-c.x,p.z-c.z)<Math.hypot(points[best].x-c.x,points[best].z-c.z) ? k : best,0)
+      if(Math.min(sample,last-sample)<rampEnd)
+        throw Error(id+': el punto con altura en '+at+' debe estar a más de '+rampEnd+' m de los extremos')
+    })
+    const works = createEarthworks({...net,edges:[edge]},terrain)
+    const level = points.map(p=>works.height(p.x,p.z))
+    points.forEach((p,i)=>{
+      const depth = Math.abs(level[i]-terrain(p.x,p.z))
+      if(depth>deepest) throw Error(id+' se separa '+Math.round(depth)+' m del terreno en '+place(p)+'. El máximo es '+deepest+' m')
+      // Only the ramps that were drawn. The terrain has its own slopes.
+      const a = Math.max(0,i-5), b = Math.min(last,i+5), slope = Math.abs(level[b]-level[a])/(b-a)
+      if(depth>.3 && slope>steepest)
+        throw Error(id+': rampa del '+Math.round(slope*100)+' % en '+place(p)+'. El máximo es '+steepest*100+' %')
+      // Where a road returns close to itself at another height, one slope would become a wall.
+      const c = points[Math.max(0,i-1)], d = points[Math.min(last,i+1)], length = Math.hypot(d.x-c.x,d.z-c.z)
+      const nx = (c.z-d.z)/length, nz = (d.x-c.x)/length
+      for(let k=1;k<=60;k++) for(const side of [-1,1]) {
+        const x = p.x+side*k*nx, z = p.z+side*k*nz
+        if(!works.touches(x,z)) continue
+        if(Math.abs(works.height(x,z)-works.height(x-side*nx,z-side*nz))>2.5) throw Error(id+': los taludes no caben entre dos tramos en '+place({x,z}))
+      }
+    })
+    // A few centimetres next to a shared junction do no harm.
+    const spoils = (x:number,z:number)=>Math.abs(works.height(x,z)-terrain(x,z))>.3
+    for(const other of net.edges) {
+      if(other===edge) continue
+      other.points.forEach((p,i)=>{
+        const yaw = net.heading(other.offset+i), dx = Math.cos(yaw)*other.width/2, dz = Math.sin(yaw)*other.width/2
+        if([-1,0,1].some(side=>spoils(p.x+side*dx,p.z+side*dz)))
+          throw Error('Los taludes de '+id+' invaden '+other.id+' en '+place(p))
+      })
+    }
+    for(const {name,x,z,radius} of houses) {
+      if(!points.some(p=>Math.hypot(p.x-x,p.z-z)<radius+80)) continue
+      for(let dx=-radius;dx<=radius;dx++) for(let dz=-radius;dz<=radius;dz++)
+        if(Math.hypot(dx,dz)<=radius && spoils(x+dx,z+dz)) throw Error('Los taludes de '+id+' invaden '+name)
+    }
+    for(const yard of net.yards) {
+      const reach = Math.hypot(...yard.size)/2
+      for(let dx=-reach;dx<=reach;dx++) for(let dz=-reach;dz<=reach;dz++)
+        if(yardDistance(yard,yard.x+dx,yard.z+dz)<=0 && spoils(yard.x+dx,yard.z+dz))
+          throw Error('Los taludes de '+id+' invaden el Aparcamiento '+yard.building)
+    }
+  }
+}
+
+// Roads that lie on the relief climb whatever it climbs. Nothing here depends on
+// the ramps, which have their own check.
+export function checkClimbs(net:Network,terrain:Height = grade) {
+  const works = createEarthworks(net,terrain)
+  for(const {id,points} of net.edges) {
+    const level = points.map(p=>works.height(p.x,p.z))
+    for(let i=0;i+10<points.length;i++) {
+      const slope = Math.abs(level[i+10]-level[i])/10
+      if(slope>steepestGround) throw Error(id+': el relieve sube un '+Math.round(slope*100)+' % en '+place(points[i+5])
+        +'. El máximo es '+steepestGround*100+' %. Suavízalo, mueve la carretera o dale altura propia')
+    }
+  }
 }
 
 // A car has to reach each yard, and every building with something to do needs one.

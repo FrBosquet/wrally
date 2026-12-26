@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { InstancedMesh, Mesh, Scene } from 'three'
-import { createLand, cell, grade, key, limit, tiles } from '../src/valley-land.ts'
+import { createLand, cell, key, limit, tiles } from '../src/valley-land.ts'
+import { grade } from '../src/valley-relief.ts'
 import { loadWorld } from '../src/world.ts'
 import { keyDown } from '../src/input.ts'
 

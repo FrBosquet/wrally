@@ -5,11 +5,16 @@ import { roadBuilder } from './road-mesh.ts'
 import type { Network } from './road-network.ts'
 import { surfaceTexture } from './surfaces.ts'
 import * as T from 'three'
+import { createEarthworks, type Earthworks } from './earthworks.ts'
+import { groundMeshes, vergeMaterial } from './valley-ground.ts'
 import { arms, hit, push, type Contact, type Obstacle } from './contact.ts'
-import type { Car } from './simulation.ts'
+import { dt, type Car } from './simulation.ts'
 import { yardLogs } from './yards.ts'
+import { grade } from './valley-relief.ts'
 
 export const size = 300, radius = 2, limit = (radius+.5)*size
+// Trees and rocks keep clear of the slopes beside a road.
+const bare = .5
 export const cell = (value:number)=>Math.floor(value/size+.5)
 export const key = (i:number,j:number)=>(j+radius)*(2*radius+1)+i+radius
 export const tiles = Array.from({length:(2*radius+1)**2},(_,id)=>{
@@ -19,34 +24,7 @@ export const tiles = Array.from({length:(2*radius+1)**2},(_,id)=>{
 type Tile = typeof tiles[number]
 type Position = Pick<Car,'x'|'z'|'vx'|'vz'>
 
-// Use the same coordinates on both sides of every tile edge. Keep the existing
-// road profile inside the valley, then blend into broad, drivable hills.
-export function grade(x:number,z:number) {
-  const local = 3*Math.sin(z*.029)+1.4*Math.cos(x*.033)
-  const hills = 9*Math.sin(x*.013+z*.006)+6*Math.cos(z*.017)+3*Math.sin(x*.027-z*.021)
-  const d = Math.max(Math.abs(x),Math.abs(z))
-  return local + hills*T.MathUtils.smoothstep(d,125,260)+42*T.MathUtils.smoothstep(d,640,760)
-}
-
-function terrain(tile:Tile,forest:boolean) {
-  const n = 100
-  const mesh = new T.PlaneGeometry(size,size,n,n).rotateX(-Math.PI/2)
-  const p = mesh.attributes.position
-  const colors = new Float32Array(p.count*3)
-  const tint = new T.Color(), green = new T.Color(0x899858), straw = new T.Color(0xc5ac69)
-  const stone = new T.Color(0x877363)
-  for(let k=0;k<p.count;k++) {
-    const x = tile.x+p.getX(k), z = tile.z+p.getZ(k), y = grade(x,z)
-    p.setY(k,y-.045)
-    tint.copy(green).lerp(straw,.44+.24*Math.sin(x*.046+z*.031)+.18*Math.cos(z*.083))
-    if(forest) tint.multiplyScalar(1-.48*canopy(x,z))
-    tint.lerp(stone,T.MathUtils.smoothstep(y,12,39)).toArray(colors,k*3)
-  }
-  mesh.setAttribute('color',new T.BufferAttribute(colors,3))
-  return mesh
-}
-
-function scatter(tile:Tile,network?:Network,lap?:readonly {x:number,z:number}[]) {
+function scatter(tile:Tile,works:Earthworks,network?:Network,lap?:readonly {x:number,z:number}[]) {
   let seed = tile.id+1
   const random = ()=>((seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   const trees:Obstacle[] = [], rocks:Obstacle[] = []
@@ -56,7 +34,7 @@ function scatter(tile:Tile,network?:Network,lap?:readonly {x:number,z:number}[])
     if(network ? network.at(x,z).clearance<5 : Math.abs(x)<85 && Math.abs(z)<130) continue
     const pine = random()<.79
     const radius = pine ? .23+random()*.19 : .85+random()*1.35
-    if(network && nearBuilding(x,z)) continue
+    if(network && (nearBuilding(x,z) || works.touches(x,z,bare))) continue
     const list = pine ? trees : rocks
     list.push({x,z,radius,dx:0,dz:0,length:0})
   }
@@ -77,7 +55,7 @@ function scatter(tile:Tile,network?:Network,lap?:readonly {x:number,z:number}[])
       const x = tile.x-size/2+(i+.17+.66*random())*spacing
       const z = tile.z-size/2+(j+.17+.66*random())*spacing
       if(random()>=.82*canopy(x,z) || Math.max(Math.abs(x),Math.abs(z))>limit-9) continue
-      if(network.at(x,z).clearance<5 || nearBuilding(x,z)) continue
+      if(network.at(x,z).clearance<5 || nearBuilding(x,z) || works.touches(x,z,bare)) continue
       trees.push({x,z,radius:.23+.24*random(),dx:0,dz:0,length:0})
     }
   }
@@ -85,13 +63,15 @@ function scatter(tile:Tile,network?:Network,lap?:readonly {x:number,z:number}[])
 }
 
 export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets(),
-  lap?:{road:readonly {x:number,z:number}[],heading(i:number):number}) {
-  const forest = valleyForest(assets,grade,size,network,lap)
+  lap?:{road:readonly {x:number,z:number}[],heading(i:number):number},terrain=grade) {
+  const works = createEarthworks(network,terrain), {height} = works
+  const forest = valleyForest(assets,height,size,network,lap,works.touches)
   // Shared resources live for the entire world. Each tile owns its terrain
   // buffers, instance attributes and collision list.
   const grass = surfaceTexture('hills')
   grass.repeat.set(20,20)
   const land = new T.MeshLambertMaterial({map:grass,vertexColors:true,flatShading:true})
+  const verge = vergeMaterial(land)
   const stone = new T.MeshLambertMaterial({color:0x857867,flatShading:true})
   const boulder = new T.DodecahedronGeometry(1)
   const timber = [0x6f4c30,0xc09a68,0xc09a68].map(color=>new T.MeshLambertMaterial({color,flatShading:true}))
@@ -105,9 +85,9 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
     const mesh = new T.InstancedMesh(trunk,timber,logs.length)
     const pose = new T.Object3D(), up = new T.Vector3(0,1,0)
     logs.forEach((log,k)=>{
-      const a = new T.Vector3(log.x,grade(log.x,log.z),log.z)
+      const a = new T.Vector3(log.x,height(log.x,log.z),log.z)
       const x = log.x+log.dx*log.length, z = log.z+log.dz*log.length
-      const b = new T.Vector3(x,grade(x,z),z)
+      const b = new T.Vector3(x,height(x,z),z)
       pose.position.copy(a).lerp(b,.5)
       pose.position.y += log.radius/2
       pose.scale.set(log.radius,a.distanceTo(b),log.radius)
@@ -120,22 +100,26 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
     group.add(mesh)
     return mesh
   }
-  const buildRoads = network && roadBuilder(network,grade,size)
+  const buildRoads = network && roadBuilder(network,height,size)
   const active = new Map<number,ReturnType<typeof build>>()
   function build(tile:Tile) {
     const group = new T.Group()
     group.name = 'Valley '+tile.i+','+tile.j
-    const ground = new T.Mesh(terrain(tile,!!network),land)
-    ground.position.set(tile.x,0,tile.z)
-    ground.receiveShadow = true
-    group.add(ground)
-    const {trees,rocks} = scatter(tile,network,lap?.road)
+    const surface = groundMeshes(tile,size,terrain,works,!!network,network && ((x,z)=>network.at(x,z).clearance))
+    const grounds = [surface.land,surface.bank].flatMap(geometry=>geometry ? new T.Mesh(geometry,surface.bank ? verge : land) : [])
+    for(const ground of grounds) {
+      ground.name = ground===grounds[0] ? 'Terrain' : 'Slopes'
+      ground.position.set(tile.x,0,tile.z)
+      ground.receiveShadow = true
+      group.add(ground)
+    }
+    const {trees,rocks} = scatter(tile,works,network,lap?.road)
     const grove = forest.plant(group,tile,trees)
     const stones = new T.InstancedMesh(boulder,stone,rocks.length)
     stones.castShadow = stones.receiveShadow = true
     const pose = new T.Object3D()
     rocks.forEach((o,k)=>{
-      pose.position.set(o.x,grade(o.x,o.z)+o.radius*.15,o.z)
+      pose.position.set(o.x,height(o.x,o.z)+o.radius*.15,o.z)
       pose.rotation.y = o.x
       pose.scale.set(o.radius,o.radius*.86,o.radius)
       pose.updateMatrix()
@@ -143,7 +127,7 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
     })
     group.add(stones)
     if(network) for(const b of buildings) {
-      if(cell(b.x)===tile.i && cell(b.z)===tile.j) b.place(group,grade(b.x,b.z))
+      if(cell(b.x)===tile.i && cell(b.z)===tile.j) b.place(group,height(b.x,b.z))
     }
     const logs = layLogs(group,yards.filter(y=>cell(y.x)===tile.i && cell(y.z)===tile.j).flatMap(y=>y.logs))
     const releaseRoads = buildRoads?.(group,tile.i,tile.j)
@@ -152,7 +136,7 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
       objects:[...trees,...rocks],grove,
       remove() {
         scene.remove(group)
-        ground.geometry.dispose()
+        for(const ground of grounds) ground.geometry.dispose()
         releaseRoads?.()
         grove.remove()
         stones.dispose()
@@ -198,6 +182,7 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
       car.z = Math.sign(car.z)*edge
       if(car.z*car.vz>0) car.vz = 0
     }
+    works.resolve(car,dt,contact)
     // A footprint can straddle a tile boundary. Check it independently of
     // the tile that owns the render mesh.
     if(network) for(const b of buildings) {
@@ -237,5 +222,5 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
       }
     }
   }
-  return {active,update,resolve,forest}
+  return {active,update,resolve,forest,works}
 }

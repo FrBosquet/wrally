@@ -1,19 +1,18 @@
 import * as T from 'three'
 import { formatTime } from './laps.ts'
-import { grade } from './valley-land.ts'
 import type { Place } from './places.ts'
 import type { ValleyStage } from './valley-stage.ts'
 
 type Point = {x:number,z:number}
 const arrow = (turn:number)=>turn>0 ? '→' : turn<0 ? '←' : '↑'
 
-export function stageView(scene:T.Scene,s:ValleyStage) {
+export function stageView(scene:T.Scene,s:ValleyStage,height:(x:number,z:number)=>number) {
   const race = new T.Group(), start = new T.Group()
   scene.add(start,race)
   const steel = new T.MeshLambertMaterial({color:0x282931})
   function box(group:T.Group,x:number,z:number,h:number,w:number,y:number,d:number,angle:number,mat:T.Material) {
     const mesh = new T.Mesh(new T.BoxGeometry(w,y,d),mat)
-    mesh.position.set(x,grade(x,z)+h,z)
+    mesh.position.set(x,height(x,z)+h,z)
     mesh.rotation.y = -angle
     group.add(mesh)
   }

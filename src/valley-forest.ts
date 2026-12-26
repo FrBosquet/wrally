@@ -3,6 +3,7 @@ import { bushColors, createSway, type Foliage, type TreeInstance } from './folia
 import { hash, trunk, type Pine } from './pine-model.ts'
 import type { Obstacle } from './contact.ts'
 import type { Network } from './road-network.ts'
+import { lip } from './earthworks.ts'
 import { nearBuilding } from './valley-scenery.ts'
 
 type Point = {x:number,z:number}
@@ -14,7 +15,8 @@ type Sector = Point & {trees:Tree[][],grass:Plant[],bushes:Plant[]}
 
 // Store roadside samples once, then generate the actual verge in its owning tile.
 // Both modes use the same placement rules, including a clearance test at bends.
-export function valleyForest(assets:Foliage,grade:Height,size:number,network?:Network,lap?:Road) {
+export function valleyForest(assets:Foliage,grade:Height,size:number,network?:Network,lap?:Road,
+  dug:(x:number,z:number,margin:number)=>boolean = ()=>false) {
   const sway = createSway()
   const trees = new Map<number,Tree>()
   const cell = (x:number)=>Math.floor(x/size+.5)
@@ -28,7 +30,7 @@ export function valleyForest(assets:Foliage,grade:Height,size:number,network?:Ne
     for(let i=0;i<edge.points.length;i++) index(edge.points[i],network.heading(edge.offset+i),edge.width/2,edge.offset+i)
   } else if(lap) lap.road.forEach((p,i)=>index(p,lap.heading(i),4,i))
   function clear(x:number,z:number,margin:number) {
-    if(network) return network.at(x,z).clearance>margin && !nearBuilding(x,z)
+    if(network) return network.at(x,z).clearance>margin && !nearBuilding(x,z) && !dug(x,z,-.6*lip)
     return !lap?.road.some(p=>(p.x-x)**2+(p.z-z)**2<(4+margin)**2)
   }
 

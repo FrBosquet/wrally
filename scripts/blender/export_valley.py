@@ -1,9 +1,13 @@
-"""Export solid-colour meshes, circular forest markers, road curves and yards in metres."""
+"""Export the relief, solid-colour meshes, circular forest markers, road curves and yards in metres."""
 import json
 import sys
 from pathlib import Path
 
 import bpy
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+HALF, SPACING = 750, 3  # metres from the centre to the edge, and between heights
 
 
 def buildings():
@@ -66,14 +70,14 @@ def roads():
         euler = rot.to_euler()
         if max(abs(euler.x), abs(euler.y), *(abs(s - 1) for s in scale)) > .001:
             raise ValueError(f'{obj.name}: usa solo giro Z y aplica la escala (Ctrl A)')
-        # Width and surface are inputs of the modifier that previews the road.
+        # Width, surface and own height are inputs of the modifier that previews the road.
         mod = next((m for m in obj.modifiers if m.type == 'NODES' and m.node_group
                     and m.node_group.name == 'Carretera'), None)
         if not mod:
             raise ValueError(f'{obj.name}: falta el modificador Carretera. Duplica una carretera existente')
         inputs = {item.name: getattr(mod.properties.inputs, item.identifier).value
                   for item in mod.node_group.interface.items_tree
-                  if item.item_type == 'SOCKET' and item.in_out == 'INPUT' and item.name in ('Ancho', 'Asfalto')}
+                  if item.item_type == 'SOCKET' and item.in_out == 'INPUT' and item.name in ('Ancho', 'Asfalto', 'Altura propia')}
         controls = []
         for i, point in enumerate(points):
             if i:
@@ -81,9 +85,13 @@ def roads():
             controls.append(point.co)
             if i < len(points) - 1:
                 controls.append(point.handle_right)
-        yield dict(id=obj.name, width=round(inputs['Ancho'], 2),
-                   surface='asphalt' if inputs['Asfalto'] else 'gravel',
-                   points=[[round(p.x, 3), round(-p.y, 3)] for p in (matrix @ c for c in controls)])
+        controls = [matrix @ c for c in controls]
+        road = dict(id=obj.name, width=round(inputs['Ancho'], 2),
+                    surface='asphalt' if inputs['Asfalto'] else 'gravel',
+                    points=[[round(p.x, 3), round(-p.y, 3)] for p in controls])
+        if inputs['Altura propia']:
+            road['heights'] = [round(p.z, 3) for p in controls]
+        yield road
 
 
 def yards():
@@ -103,7 +111,34 @@ def yards():
                    size=[round((max(us) - min(us)) * scale.x, 3), round((max(vs) - min(vs)) * scale.y, 3)])
 
 
+def relief():
+    obj = bpy.data.objects.get('Relieve')
+    if not obj or obj.type != 'MESH':
+        raise ValueError('Falta la malla Relieve')
+    # The preview takes out the cuttings. The game does that itself.
+    for mod in obj.modifiers:
+        if mod.type == 'NODES' and mod.node_group and mod.node_group.name == 'Desmontes':
+            mod.show_viewport = False
+    deps = bpy.context.evaluated_depsgraph_get()
+    evaluated = obj.evaluated_get(deps)
+    mesh = evaluated.to_mesh()
+    points = [evaluated.matrix_world @ v.co for v in mesh.vertices]
+    tree = BVHTree.FromPolygons(points, [p.vertices[:] for p in mesh.polygons])
+    evaluated.to_mesh_clear()
+    # Look from above, so that the result does not depend on how the mesh is built.
+    count = 2 * HALF // SPACING + 1
+    edge = HALF - .001
+    for j in range(count):
+        for i in range(count):
+            x, y = (max(-edge, min(edge, c)) for c in (SPACING * i - HALF, HALF - SPACING * j))
+            hit = tree.ray_cast(Vector((x, y, 5000)), Vector((0, 0, -1)))[0]
+            if not hit:
+                raise ValueError(f'Relieve: no hay suelo en X {x:.0f}, Y {y:.0f}')
+            yield round(hit.z, 4)
+
+
 models, houses = buildings()
 data = dict(models=models, houses=houses, forests=list(forests()))
-for path, value in zip(sys.argv[-2:], (data, dict(roads=list(roads()), yards=list(yards())))):
+ground = dict(spacing=SPACING, heights=list(relief()))
+for path, value in zip(sys.argv[-3:], (data, dict(roads=list(roads()), yards=list(yards())), ground)):
     Path(path).write_text(json.dumps(value, separators=(',', ':'), allow_nan=False)+'\n')

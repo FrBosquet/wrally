@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { Scene } from 'three'
 import { createNetwork } from '../src/road-network.ts'
 import { buildings, nearBuilding } from '../src/valley-scenery.ts'
-import { createLand, grade, key, tiles } from '../src/valley-land.ts'
+import { createLand, key, tiles } from '../src/valley-land.ts'
+import { grade } from '../src/valley-relief.ts'
 import { mount } from '../src/valley.ts'
 
 test('forest instances clear buildings and reload at the same positions',()=>{
