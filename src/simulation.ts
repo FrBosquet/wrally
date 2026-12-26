@@ -2,6 +2,8 @@ import { integrate, stationary, gravel, gravity, dt, type Input, type Ground, ty
 import type { Contact } from './contact.ts'
 export { dt, type Input } from './vehicle.ts'
 
+export type Footing = {height(x:number,z:number):number,paved:boolean}
+
 export type Circuit = {
   road: readonly {x:number,z:number}[]
   sample(index:number):{x:number,z:number}
@@ -11,6 +13,10 @@ export type Circuit = {
   recoveryDistance:number
   freeRoam?:boolean
   roadAt?(x:number,z:number):{grass:number,paved:boolean}
+  // The bridge that a car at this height is on. Everything else describes the ground.
+  footing?(x:number,z:number,y:number):Footing|undefined
+  // The samples of the road that are on a bridge.
+  raised?:readonly boolean[]
   // Is the ground off the road bare earth here, with no grass on it?
   bare?(x:number,z:number):boolean
   grade(x:number,z:number):number
@@ -37,7 +43,8 @@ export function createSimulation(circuit:Circuit) {
   const {sample,heading,drivingHeight,grade,halfWidth,shoulder,resolve,recoveryDistance} = circuit
   function start(index = 0) {
     const {x,z} = sample(index)
-    return {...stationary(),x,z,y:drivingHeight(x,z,0),index,yaw:heading(index),offset:0}
+    const bridge = circuit.raised?.[index] ? circuit.footing?.(x,z,Infinity) : undefined
+    return {...stationary(),x,z,y:bridge ? bridge.height(x,z) : drivingHeight(x,z,0),index,yaw:heading(index),offset:0}
   }
   // Distance to the centreline, projected onto nearby segments to avoid a
   // scalloped edge between metre samples.
@@ -58,10 +65,15 @@ export function createSimulation(circuit:Circuit) {
     const half = setup.track/2
     const rear = -setup.wheelbase*setup.frontWeight
     const front = rear+setup.wheelbase
+    const bridge = circuit.footing?.(c.x,c.z,c.y)
     const paved = circuit.roadAt ? {frontLeft:false,frontRight:false,rearLeft:false,rearRight:false} : undefined
     function grassAt(wheel:keyof NonNullable<WheelGrass['paved']>,forward:number, side:number) {
       const x = c.x+forward*s+side*k
       const z = c.z-forward*k+side*s
+      if(bridge && paved) {
+        paved[wheel] = bridge.paved
+        return 0
+      }
       if(circuit.roadAt && paved) {
         const surface = circuit.roadAt(x,z)
         paved[wheel] = surface.paved
@@ -80,7 +92,10 @@ export function createSimulation(circuit:Circuit) {
   // Curvature follows the smooth landform so the verge lip cannot launch the car.
   const reach = 1.5
   function surface(c:Car) {
-    const at = (dx:number,dz:number) => drivingHeight(c.x+dx,c.z+dz,circuit.roadAt ? 0 : centreDistance(c.index,c.x+dx,c.z+dz))
+    const bridge = circuit.footing?.(c.x,c.z,c.y)
+    const at = (dx:number,dz:number) => bridge ? bridge.height(c.x+dx,c.z+dz)
+      : drivingHeight(c.x+dx,c.z+dz,circuit.roadAt ? 0 : centreDistance(c.index,c.x+dx,c.z+dz))
+    const profile = bridge ? bridge.height : grade
     const height = at(0,0)
     const slopeX = (at(reach,0)-at(-reach,0))/(2*reach)
     const slopeZ = (at(0,reach)-at(0,-reach))/(2*reach)
@@ -88,17 +103,18 @@ export function createSimulation(circuit:Circuit) {
     let bend = 0
     if(travel>1) {
       const dx = c.vx/travel*reach, dz = c.vz/travel*reach
-      bend = (grade(c.x+dx,c.z+dz)-2*grade(c.x,c.z)+grade(c.x-dx,c.z-dz))/reach**2
+      bend = (profile(c.x+dx,c.z+dz)-2*profile(c.x,c.z)+profile(c.x-dx,c.z-dz))/reach**2
     }
     // Vertical speed and acceleration needed to keep the tyres on the surface.
-    return {height,slopeX,slopeZ,rise:slopeX*c.vx+slopeZ*c.vz,lift:travel*travel*bend}
+    return {height,bridge,slopeX,slopeZ,rise:slopeX*c.vx+slopeZ*c.vz,lift:travel*travel*bend}
   }
 
   const flight:Ground = {slopeX:0,slopeZ:0,load:0}
   function step(c:Car, input:Input, setup=gravel, contact?:Contact) {
-    let ground = flight
+    let ground = flight, bridge:Footing|undefined
     if(!c.airborne) {
       const below = surface(c)
+      bridge = below.bridge
       // A crest that drops away faster than gravity launches the car.
       const load = 1+below.lift/gravity
       if(load<0) {
@@ -114,12 +130,15 @@ export function createSimulation(circuit:Circuit) {
     resolve(c,contact)
 
     // Unwrapped progress keeps reverse crossings and recovery from adding laps.
+    const level = circuit.raised && circuit.footing?.(c.x,c.z,c.y)
     let nearest = Infinity
     const index = c.index
     // In free roam the car can approach any part of the track across a field.
     const first = circuit.freeRoam ? 0 : index-2
     const end = circuit.freeRoam ? circuit.road.length : index+3
     for (let i=first; i<end; i++) {
+      // From below, the way back to the road is not up on the bridge.
+      if(circuit.raised?.[i] && !level) continue
       const p = sample(i)
       const dist = (c.x-p.x)**2 + (c.z-p.z)**2
       if (dist < nearest) {
@@ -136,6 +155,11 @@ export function createSimulation(circuit:Circuit) {
     const below = surface(c)
     const last = c.y
     c.landing = 0
+    // Over the edge of a bridge there is nothing to follow down.
+    if(bridge && !below.bridge && last-below.height>.3) {
+      c.airborne = true
+      c.load = 0
+    }
     if(c.airborne) {
       c.vy -= gravity*dt
       c.y += c.vy*dt

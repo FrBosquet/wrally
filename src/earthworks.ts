@@ -1,6 +1,6 @@
 import type { Car } from './simulation.ts'
 import type { Contact } from './contact.ts'
-import type { Network } from './road-network.ts'
+import type { BridgeMaterial, Network } from './road-network.ts'
 
 type Height = (x:number,z:number)=>number
 
@@ -16,13 +16,28 @@ export const lip = 1
 const blend = 6
 const bin = 25
 const bucket = (x:number,z:number)=>Math.floor(x/bin)+1000*Math.floor(z/bin)
+// The ground falls away under a bridge from here on. The averages of the ground
+// before it still see nothing but the full height of the road.
+const drop = blend+1
+// A car this far below the road of a bridge is still on it.
+export const step = 1
 const ease = (t:number)=>{ const u = Math.max(0,Math.min(1,t)); return u*u*(3-2*u) }
 
-type Work = {id:string,flat:number,reach:number,points:readonly {x:number,z:number}[],level:number[],share:number[]}
+type Edge = Network['edges'][number]
+// `level` and `share` shape the ground, and `road` the way over any bridge.
+type Profile = {level:number[],share:number[]}
+type Work = Profile & {id:string,flat:number,reach:number,points:readonly {x:number,z:number}[],road:Profile}
+export type Bridge = {edge:Edge,a:number,b:number,material:BridgeMaterial,left:boolean,right:boolean
+  // From the axis to the outer edge.
+  half:number,paved:boolean
+  // Where a point is: how far along the samples of the road and how far to its right.
+  locate(x:number,z:number,margin?:number):{s:number,d:number}|undefined
+  // The road, with its own slopes at the sides as if there were no bridge.
+  height(x:number,z:number):number}
 
 // The level of a road with its own height at each sample, and how much of it
 // applies: 0 where the road lies on the terrain, 1 where it sets the height.
-function profile(edge:Network['edges'][number],terrain:Height):Work|undefined {
+function profile(edge:Edge,terrain:Height):Work|undefined {
   const {rise,points,width,id} = edge
   if(!rise?.heights.some(y=>y!==null)) return
   const {heights,controls,marks} = rise
@@ -37,7 +52,15 @@ function profile(edge:Network['edges'][number],terrain:Height):Work|undefined {
     const end = Math.min(i,points.length-1-i)
     share.push(ease(3*(a*u+b*t))*ease((end-14)/16))
   })
-  return {id,flat:width/2+berm,reach:0,points,level,share}
+  const road = {level:[...level],share:[...share]}
+  for(const {a,b} of edge.bridges) for(let i=a;i<=b;i++) {
+    const inside = Math.min(i-a,b-i)-drop, p = points[i], ground = terrain(p.x,p.z)
+    if(inside<=0 || level[i]<ground) continue
+    // The embankment ends in a slope of 45 degrees. Beyond it the terrain is whole.
+    level[i] = Math.max(ground,level[i]-inside)
+    share[i] *= ease((level[i]-ground)/1.5)
+  }
+  return {id,flat:width/2+berm,reach:0,points,level,share,road}
 }
 
 // Cut or fill the terrain so that it meets the roads that have their own height.
@@ -141,13 +164,71 @@ export function createEarthworks(network:Network|undefined,terrain:Height) {
   // Is the terrain changed here, give or take a margin in metres of height?
   const touches = (x:number,z:number,margin = 0)=>near(x,z) && at(x,z).field>-margin
 
+  // The road over a bridge is a second level above the ground.
+  const bridges = (network?.edges ?? []).flatMap(edge=>edge.bridges.map((span):Bridge=>{
+    const {points,width} = edge, {a,b} = span
+    const work = works.find(w=>w.id===edge.id), last = points.length-1
+    const from = Math.max(0,a-12), to = Math.min(last,b+12), part = points.slice(from,to+1)
+    const xs = part.map(p=>p.x), zs = part.map(p=>p.z), reach = width/2+berm+4
+    const west = Math.min(...xs)-reach, east = Math.max(...xs)+reach
+    const north = Math.min(...zs)-reach, south = Math.max(...zs)+reach
+    const half = width/2+berm-.05
+    function locate(x:number,z:number,margin = 0) {
+      if(x<west || x>east || z<north || z>south) return
+      let nearest = Infinity, s = 0, d = 0
+      for(let i=from;i<to;i++) {
+        const p = points[i], q = points[i+1], dx = q.x-p.x, dz = q.z-p.z, u = x-p.x, v = z-p.z
+        const inv = 1/(dx*dx+dz*dz), t = Math.max(0,Math.min(1,(u*dx+v*dz)*inv))
+        const away = (u-t*dx)**2+(v-t*dz)**2
+        if(away>=nearest) continue
+        nearest = away
+        s = i+t
+        d = (dx*v-dz*u)*Math.sqrt(inv)
+      }
+      if(s<a-margin || s>b+margin || nearest>(half+margin)**2) return
+      return {s,d}
+    }
+    function over(x:number,z:number) {
+      const at = locate(x,z,3)
+      // On either side of the bridge the road lies on the ground.
+      if(!work || !at || at.s<=a || at.s>=b) return height(x,z)
+      const {level,share} = work.road, ground = terrain(x,z)
+      const first = Math.max(0,Math.floor(at.s)-12), end = Math.min(last,Math.ceil(at.s)+12)
+      let sum = 0, y = 0, part = 0
+      for(let i=first;i<=end;i++) {
+        const w = 1-((x-points[i].x)**2+(z-points[i].z)**2-at.d**2)/blend**2
+        if(w<=0) continue
+        const weight = w*w*w
+        sum += weight
+        y += weight*level[i]
+        part += weight*share[i]
+      }
+      return ground-part/sum*(ground-y/sum)-Math.max(0,Math.abs(at.d)-work.flat)*fillSlope
+    }
+    return {...span,edge,half,paved:edge.paved,locate,height:over}
+  }))
+  // The bridge that carries a car at this height, or undefined on the ground.
+  // It takes over a little before the bridge, so that the wheels ahead find it.
+  function footing(x:number,z:number,y:number) {
+    for(const bridge of bridges) {
+      const at = bridge.locate(x,z,3)
+      if(at && Math.abs(at.d)<=bridge.half && y>bridge.height(x,z)-step) return bridge
+    }
+  }
+
+  // The height of one road, over its bridges.
+  function along(edge:Edge) {
+    const own = bridges.filter(b=>b.edge.id===edge.id)
+    return (x:number,z:number)=>(own.find(b=>b.locate(x,z)) ?? {height}).height(x,z)
+  }
+
   // The face of a cutting is too steep to rush up. It takes the speed out of a
   // car that runs into it, and leaves enough to climb a little. So does any
   // steep hillside, more firmly the closer it is to a wall. Otherwise a car
   // would keep its speed over the ground and leave a cliff like a rocket.
   const climb = 4, tooSteep = .6
   function resolve(car:Car,dt:number,contact?:Contact) {
-    if(car.airborne) return
+    if(car.airborne || footing(car.x,car.z,car.y)) return
     const h = .5
     const nx = height(car.x+h,car.z)-height(car.x-h,car.z), nz = height(car.x,car.z+h)-height(car.x,car.z-h)
     const steep = Math.hypot(nx,nz)/(2*h)
@@ -163,6 +244,6 @@ export function createEarthworks(network:Network|undefined,terrain:Height) {
     car.vz -= lost*nz/(steep*2*h)
     if(contact) contact.normal = Math.max(contact.normal,.4*(into-limit))
   }
-  return {works,at,near,height,touches,resolve}
+  return {works,bridges,at,near,height,touches,footing,along,resolve}
 }
 export type Earthworks = ReturnType<typeof createEarthworks>

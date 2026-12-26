@@ -2,12 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group, Mesh, Vector3 } from 'three'
 import { roadBuilder } from '../src/road-mesh.ts'
-import { createNetwork } from '../src/road-network.ts'
+import { createNetwork, type Definition } from '../src/road-network.ts'
+import data from '../src/valley-roads.json' with { type:'json' }
 import { size, tiles } from '../src/valley-land.ts'
 import { grade } from '../src/valley-relief.ts'
 
 test('Valley roads follow driving height and meet across junctions and tiles',()=>{
-  const net = createNetwork(), build = roadBuilder(net,grade,size)
+  // Bridges leave out the shoulder, and have their own test.
+  const map:Definition = structuredClone(data)
+  for(const road of map.roads) delete road.bridges
+  const net = createNetwork(map), build = roadBuilder(net,grade,size)
   const edges = new Map<string,number>(), names = new Set<string>()
   let maxError = 0
   for(const tile of tiles) {

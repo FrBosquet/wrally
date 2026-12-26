@@ -55,6 +55,28 @@ def forests():
         yield dict(x=round(loc.x, 3), z=round(-loc.y, 3), radius=round(radius, 3))
 
 
+def inputs(mod, names):
+    items = mod.node_group.interface.items_tree
+    return {item.name: getattr(mod.properties.inputs, item.identifier).value for item in items
+            if item.item_type == 'SOCKET' and item.in_out == 'INPUT' and item.name in names}
+
+
+MATERIALS = {'Piedra': 'stone', 'Hormigón': 'concrete', 'Hierro': 'iron', 'Madera': 'wood'}
+
+
+def bridges(obj):
+    # Each bridge is one more modifier on its road. A hidden one is left out.
+    for mod in obj.modifiers:
+        if mod.type != 'NODES' or not mod.node_group or mod.node_group.name != 'Puente' or not mod.show_viewport:
+            continue
+        values = inputs(mod, ('Posición', 'Largo', 'Material', 'Pretil'))
+        if values['Material'] not in MATERIALS or values['Pretil'] not in ('Ambos', 'Izquierdo', 'Derecho', 'Ninguno'):
+            raise ValueError(f'{obj.name}: elige el material y el pretil del puente')
+        middle, half = values['Posición'], values['Largo'] / 2
+        yield {'from': round(middle - half, 2), 'to': round(middle + half, 2), 'material': MATERIALS[values['Material']],
+               'left': values['Pretil'] in ('Ambos', 'Izquierdo'), 'right': values['Pretil'] in ('Ambos', 'Derecho')}
+
+
 def roads():
     for obj in bpy.data.collections['Carreteras'].all_objects:
         if obj.type != 'CURVE':
@@ -75,9 +97,7 @@ def roads():
                     and m.node_group.name == 'Carretera'), None)
         if not mod:
             raise ValueError(f'{obj.name}: falta el modificador Carretera. Duplica una carretera existente')
-        inputs = {item.name: getattr(mod.properties.inputs, item.identifier).value
-                  for item in mod.node_group.interface.items_tree
-                  if item.item_type == 'SOCKET' and item.in_out == 'INPUT' and item.name in ('Ancho', 'Asfalto', 'Altura propia')}
+        values = inputs(mod, ('Ancho', 'Asfalto', 'Altura propia'))
         controls = []
         for i, point in enumerate(points):
             if i:
@@ -86,11 +106,14 @@ def roads():
             if i < len(points) - 1:
                 controls.append(point.handle_right)
         controls = [matrix @ c for c in controls]
-        road = dict(id=obj.name, width=round(inputs['Ancho'], 2),
-                    surface='asphalt' if inputs['Asfalto'] else 'gravel',
+        road = dict(id=obj.name, width=round(values['Ancho'], 2),
+                    surface='asphalt' if values['Asfalto'] else 'gravel',
                     points=[[round(p.x, 3), round(-p.y, 3)] for p in controls])
-        if inputs['Altura propia']:
+        if values['Altura propia']:
             road['heights'] = [round(p.z, 3) for p in controls]
+        spans = sorted(bridges(obj), key=lambda bridge: bridge['from'])
+        if spans:
+            road['bridges'] = spans
         yield road
 
 

@@ -54,7 +54,7 @@ export function puffMaterial() {
 
 // Two dynamic draws, with fixed memory even over many laps.
 export function createTrails(scene:T.Scene,{wheelGrass,circuit}:Simulation) {
-  const {sample,drivingHeight,grade} = circuit
+  const {sample,drivingHeight} = circuit
   const marks = new T.BufferGeometry()
   const vertices = new T.BufferAttribute(new Float32Array(segmentCount*12),3).setUsage(T.DynamicDrawUsage)
   const colors = new T.BufferAttribute(new Float32Array(segmentCount*16),4).setUsage(T.DynamicDrawUsage)
@@ -121,6 +121,8 @@ export function createTrails(scene:T.Scene,{wheelGrass,circuit}:Simulation) {
     const velocity = speed(car)
     const grass = wheelGrass(car,setup)
     const s = Math.sin(car.yaw), k = Math.cos(car.yaw)
+    const bridge = circuit.footing?.(car.x,car.z,car.y)
+    const grade = bridge ? bridge.height : circuit.grade
 
     for(const wheel of wheels) {
       if(car.airborne) {
@@ -145,7 +147,7 @@ export function createTrails(scene:T.Scene,{wheelGrass,circuit}:Simulation) {
       }
       const skid = clamp(Math.max((Math.abs(wheel.front ? car.frontSlip : car.rearSlip)-.095)*3.5,(slip-.18)*2))
       const axle = circuit.roadAt ? car : sample(car.index+(wheel.front ? 1 : -1))
-      pos.set(x,drivingHeight(x,z,Math.hypot(axle.x-x,axle.z-z))+.021,z)
+      pos.set(x,(bridge ? bridge.height(x,z) : drivingHeight(x,z,Math.hypot(axle.x-x,axle.z-z)))+.021,z)
       const smoke = clamp((skid-.28)/.72)
       // Grass gives way at lower slip: rolling through it already churns earth.
       const churn = clamp(skid+turf*(.25+skid))

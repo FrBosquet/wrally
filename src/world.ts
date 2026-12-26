@@ -20,6 +20,8 @@ export type World = {
   // A line under the result of the last stage.
   note?(text:string):void
   simulation:Simulation
+  // The underside of a bridge above a point on the ground.
+  roof?(x:number,z:number):number|undefined
   probe:Vector3
   focus?:Vector3
   showAsphalt(paved:boolean):void

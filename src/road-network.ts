@@ -6,9 +6,15 @@ import { yardDistance, type Yard } from './yards.ts'
 // per segment, with the shared point in between. Empty means a straight road.
 // `heights` sets the level at each point of the curve, both ends and handles
 // included. Null leaves that point on the terrain.
+// A bridge runs between two distances from the start of its road, in metres.
+// Its parapets stand left and right of a driver who follows the road as drawn.
+const bridgeMaterials = ['stone','concrete','iron','wood'] as const
+export type BridgeMaterial = typeof bridgeMaterials[number]
+export type BridgeDefinition = {from:number,to:number,material:string,left:boolean,right:boolean}
 export type Definition = {
   nodes:Record<string,number[]>
-  roads:{id:string,from:string,to:string,width:number,surface:string,via:number[][],heights?:(number|null)[]}[]
+  roads:{id:string,from:string,to:string,width:number,surface:string,via:number[][],heights?:(number|null)[],
+    bridges?:BridgeDefinition[]}[]
   yards?:Yard[]
 }
 type Point = {x:number,z:number}
@@ -19,7 +25,7 @@ export function createNetwork({nodes,roads,yards=[]}:Definition=data) {
   const road:Point[] = [], headings:number[] = []
   const links = new Map<string,string[]>()
   const ids = new Set<string>()
-  const edges = roads.map(({id,from,to,width,surface,via,heights})=>{
+  const edges = roads.map(({id,from,to,width,surface,via,heights,bridges:drawn=[]})=>{
     if(ids.has(id) || !nodes[from] || !nodes[to] || from===to || !(width>0 && width<=16)
       || !['gravel','asphalt'].includes(surface)) throw Error('Invalid road: '+id)
     ids.add(id)
@@ -53,16 +59,23 @@ export function createNetwork({nodes,roads,yards=[]}:Definition=data) {
       const from = part ? lengths[part-1] : 0
       return [part,curve.curves[part].getUtoTmapping((d-from)/(lengths[part]-from),0)]
     })}
-    return {id,from,to,width,paved:surface==='asphalt',length,points,offset,rise}
+    // Bridges start and end at a sample, where the road mesh has a row.
+    const bridges = drawn.map(({from,to,left,right,...rest})=>{
+      const [a,b] = [from,to].map(d=>Math.round(d/length*(points.length-1)))
+      const material = bridgeMaterials.find(m=>m===rest.material)
+      if(!material || !(a>=0 && b>a && b<points.length)) throw Error('Invalid bridge: '+id)
+      return {material,left,right,a,b}
+    })
+    return {id,from,to,width,paved:surface==='asphalt',length,points,offset,rise,bridges}
   })
   // Each segment belongs to every search bin touched by its verge and clearance.
   // Never connect the last sample of one edge to the first of the next.
-  type Segment = {a:Point,dx:number,dz:number,inv:number,edge:typeof edges[number]}
+  type Segment = {a:Point,dx:number,dz:number,inv:number,edge:typeof edges[number],raised:boolean}
   const bins = new Map<number,Segment[]>()
   for(const edge of edges) for(let k=1;k<edge.points.length;k++) {
     const a = edge.points[k-1], b = edge.points[k]
     const dx = b.x-a.x, dz = b.z-a.z
-    const segment = {a,dx,dz,inv:1/(dx*dx+dz*dz),edge}
+    const segment = {a,dx,dz,inv:1/(dx*dx+dz*dz),edge,raised:edge.bridges.some(s=>k>s.a && k<=s.b)}
     const margin = edge.width/2+6
     for(let i=Math.floor((a.x-margin)/bin);i<=Math.floor((a.x+margin)/bin);i++)
       for(let j=Math.floor((a.z-margin)/bin);j<=Math.floor((a.z+margin)/bin);j++) {
@@ -84,10 +97,12 @@ export function createNetwork({nodes,roads,yards=[]}:Definition=data) {
   // `yard` names the building of the yard under a point, give or take a metre,
   // off the road itself.
   // `road` is the clearance to the nearest road alone.
-  function at(x:number,z:number) {
+  // On the ground, the roads that pass overhead on a bridge do not count.
+  function at(x:number,z:number,ground = false) {
     let asphalt = Infinity, dirt = Infinity
     const list = bins.get(bucket(x,z))
-    if(list) for(const {a,dx,dz,inv,edge} of list) {
+    if(list) for(const {a,dx,dz,inv,edge,raised} of list) {
+      if(raised && ground) continue
       const u = x-a.x, v = z-a.z
       const t = Math.max(0,Math.min(1,(u*dx+v*dz)*inv))
       const distance = Math.sqrt((u-t*dx)**2+(v-t*dz)**2)-edge.width/2

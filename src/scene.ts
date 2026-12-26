@@ -107,8 +107,9 @@ type Tilt = {pitch:number,roll:number}
 function placeBody(target:T.Object3D, car:Car, elapsed:number, tilt:Tilt) {
   const {x,z,yaw,offset} = car
   const s = Math.sin(yaw), k = Math.cos(yaw)
-  const {drivingHeight} = world.simulation.circuit
-  const height = (dx:number,dz:number) => drivingHeight(x+dx,z+dz,offset)
+  const {drivingHeight,footing} = world.simulation.circuit
+  const bridge = footing?.(x,z,car.y)
+  const height = (dx:number,dz:number) => bridge ? bridge.height(x+dx,z+dz) : drivingHeight(x+dx,z+dz,offset)
   // In the air the chassis follows its trajectory and keeps its last roll.
   const forward = forwardSpeed(car)
   const targetPitch = car.airborne ? Math.atan2(car.vy,Math.max(3,Math.abs(forward)))

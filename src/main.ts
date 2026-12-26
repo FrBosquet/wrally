@@ -390,7 +390,9 @@ renderer.setAnimationLoop(time => {
   // The ghost replays at the lap time of the drawn car, which trails the latest step.
   const replay = laps.clock-(interpolate ? dt-pending : 0)
   poseGhost(!circuit.freeRoam && settings.ghost && ghost.pose(replay,ghostShown) ? ghostShown : undefined,drawn,elapsed)
-  orbit.update({x:drawn.x,z:drawn.z,chase:drawnChase,height:ground},elapsed,{pad,floor:groundHeight,grade})
+  const bridge = circuit.footing?.(drawn.x,drawn.z,drawn.y)
+  orbit.update({x:drawn.x,z:drawn.z,chase:drawnChase,height:ground,y:drawn.y},elapsed,{pad,
+    floor:bridge ? bridge.height : groundHeight,grade:bridge ? bridge.height : grade,roof:bridge ? undefined : world.roof})
   camera.updateMatrixWorld()
   const look = camera.matrixWorld.elements
   eye.x = camera.position.x

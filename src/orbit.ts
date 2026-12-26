@@ -4,15 +4,17 @@ const restElevation = Math.atan2(10.5-.7,10.5)
 const restRadius = Math.hypot(10.5-.7,10.5)
 const wrap = (angle:number) => Math.atan2(Math.sin(angle),Math.cos(angle))
 
-// What the camera follows: ground position, chase heading and ground height.
-export type OrbitTarget = { x:number, z:number, chase:number, height?:number }
+// What the camera follows: ground position, chase heading, ground height and the
+// height of the car itself.
+export type OrbitTarget = { x:number, z:number, chase:number, height?:number, y?:number }
 type Surface = (x:number,z:number)=>number
 // pad: right stick orbits the camera. floor: ground height, keeps the sightline
 // clear of hillsides. grade: road profile, tilts the view ahead on climbs.
-export type OrbitOptions = { pad?:Gamepad, floor?:Surface, grade?:Surface }
+// roof: underside of a bridge overhead, keeps the camera below it.
+export type OrbitOptions = { pad?:Gamepad, floor?:Surface, grade?:Surface, roof?:(x:number,z:number)=>number|undefined }
 
 export function orbitCamera(canvas:HTMLCanvasElement,camera:PerspectiveCamera) {
-  let climb = 0
+  let climb = 0, lid = Math.PI/2, last:number|undefined, drop = 0
   let pointer:number|null = null
   let lastX = 0, lastY = 0
   let azimuth = 0, elevation = restElevation, hold = 0
@@ -46,9 +48,17 @@ export function orbitCamera(canvas:HTMLCanvasElement,camera:PerspectiveCamera) {
     release()
     climb = azimuth = hold = 0
     elevation = restElevation
+    lid = Math.PI/2
+    last = undefined
+    drop = 0
   }
 
-  function update({x,z,chase,height=0}:OrbitTarget, elapsed:number, {pad,floor,grade}:OrbitOptions = {}) {
+  function update({x,z,chase,height:ground=0,y=ground}:OrbitTarget, elapsed:number, {pad,floor,grade,roof}:OrbitOptions = {}) {
+    // Off the side of a bridge the ground is suddenly far below. Fall with the car.
+    if(last!==undefined && last-ground>.8) drop += last-ground
+    last = ground
+    drop = Math.max(0,Math.min(drop,y-ground))
+    const height = ground+drop
     const horizontal = pad?.axes[2] ?? 0, vertical = pad?.axes[3] ?? 0
     const magnitude = Math.hypot(horizontal,vertical)
     const active = pointer!==null || magnitude>.16
@@ -79,6 +89,15 @@ export function orbitCamera(canvas:HTMLCanvasElement,camera:PerspectiveCamera) {
         pitch = Math.max(pitch,Math.atan2(rise,d))
       }
     }
+    // Look from below a bridge while it would hide the car, then rise again.
+    let limit = Math.PI/2
+    if(roof) for(let d=0;d<=restRadius*Math.cos(Math.min(pitch,limit,lid))+1;d+=.1) {
+      const under = roof(x+d*dx,z+d*dz)
+      if(under!==undefined && under>height) limit = Math.min(limit,Math.max(.09,Math.atan2(under-height-1.1,Math.max(d,.1))))
+    }
+    lid = limit<lid ? limit : Math.min(limit,lid+(pitch+.02-lid)*(1-Math.exp(-elapsed*4)))
+    if(lid<pitch) pitch = lid
+    else lid = limit
     const distance = restRadius*Math.cos(pitch)
     camera.position.set(x+distance*dx,height+.7+restRadius*Math.sin(pitch),z+distance*dz)
     camera.rotation.set(restElevation-pitch-.545,-yaw,0,'YXZ')

@@ -1,15 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildGraph, checkClimbs, checkRoads, checkSlopes, checkStage, checkYards, type RoadCurve } from '../scripts/valley-roads.ts'
+import { buildGraph, checkBridges, checkClimbs, checkRoads, checkSlopes, checkSpans, checkStage, checkYards, type RoadCurve } from '../scripts/valley-roads.ts'
 import { createNetwork, type Definition } from '../src/road-network.ts'
 import { grade } from '../src/valley-relief.ts'
 import data from '../src/valley-roads.json' with { type:'json' }
 import { hills } from './hills.ts'
 
 const map:Definition = data
-const curves = ():RoadCurve[]=>map.roads.map(({id,from,to,width,surface,via,heights})=>{
+const curves = ():RoadCurve[]=>map.roads.map(({id,from,to,width,surface,via,heights,bridges})=>{
   const points = structuredClone([map.nodes[from],...via,map.nodes[to]])
-  return {id,width,surface,points,...heights && {heights:heights.map((y,i)=>y ?? grade(points[i][0],points[i][1]))}}
+  return {id,width,surface,points,...heights && {heights:heights.map((y,i)=>y ?? grade(points[i][0],points[i][1]))},
+    ...bridges && {bridges}}
 })
 const straight = (id:string,a:number[],b:number[],width=6):RoadCurve=>({id,width,surface:'gravel',
   points:[0,1/3,2/3,1].map(t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])})
@@ -24,6 +25,8 @@ test('the committed roads survive a round trip in any order and pass every check
   checkStage(net)
   checkSlopes(net,[])
   checkClimbs(net)
+  checkSpans(graph,id=>net.edges.find(e=>e.id===id)!.length)
+  checkBridges(net)
 })
 
 test('nearby ends snap to one junction, which keeps its name when it moves',()=>{

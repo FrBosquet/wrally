@@ -3,12 +3,13 @@
 import { createEarthworks } from '../src/earthworks.ts'
 import { grade } from '../src/valley-relief.ts'
 import { yardDistance } from '../src/yards.ts'
-import type { Definition, Network } from '../src/road-network.ts'
+import { planBridge, roadHeadroom } from '../src/bridges.ts'
+import type { BridgeDefinition, Definition, Network } from '../src/road-network.ts'
 import { valleyStage } from '../src/valley-stage.ts'
 
 type Position = number[]
 type Height = (x:number,z:number)=>number
-export type RoadCurve = {id:string,width:number,surface:string,points:Position[],heights?:number[]}
+export type RoadCurve = {id:string,width:number,surface:string,points:Position[],heights?:number[],bridges?:BridgeDefinition[]}
 type End = {id:string,side:'from'|'to',at:Position,was?:string}
 
 const snap = 3 // metres between road ends that count as the same junction
@@ -17,7 +18,7 @@ const shoulder = .5
 const edgeOfMap = 740
 const loose = 1 // metres off the terrain where a point starts to set the height
 const rampEnd = 30 // samples that a road needs to leave the level of its junction
-const deepest = 15, steepest = .25, steepestGround = .35
+const deepest = 15, highestBridge = 40, betweenBridges = 16, steepest = .25, steepestGround = .35
 
 const gap = (a:Position,b:Position)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 const round = (value:number)=>Math.round(value*1000)/1000+0
@@ -71,7 +72,7 @@ export function buildGraph(curves:RoadCurve[],previous:Definition,terrain:Height
     const own = points.map((p,i)=>i%3===0 && Math.abs(heights[i]-terrain(p[0],p[1]))>loose)
     return heights.map((y,i)=>own[Math.round(i/3)*3] ? y : null)
   }
-  const roads = sorted.map(({id,width,surface,points,heights})=>{
+  const roads = sorted.map(({id,width,surface,points,heights,bridges})=>{
     if(!(width>=3 && width<=16)) throw Error(id+': el ancho debe estar entre 3 y 16 m')
     const name = (side:End['side'])=>names.get(groups.find(g=>g.some(e=>e.id===id && e.side===side))!)!
     const from = name('from'), to = name('to')
@@ -84,9 +85,46 @@ export function buildGraph(curves:RoadCurve[],previous:Definition,terrain:Height
     carry(via[0],points[0],nodes[from])
     carry(via.at(-1)!,points.at(-1)!,nodes[to])
     const levels = heights && rise(points,heights)
-    return {id,from,to,width,surface,via,...levels?.some(y=>y!==null) && {heights:levels}}
+    return {id,from,to,width,surface,via,...levels?.some(y=>y!==null) && {heights:levels},...bridges?.length && {bridges}}
   })
   return {nodes,roads}
+}
+
+// Bridges have their own checks before the network is built, which needs valid ones.
+export function checkSpans({roads}:Definition,length:(id:string)=>number) {
+  for(const {id,bridges=[],heights} of roads) {
+    const metres = Math.round(length(id))
+    let last = -Infinity
+    for(const {from,to} of bridges) {
+      const name = id+': el puente en '+Math.round((from+to)/2)+' m'
+      if(!heights) throw Error(name+' necesita que la carretera tenga Altura propia y puntos por encima del terreno')
+      if(from<2*apron || to>metres-2*apron) throw Error(name+' debe quedar a más de '+2*apron+' m de los extremos. La carretera mide '+metres+' m')
+      if(to-from<16) throw Error(name+' debe medir al menos 16 m')
+      if(from<last+betweenBridges) throw Error(name+' está a menos de '+betweenBridges+' m del anterior. Sepáralos o júntalos en uno')
+      last = to
+    }
+  }
+}
+
+// A bridge needs air below it, and whatever passes there needs room.
+export function checkBridges(net:Network,terrain:Height = grade) {
+  const works = createEarthworks(net,terrain)
+  for(const bridge of works.bridges) {
+    const {edge,a,b,half} = bridge, plan = planBridge(bridge,works,net)
+    const middle = edge.points[Math.round((a+b)/2)], name = edge.id+': el puente en '+place(middle)
+    if(plan.to-plan.from<=4) throw Error(name+' está demasiado cerca del suelo. Sube la carretera, alarga el puente o quítalo')
+    for(const p of plan.below) {
+      const room = p.edge.width/2+shoulder
+      for(let s=a;s<=b;s+=.5) for(const d of [-half,0,half]) {
+        const q = plan.place(s,d)
+        if(Math.hypot(q.x-p.x,q.z-p.z)>room) continue
+        const free = plan.deck(s)-plan.under(s)-plan.ground(s,d)
+        if(free<roadHeadroom) throw Error(name+': '+p.edge.id+' no cabe por debajo. '
+          +(free>0 ? 'Quedan '+free.toFixed(1)+' m libres y necesita '+roadHeadroom : 'Choca con un pilar o un estribo'))
+      }
+    }
+    if(!plan.fits) throw Error(name+': no hay sitio para los pilares. Cambia su largo, su posición o el material')
+  }
 }
 
 export function checkRoads(net:Network) {
@@ -106,16 +144,19 @@ export function checkRoads(net:Network) {
         throw Error(id+': curva demasiado cerrada en '+place(b)+'. El radio mínimo es '+radius+' m')
     }
   }
+  const over = (edge:Network['edges'][number],i:number)=>edge.bridges.some(p=>i>=p.a && i<=p.b)
   const near = (edge:Network['edges'][number],i:number)=>i<apron ? edge.from : i>edge.points.length-1-apron ? edge.to : undefined
   for(const [n,a] of edges.entries()) for(const b of edges.slice(n)) {
     const room = (a.width+b.width)/2+2*shoulder
     for(let i=0;i<a.points.length;i++) for(let j=a===b ? i+Math.ceil(2*room) : 0;j<b.points.length;j++) {
       const p = a.points[i], q = b.points[j]
       if(Math.abs(p.x-q.x)>=room || Math.abs(p.z-q.z)>=room || Math.hypot(p.x-q.x,p.z-q.z)>=room) continue
+      // One road may cross over the other. Its bridge has its own check.
+      if(a!==b && over(a,i)!==over(b,j)) continue
       const node = near(a,i), other = near(b,j)
       if(node && (node===b.from || node===b.to) || other && (other===a.from || other===a.to)) continue
       if(a===b) throw Error(a.id+' se pisa a sí misma en '+place(p))
-      throw Error(a.id+' y '+b.id+' se pisan en '+place(p)+'. Sepáralas o corta ambas y une sus extremos en un cruce')
+      throw Error(a.id+' y '+b.id+' se pisan en '+place(p)+'. Sepáralas, pon un puente o corta ambas y une sus extremos en un cruce')
     }
   }
   // A road that stops just short of another is a missed junction.
@@ -156,10 +197,11 @@ export function checkSlopes(net:Network, houses:readonly {name:string,x:number,z
         throw Error(id+': el punto con altura en '+at+' debe estar a más de '+rampEnd+' m de los extremos')
     })
     const works = createEarthworks({...net,edges:[edge]},terrain)
-    const level = points.map(p=>works.height(p.x,p.z))
+    const road = works.along(edge), level = points.map(p=>road(p.x,p.z))
+    const over = (i:number)=>edge.bridges.some(p=>i>=p.a && i<=p.b)
     points.forEach((p,i)=>{
-      const depth = Math.abs(level[i]-terrain(p.x,p.z))
-      if(depth>deepest) throw Error(id+' se separa '+Math.round(depth)+' m del terreno en '+place(p)+'. El máximo es '+deepest+' m')
+      const depth = Math.abs(level[i]-terrain(p.x,p.z)), most = over(i) ? highestBridge : deepest
+      if(depth>most) throw Error(id+' se separa '+Math.round(depth)+' m del terreno en '+place(p)+'. El máximo es '+most+' m'+(over(i) ? '' : ', salvo en un puente'))
       // Only the ramps that were drawn. The terrain has its own slopes.
       const a = Math.max(0,i-5), b = Math.min(last,i+5), slope = Math.abs(level[b]-level[a])/(b-a)
       if(depth>.3 && slope>steepest)
@@ -201,8 +243,8 @@ export function checkSlopes(net:Network, houses:readonly {name:string,x:number,z
 // the ramps, which have their own check.
 export function checkClimbs(net:Network,terrain:Height = grade) {
   const works = createEarthworks(net,terrain)
-  for(const {id,points} of net.edges) {
-    const level = points.map(p=>works.height(p.x,p.z))
+  for(const edge of net.edges) {
+    const {id,points} = edge, road = works.along(edge), level = points.map(p=>road(p.x,p.z))
     for(let i=0;i+10<points.length;i++) {
       const slope = Math.abs(level[i+10]-level[i])/10
       if(slope>steepestGround) throw Error(id+': el relieve sube un '+Math.round(slope*100)+' % en '+place(points[i+5])

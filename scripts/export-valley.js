@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, copyFileSync, writeFileS
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createNetwork } from '../src/road-network.ts'
-import { buildGraph, checkClimbs, checkRoads, checkSlopes, checkStage, checkYards } from './valley-roads.ts'
+import { buildGraph, checkBridges, checkClimbs, checkRoads, checkSlopes, checkSpans, checkStage, checkYards } from './valley-roads.ts'
 import { packRelief, readRelief } from '../src/valley-relief.ts'
 import { rooms } from '../src/rooms/index.ts'
 
@@ -21,6 +21,8 @@ try {
   const {heights,spacing} = JSON.parse(readFileSync(ground,'utf8'))
   const relief = packRelief(heights,spacing), grade = readRelief(relief)
   const graph = {...buildGraph(drawn.roads,JSON.parse(readFileSync('src/valley-roads.json','utf8')),grade),yards:drawn.yards}
+  const bare = createNetwork({...graph,roads:graph.roads.map(road=>({...road,bridges:[]}))})
+  checkSpans(graph,id=>bare.edges.find(e=>e.id===id).length)
   const net = createNetwork(graph)
   checkRoads(net)
   checkStage(net)
@@ -37,6 +39,7 @@ try {
   }
   checkSlopes(net,houses.map(house=>({...house,radius:reach(house)})),grade)
   checkClimbs(net,grade)
+  checkBridges(net,grade)
   // Write the files only once everything is valid.
   const lines = list=>list.map(item=>'    '+item).join(',\n')
   writeFileSync('src/valley-roads.json','{\n  "nodes": {\n'
@@ -45,9 +48,10 @@ try {
     +'\n  ],\n  "yards": [\n'+lines(graph.yards.map(yard=>JSON.stringify(yard)))+'\n  ]\n}\n')
   copyFileSync(file,'src/valley-scenery.json')
   writeFileSync('src/valley-relief.json',JSON.stringify(relief)+'\n')
+  const spans = net.edges.reduce((sum,e)=>sum+e.bridges.length,0)
   const metres = net.edges.reduce((sum,e)=>sum+e.length,0)
   console.log(houses.length+' edificios, '+forests.length+' bosques, '+net.edges.length+' carreteras, '
-    +net.links.size+' cruces y finales, '+net.yards.length+' aparcamientos, '+(metres/1000).toFixed(1)+' km, relieve de '+Math.round(heights.reduce((a,b)=>Math.min(a,b)))+' a '+Math.round(heights.reduce((a,b)=>Math.max(a,b)))+' m')
+    +net.links.size+' cruces y finales, '+net.yards.length+' aparcamientos, '+(spans===1 ? '1 puente, ' : spans+' puentes, ')+(metres/1000).toFixed(1)+' km, relieve de '+Math.round(heights.reduce((a,b)=>Math.min(a,b)))+' a '+Math.round(heights.reduce((a,b)=>Math.max(a,b)))+' m')
 } finally {
   rmSync(temp,{recursive:true,force:true})
 }

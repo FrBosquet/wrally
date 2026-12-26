@@ -6,6 +6,8 @@ import type { Network } from './road-network.ts'
 import { surfaceTexture } from './surfaces.ts'
 import * as T from 'three'
 import { createEarthworks, type Earthworks } from './earthworks.ts'
+import { createBridges } from './bridges.ts'
+import { bridgeGeometry } from './bridge-mesh.ts'
 import { groundMeshes, vergeMaterial } from './valley-ground.ts'
 import { arms, hit, push, type Contact, type Obstacle } from './contact.ts'
 import { dt, type Car } from './simulation.ts'
@@ -100,7 +102,18 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
     group.add(mesh)
     return mesh
   }
-  const buildRoads = network && roadBuilder(network,height,size)
+  const buildRoads = network && roadBuilder(network,height,size,works.along)
+  // A bridge can span several tiles, so it belongs to none of them.
+  const bridges = createBridges(works,network)
+  const masonry = new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  const spans = bridges.plans.map(plan=>{
+    const mesh = new T.Mesh(bridgeGeometry(plan),masonry)
+    mesh.name = 'Bridge '+plan.bridge.edge.id
+    mesh.castShadow = mesh.receiveShadow = true
+    mesh.geometry.computeBoundingSphere()
+    scene.add(mesh)
+    return mesh
+  })
   const active = new Map<number,ReturnType<typeof build>>()
   function build(tile:Tile) {
     const group = new T.Group()
@@ -170,6 +183,10 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
     // Budget one speculative build per frame, even when moving diagonally.
     if(next) active.set(next.id,build(next))
     for(const tile of active.values()) tile.grove.update(car)
+    for(const mesh of spans) {
+      const {center,radius} = mesh.geometry.boundingSphere!
+      mesh.visible = Math.hypot(center.x-car.x,center.z-car.z)<radius+345
+    }
   }
   function resolve(car:Car,contact?:Contact) {
     // Constrain the finite map without teleporting the car to the circuit.
@@ -183,6 +200,7 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
       if(car.z*car.vz>0) car.vz = 0
     }
     works.resolve(car,dt,contact)
+    bridges.resolve(car,contact)
     // A footprint can straddle a tile boundary. Check it independently of
     // the tile that owns the render mesh.
     if(network) for(const b of buildings) {
@@ -222,5 +240,5 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
       }
     }
   }
-  return {active,update,resolve,forest,works}
+  return {active,update,resolve,forest,works,bridges}
 }

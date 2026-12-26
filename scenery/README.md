@@ -24,6 +24,7 @@ Each object in **Carreteras** is one road between two junctions. Its name is the
 - **Reshape.** Select a road and press **Tab**. Move points and handles with **G, Shift Z**. To add a point, select two neighbours and use **Segments › Subdivide**.
 - **Width and surface.** Set **Ancho** (3 to 16 m) and **Asfalto** in the **Carretera** modifier. Without **Asfalto** the road is gravel.
 - **Height.** See [Cuttings and embankments](#cuttings-and-embankments).
+- **Bridges.** See [Bridges](#bridges).
 - **Add.** Duplicate a road with **Shift D**, rename it and move its points. Duplicating keeps the modifier that the exporter needs.
 - **Remove.** Delete the object.
 
@@ -32,11 +33,13 @@ Road ends within 3 m of each other become a junction. There is nothing else to c
 The export stops, names the road and keeps the previous files when:
 
 - a road is shorter than 40 m, leaves the valley or bends too tightly for its width
-- two roads overlap away from a shared junction, or meet there at too narrow an angle
+- two roads overlap away from a shared junction without a bridge, or meet there at too narrow an angle
 - a road stops just short of another one, or has no connection to the rest
 - a building is too close to a road
 - an end of a road with its own height is off the terrain, or a raised or lowered point is within 30 m of it
-- a road is more than 15 m from the terrain or its ramps climb more than 25 %
+- a road is more than 15 m from the terrain, or 40 m on a bridge, or its ramps climb more than 25 %
+- a bridge has less than about 3 m of air below it, is within 20 m of an end of its road or 16 m of another bridge, or measures less than 16 m
+- a road passes under a bridge with less than 4 m of headroom, or leaves no room for its piers
 - the relief under a road climbs more than 35 %, or the relief has a hole
 - the slopes of a road reach another road, a building or a yard, or do not fit between two of its own bends
 - a yard touches no road, lies under its building or is missing where the game needs one
@@ -55,6 +58,18 @@ The slopes appear by themselves:
 The preview shows both in brown and hides the earth that is dug out. The edges look jagged in Blender. In the game they are rounded, and grass gives way to earth in ragged patches, so a bank less than about a metre high stays mostly green. A car can drive on the slopes, but a fast one loses its speed against the side of a cutting. Pines, rocks and grass keep off them. There is nothing to model.
 
 To put points back on the terrain, select them, right-click and choose **Pegar al terreno**. Clearing **Altura propia** does it for the whole road. The command is a script inside `Valle.blend`, so allow its execution when Blender asks on opening the file. Its source is [road_tools.py](../scripts/blender/road_tools.py).
+
+### Bridges
+
+A bridge replaces part of an embankment, so the road needs **Altura propia** and points above the terrain. Press **Tab**, select the points where the bridge should start and end, right-click and choose **Poner puente**. This adds a **Puente** modifier to the road, below **Carretera**. Its settings are:
+
+- **Posición** and **Largo**. The distance in metres from the start of the road to the middle of the bridge, and its length. Drag the values to slide or stretch it. When the road before the bridge gets longer or shorter, the bridge moves along with it.
+- **Material**. **Piedra** (arches), **Hormigón**, **Hierro** or **Madera**, which has a plank floor. It changes the look, but not the grip.
+- **Pretil**. **Ambos**, **Izquierdo**, **Derecho** or **Ninguno**, for a driver who follows the road from its start. A car can fall off a side without a parapet.
+
+A road can have several bridges, each with its own modifier. Delete the modifier to remove a bridge. The exporter leaves out one that is hidden in the viewport.
+
+The ground below a bridge is the relief itself. Cars can drive there, between the piers, and a road can cross under it without a junction. That road needs 4 m of headroom. The game works out the arches and piers from the length and the material, and moves them away from the road below. The preview shows the length, the material and the parapets, but its piers are only approximate.
 
 ## Buildings
 

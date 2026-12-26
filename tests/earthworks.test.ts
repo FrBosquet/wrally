@@ -16,7 +16,10 @@ import { hills as grade } from './hills.ts'
 // road raised or lowered in metres.
 function raise(changes:Record<string,Record<number,number>>) {
   const map:Definition = structuredClone(data)
-  for(const road of map.roads) delete road.heights
+  for(const road of map.roads) {
+    delete road.heights
+    delete road.bridges
+  }
   for(const [id,points] of Object.entries(changes)) {
     const road = map.roads.find(r=>r.id===id)!
     const controls = [map.nodes[road.from],...road.via,map.nodes[road.to]]

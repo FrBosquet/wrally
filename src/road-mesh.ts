@@ -58,23 +58,28 @@ function section(net:Network,edge:Edge,i:number,reverse=false) {
 }
 
 type Batches = Record<'asphalt'|'gravel'|'shoulder'|'markings'|'yard'|'rim',Batch>
-function ribbon(net:Network,edge:Edge,first:number,end:number,b:Batches) {
+// On a bridge the structure brings its own verges, and a wooden one its floor.
+function ribbon(net:Network,edge:Edge,first:number,end:number,b:Batches,height:Height) {
+  const ground = b.shoulder.height
+  for(const batch of Object.values(b)) batch.height = height
   const road = edge.paved ? b.asphalt : b.gravel
   const w = edge.width/2, columns = Math.ceil(edge.width)
   for(let i=first;i<=end;i++) {
+    const over = (p:{a:number,b:number})=>i>p.a && i<=p.b
+    const bridge = i>first ? edge.bridges.find(over) : undefined
     const at = section(net,edge,i)
     const v = i*edge.length/(edge.points.length-1)/10
     for(let k=0;k<=columns;k++) {
       const u = k/columns
       const n = road.vertex(at((u-.5)*edge.width),0,u,v)
-      if(i>first && k>0) road.quad(n-columns-2,n-columns-1,n-1,n)
+      if(i>first && k>0 && bridge?.material!=='wood') road.quad(n-columns-2,n-columns-1,n-1,n)
     }
     for(const side of [-1,1]) {
       const n = b.shoulder.vertex(at(side*w),0,0,v)
       b.shoulder.vertex(at(side*(w+shoulder)),-.12,1,v)
-      if(i>first) b.shoulder.quad(n-4,n-3,n,n+1)
+      if(i>first && !bridge) b.shoulder.quad(n-4,n-3,n,n+1)
     }
-    if(!edge.paved || i===end) continue
+    if(!edge.paved || i===end || edge.bridges.some(p=>i>=p.a && i<p.b && p.material==='wood')) continue
     const next = section(net,edge,i+1)
     function stripe(a:number,c:number) {
       const m = b.markings
@@ -85,6 +90,7 @@ function ribbon(net:Network,edge:Edge,first:number,end:number,b:Batches) {
     stripe(w-.28,w-.16)
     if(i%8<3) stripe(-.09,.09)
   }
+  for(const batch of Object.values(b)) batch.height = ground
 }
 
 type Rim = {inner:Point,outer?:Point}
@@ -226,7 +232,7 @@ function yard(net:Network,entry:Network['yards'][number],b:Batches) {
   })
 }
 
-export function roadBuilder(net:Network,height:Height,size:number) {
+export function roadBuilder(net:Network,height:Height,size:number,along:(edge:Edge)=>Height = ()=>height) {
   const materials = {
     asphalt:new T.MeshLambertMaterial({color:0x55545a,map:surfaceTexture('asphalt')}),
     gravel:new T.MeshLambertMaterial({color:0xbe8957,map:surfaceTexture('earth')}),
@@ -250,7 +256,7 @@ export function roadBuilder(net:Network,height:Height,size:number) {
       const first = i, tile = id(i)
       do { i++ } while(i<end && id(i)===tile)
       const last = i
-      add(tile,b=>ribbon(net,edge,first,last,b))
+      add(tile,b=>ribbon(net,edge,first,last,b,along(edge)))
     }
   }
   for(const node of net.links.keys()) {

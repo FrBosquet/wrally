@@ -1,11 +1,13 @@
-"""Adds "Pegar al terreno" to the right-click menu of the road points in Blender.
+"""Adds "Pegar al terreno" and "Poner puente" to the right-click menu of the road points in Blender.
 
-The points that it lowers or raises back to the terrain follow it again in the
-game. A copy lives inside scenery/Valle.blend, where Blender registers it on load.
+The first lowers or raises points back to the terrain, which they follow again in
+the game. The second lays a bridge between two points. A copy lives inside
+scenery/Valle.blend, where Blender registers it on load.
 """
 import bmesh
 import bpy
 from mathutils import Vector
+from mathutils.geometry import interpolate_bezier
 from mathutils.bvhtree import BVHTree
 
 
@@ -54,8 +56,45 @@ class CURVE_OT_glue_to_terrain(bpy.types.Operator):
         return {'FINISHED'} if count else {'CANCELLED'}
 
 
+class CURVE_OT_lay_bridge(bpy.types.Operator):
+    bl_idname = 'curve.lay_bridge'
+    bl_label = 'Poner puente'
+    bl_description = 'Pone un puente entre los puntos seleccionados de la carretera'
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.object
+        return context.mode == 'EDIT_CURVE' and 'Puente' in bpy.data.node_groups and any(
+            m.type == 'NODES' and m.node_group and m.node_group.name == 'Carretera' for m in obj.modifiers)
+
+    def execute(self, context):
+        obj = context.object
+        points = obj.data.splines[0].bezier_points
+        chosen = [i for i, p in enumerate(points) if p.select_control_point]
+        if len(chosen) < 2:
+            self.report({'WARNING'}, 'Selecciona el punto donde empieza el puente y el punto donde acaba')
+            return {'CANCELLED'}
+        # Metres from the start of the road to each point.
+        along = [0]
+        for a, b in zip(points, points[1:]):
+            line = interpolate_bezier(a.co, a.handle_right, b.handle_left, b.co, 200)
+            along.append(along[-1] + sum((q - p).length for p, q in zip(line, line[1:])))
+        start, end = along[chosen[0]], along[chosen[-1]]
+        group = bpy.data.node_groups['Puente']
+        mod = obj.modifiers.new('Puente', 'NODES')
+        mod.node_group = group
+        for item in group.interface.items_tree:
+            if item.name in ('Posición', 'Largo'):
+                value = (start + end) / 2 if item.name == 'Posición' else end - start
+                getattr(mod.properties.inputs, item.identifier).value = value
+        obj.update_tag()
+        return {'FINISHED'}
+
+
 def draw(self, context):
     self.layout.operator(CURVE_OT_glue_to_terrain.bl_idname, icon='SNAP_FACE')
+    self.layout.operator(CURVE_OT_lay_bridge.bl_idname, icon='MOD_ARRAY')
     self.layout.separator()
 
 
@@ -66,6 +105,7 @@ def register():
     if old:
         menu.remove(old)
     bpy.utils.register_class(CURVE_OT_glue_to_terrain)
+    bpy.utils.register_class(CURVE_OT_lay_bridge)
     menu.prepend(draw)
     bpy.app.driver_namespace['wrally_road_menu'] = draw
 
@@ -74,6 +114,7 @@ def unregister():
     old = bpy.app.driver_namespace.pop('wrally_road_menu', None)
     if old:
         bpy.types.VIEW3D_MT_edit_curve_context_menu.remove(old)
+    bpy.utils.unregister_class(CURVE_OT_lay_bridge)
     bpy.utils.unregister_class(CURVE_OT_glue_to_terrain)
 
 
