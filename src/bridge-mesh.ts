@@ -1,58 +1,81 @@
 import * as T from 'three'
 import type { BridgePlan } from './bridges.ts'
+import type { BridgeMaterial } from './road-network.ts'
 import { hash } from './pine-model.ts'
 
-// The grain of the stone: worn patches, pits and a few pale chips. Its texels are
-// as large and as hard as those of the pine crowns. `mean` is its average light.
-const grain = {size:128,scale:.13,mean:.73}
-function grainTexture() {
-  const {size} = grain, pixels = new Uint8Array(size*size*4)
-  for(let i=0;i<size*size;i++) {
-    const x = i%size, y = Math.floor(i/size)
-    const patch = hash((x>>2)+(y>>2)*32,3), pair = hash((x>>1)+(y>>1)*64,5), dot = hash(i,9)
-    const light = .5+.15*patch+.13*pair+.2*dot-(dot<.035 ? .22 : 0)+(dot>.985 ? .1 : 0)
-    pixels.fill(Math.min(255,Math.round(light*255)),4*i,4*i+3)
-    pixels[4*i+3] = 255
-  }
-  // One white texel, for the faces that have no grain.
-  pixels.fill(255,0,4)
-  const map = new T.DataTexture(pixels,size,size)
-  map.wrapS = map.wrapT = T.RepeatWrapping
-  map.generateMipmaps = true
-  map.minFilter = T.LinearMipmapLinearFilter
-  map.needsUpdate = true
-  return map
+// Each material has its own grain, in texels as large and as hard as those of the
+// pine crowns. A tone gets a texel and three random values for it: its own, one it
+// shares with the two by two around it, and one with the four by four.
+type Tone = (dot:number,pair:number,patch:number,x:number,y:number)=>number
+const texels = 128, scale = .13
+const tones:Record<BridgeMaterial,Tone> = {
+  // Worn patches, pits and a few pale chips.
+  stone:(dot,pair,patch)=>.5+.15*patch+.13*pair+.2*dot-(dot<.035 ? .22 : 0)+(dot>.985 ? .1 : 0),
+  // Faint stains and small holes.
+  concrete:(dot,pair,patch)=>.66+.13*patch+.09*pair+.1*dot-(dot<.018 ? .18 : 0),
+  // Weathered paint, with darker spots where it has gone.
+  iron:(dot,pair,patch)=>.6+.13*patch+.12*pair+.1*dot-(pair<.05 ? .14 : 0),
+  // Fibres along the piece, each a texel wide, and a few knots.
+  wood:(dot,pair,_,x,y)=>.5+.32*hash(((x+Math.floor(hash(y,13)*40))>>4)%8+y*8,17)+.13*dot-(pair<.02 ? .22 : 0)
 }
+const kinds = Object.keys(tones) as BridgeMaterial[]
+const grains = kinds.map(kind=>{
+  const pixels = new Uint8Array(texels*texels*4)
+  let sum = 0
+  for(let i=0;i<texels*texels;i++) {
+    const x = i%texels, y = Math.floor(i/texels)
+    const light = tones[kind](hash(i,9),hash((x>>1)+(y>>1)*64,5),hash((x>>2)+(y>>2)*32,3),x,y)
+    const value = Math.min(255,Math.round(light*255))
+    pixels.fill(value,4*i,4*i+3)
+    pixels[4*i+3] = 255
+    sum += value/255
+  }
+  // `mean` keeps the colours of the bridge as bright as they are written.
+  return {pixels,mean:sum/texels**2}
+})
 
-export function bridgeMaterial() {
-  return new T.MeshLambertMaterial({vertexColors:true,map:grainTexture(),side:T.DoubleSide})
+// One material for each group of the geometry.
+export function bridgeMaterials() {
+  return grains.map(({pixels})=>{
+    const map = new T.DataTexture(pixels,texels,texels)
+    map.wrapS = map.wrapT = T.RepeatWrapping
+    map.generateMipmaps = true
+    map.minFilter = T.LinearMipmapLinearFilter
+    map.needsUpdate = true
+    return new T.MeshLambertMaterial({vertexColors:true,map,side:T.DoubleSide})
+  })
 }
 
 // Flat faces with a colour each, like the buildings of the valley.
 class Faces {
-  positions:number[] = []
-  colors:number[] = []
-  uvs:number[] = []
+  parts = kinds.map(()=>({positions:[] as number[],colors:[] as number[],uvs:[] as number[]}))
   tint = new T.Color()
-  // Where the grain of the next faces starts. Without it they are plain.
-  grain:number|undefined
-  tri(a:T.Vector3,b:T.Vector3,c:T.Vector3) {
-    const {grain:shift,tint} = this, lift = shift===undefined ? 1 : 1/grain.mean
-    const nx = Math.abs((b.y-a.y)*(c.z-a.z)-(b.z-a.z)*(c.y-a.y))
-    const ny = Math.abs((b.z-a.z)*(c.x-a.x)-(b.x-a.x)*(c.z-a.z))
-    const nz = Math.abs((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x))
-    for(const p of [a,b,c]) {
-      this.positions.push(p.x,p.y,p.z)
-      this.colors.push(tint.r*lift,tint.g*lift,tint.b*lift)
-      if(shift===undefined) this.uvs.push(.5/grain.size,.5/grain.size)
-      else if(ny>=nx && ny>=nz) this.uvs.push(p.x*grain.scale+shift,p.z*grain.scale)
-      else this.uvs.push((nx>nz ? p.z : p.x)*grain.scale+shift,p.y*grain.scale+shift*3)
-    }
-  }
+  kind:BridgeMaterial = 'stone'
+  // Where the grain of the next faces starts, so that no two stones look alike.
+  shift = 0
   quad(a:T.Vector3,b:T.Vector3,c:T.Vector3,d:T.Vector3,color:number) {
-    this.tint.setHex(color)
-    this.tri(a,b,c)
-    this.tri(a,c,d)
+    const n = kinds.indexOf(this.kind), {positions,colors,uvs} = this.parts[n]
+    this.tint.setHex(color).multiplyScalar(1/grains[n].mean)
+    const normal = b.clone().sub(a).cross(c.clone().sub(a))
+    if(normal.lengthSq()<1e-12) normal.copy(c).sub(a).cross(d.clone().sub(a))
+    let place:(p:T.Vector3)=>[number,number]
+    if(this.kind!=='stone') {
+      // The grain follows the longer side of the piece.
+      const along = b.clone().sub(a), side = c.clone().sub(b)
+      if(side.lengthSq()>along.lengthSq()) along.copy(side)
+      along.normalize()
+      const across = normal.normalize().cross(along), shift = hash(positions.length,23)
+      place = p=>[(p.dot(along)-a.dot(along))*scale+shift,(p.dot(across)-a.dot(across))*scale+shift*7]
+    } else {
+      const {shift} = this, x = Math.abs(normal.x), y = Math.abs(normal.y), z = Math.abs(normal.z)
+      if(y>=x && y>=z) place = p=>[p.x*scale+shift,p.z*scale]
+      else place = p=>[(x>z ? p.z : p.x)*scale+shift,p.y*scale+shift*3]
+    }
+    for(const p of [a,b,c,a,c,d]) {
+      positions.push(p.x,p.y,p.z)
+      colors.push(this.tint.r,this.tint.g,this.tint.b)
+      uvs.push(...place(p))
+    }
   }
   // Eight corners: four around one end and the same four around the other.
   prism(near:T.Vector3[],far:T.Vector3[],color:number) {
@@ -62,9 +85,13 @@ class Faces {
   }
   geometry() {
     const geo = new T.BufferGeometry()
-    geo.setAttribute('position',new T.Float32BufferAttribute(this.positions,3))
-    geo.setAttribute('color',new T.Float32BufferAttribute(this.colors,3))
-    geo.setAttribute('uv',new T.Float32BufferAttribute(this.uvs,2))
+    for(const [name,key,size] of [['position','positions',3],['color','colors',3],['uv','uvs',2]] as const)
+      geo.setAttribute(name,new T.Float32BufferAttribute(this.parts.flatMap(part=>part[key]),size))
+    let start = 0
+    this.parts.forEach(({positions:{length}},n)=>{
+      if(length) geo.addGroup(start,length/3,n)
+      start += length/3
+    })
     geo.computeVertexNormals()
     return geo
   }
@@ -166,14 +193,14 @@ export function bridgeGeometry(plan:BridgePlan) {
       const [u,h,i,j] = corners[k]
       return surface(u.base,h.base,free[i] || free[j] ? low : out)
     }
-    faces.grain = rough(12)
+    faces.shift = rough(12)
     if(rough(13)<.5) faces.quad(face[0],face[1],face[2],face[3],color)
     else faces.quad(face[1],face[2],face[3],face[0],color)
     for(const [k,side] of [2,1,3,0].entries()) if(free[side]) {
       const n = (k+1)%4, low = k%2 ? fill : 0
       faces.quad(base(k,low),base(n,low),face[n],face[k],color)
     }
-    faces.grain = undefined
+    faces.shift = 0
   }
   // Stones of uneven length along a row, with the joints of each row apart.
   function row(u0:number,u1:number,size:number,seed:number) {
@@ -197,7 +224,7 @@ export function bridgeGeometry(plan:BridgePlan) {
     const surface:Surface = (s,h,out)=>at(s,side*(half+out),-h)
     const low = (s:number)=>-foot(s,side*half)
     const stops = [s0,...open.flatMap(o=>[o.from,o.to]),s1]
-    faces.grain = undefined
+    faces.shift = 0
     stops.slice(1).forEach((end,k)=>{
       for(const [u,v] of cuts(stops[k],end,k%2 ? .3 : 1.2)) {
         const arch = k%2 ? Math.min(under(u+.01),under(v-.01)) : Infinity
@@ -232,7 +259,7 @@ export function bridgeGeometry(plan:BridgePlan) {
   // The face of a pier or an abutment across the bridge. `out` is the way it looks.
   function crosswall(s:number,out:number,top:number) {
     const surface:Surface = (d,h,o)=>at(s+out*o,d,-h), low = (d:number)=>-foot(s,d)
-    faces.grain = undefined
+    faces.shift = 0
     for(const [u,v] of cuts(-half,half,1.2)) faces.quad(surface(u,top,0),surface(v,top,0),surface(v,low(v),0),surface(u,low(u),0),mortar)
     for(let k=0;beds[k]<Math.max(low(-half),low(0),low(half));k++) {
       const h0 = Math.max(top,beds[k]), h1 = beds[k+1]
@@ -249,12 +276,12 @@ export function bridgeGeometry(plan:BridgePlan) {
     for(const [k,[u,v]] of row(s0,s1,size,seed).entries()) {
       const n = seed*131+k, vary = (i:number)=>(hash(n,i)-.5)*.035
       const ring = (s:number,i:number)=>[at(s,d0+vary(i),h0),at(s,d1+vary(i+1),h0),at(s,d1+vary(i+2),h1+vary(i+3)*.6),at(s,d0+vary(i+4),h1+vary(i+5)*.6)]
-      faces.grain = hash(n,40)
+      faces.shift = hash(n,40)
       // Its ends stay out of sight, against the next stone.
       const near = ring(u+.012,0), far = ring(v-.012,6), color = pick(colors,n)
       for(let i=0;i<4;i++) faces.quad(near[i],far[i],far[(i+1)%4],near[(i+1)%4],color)
     }
-    faces.grain = undefined
+    faces.shift = 0
   }
   function voussoirs(span:{from:number,to:number}) {
     const c = (span.from+span.to)/2, r = (span.to-span.from)/2
@@ -311,10 +338,10 @@ export function bridgeGeometry(plan:BridgePlan) {
           block(surface,u,v,h0,low,relief,color,seed,[first ? relief : undefined,last ? relief : undefined,0])
           // The sloping top, mitred at the corners.
           const back = inner-tip, l = first ? u0-relief : u, r = last ? u1+relief : v
-          faces.grain = hash(seed,50)
+          faces.shift = hash(seed,50)
           faces.quad(surface(l,h0,relief),surface(r,h0,relief),
             surface(last ? r+back : r,h0-slope,relief+back),surface(first ? l-back : l,h0-slope,relief+back),pick(coping,seed))
-          faces.grain = undefined
+          faces.shift = 0
         }
       }
     }
@@ -341,6 +368,7 @@ export function bridgeGeometry(plan:BridgePlan) {
   }
 
   function concrete() {
+    faces.kind = 'concrete'
     slab(.35,cement,0x9b988f)
     beam(a,b,-half*.62,half*.62,-style.depth,-.35,0x9d9a91,2,[-half*.45,half*.45])
     abutments([cement,0xa3a097],-.35,.12)
@@ -351,6 +379,7 @@ export function bridgeGeometry(plan:BridgePlan) {
         [at(s+t,-w,low),at(s+t,w,low),at(s+t,w,-style.depth),at(s+t,-w,-style.depth)],0xa3a097)
     }
     for(const side of sides) beam(a,b,...strip(side,half-.4,half+.05),-.4,.1,0xb4b1a8)
+    faces.kind = 'iron'
     for(const side of railed) {
       for(const [s] of cuts(a,b,2.5)) beam(s+.1,s+.22,...strip(side,half-.2,half-.08),.08,.76,zinc)
       beam(a,b,...strip(side,half-.29,half-.2),.42,.74,zinc)
@@ -359,10 +388,11 @@ export function bridgeGeometry(plan:BridgePlan) {
   }
 
   function metal() {
-    slab(.25,steel,0x65666a)
     for(const side of sides) for(const [s0,s1] of [[a,from],[to,b]]) walls(s0,s1,[],side,.25)
     crosswall(from,1,.25)
     crosswall(to,-1,.25)
+    faces.kind = 'iron'
+    slab(.25,steel,0x65666a)
     const low = -style.depth, d = half-.35, panels = cuts(from-1,to+1,2.4)
     for(const side of sides) {
       beam(a,b,...strip(side,half-.12,half+.05),-.3,.1,iron)
@@ -395,7 +425,9 @@ export function bridgeGeometry(plan:BridgePlan) {
           strut(leg(i,j,end),leg(u,v,end),.13,iron)
         }
       })
+      faces.kind = 'stone'
       for(const side of sides) beam(s-t-.35,s+t+.35,...strip(side,d-.1,d+.95),depth-buried,depth,masonry,3)
+      faces.kind = 'iron'
     }
     for(const side of railed) {
       for(const [s] of cuts(a,b,1.8)) beam(s,s+.08,...strip(side,half-.22,half-.14),.08,.95,iron)
@@ -404,6 +436,7 @@ export function bridgeGeometry(plan:BridgePlan) {
   }
 
   function wood() {
+    faces.kind = 'wood'
     cuts(a,b,.32).forEach(([u,v],k)=>beam(u,v-.035,-half,half,-.09,0,pick(timber,k)))
     for(const d of [-half+.5,-half/3,half/3,half-.5]) beam(a,b,d-.13,d+.13,-.45,-.09,timber,3)
     abutments(timber,-.12,.1)

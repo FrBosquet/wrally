@@ -6,10 +6,10 @@ import {tyreSound} from '../src/sound.ts'
 test('tyres stay quiet at rest and roll without squealing on a straight',()=>{
   const car = start()
   car.frontSlip = .3
-  assert.deepEqual(tyreSound(car,true,coast.wheelGrass),{roll:0,loose:0,grass:0,dirt:0,squeal:0})
+  assert.deepEqual(tyreSound(car,true,coast.wheelGrass),{roll:0,loose:0,grass:0,planks:0,dirt:0,squeal:0})
   car.frontSlip = 0
   car.vz = -14
-  assert.deepEqual(tyreSound(car,false,coast.wheelGrass),{roll:.5,loose:1,grass:0,dirt:0,squeal:0})
+  assert.deepEqual(tyreSound(car,false,coast.wheelGrass),{roll:.5,loose:1,grass:0,planks:0,dirt:0,squeal:0})
 })
 
 test('all four wheels respond to spin and lock on each surface',()=>{
@@ -55,4 +55,19 @@ test('stone impacts separate approach and scraping speeds and ignore separating 
   assert.ok(direct.normal>11 && direct.tangent<.01)
   assert.ok(brush.normal<2 && brush.tangent>11)
   assert.deepEqual(strike(-3,4),{normal:0,tangent:0})
+})
+
+test('the boards of a bridge replace the stones of its road, wheel by wheel',()=>{
+  const car = start()
+  car.vz = -14
+  const wheels = (on:boolean)=>({frontLeft:on,frontRight:on,rearLeft:on,rearRight:on})
+  const grass = {frontLeft:0,frontRight:0,rearLeft:0,rearRight:0,paved:wheels(false)}
+  const over = tyreSound(car,false,()=>({...grass,planks:wheels(true)}))
+  assert.equal(over.planks,1)
+  assert.equal(over.loose,0)
+  const entering = tyreSound(car,false,()=>({...grass,planks:{...wheels(false),frontLeft:true,frontRight:true}}))
+  assert.equal(entering.planks,.5)
+  assert.equal(entering.loose,.5)
+  car.airborne = true
+  assert.equal(tyreSound(car,false,()=>({...grass,planks:wheels(true)})).planks,0)
 })

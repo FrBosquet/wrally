@@ -1,6 +1,7 @@
 import { baseline, boostTarget, redlineOf, torqueAt, type Engine } from './engines.ts'
 import { transmissions, rearTorqueShare, frontLeftShare, type Drive } from './transmissions.ts'
 import { forwardSpeed, lateralSpeed } from './frame.ts'
+import { still } from './sway.ts'
 export { torqueAt } from './engines.ts'
 // SI units, except engine speed (rpm) and ratios. Positive yaw turns right.
 export const gravel = {
@@ -168,12 +169,13 @@ export function stationary() {
     gearHeld:false,freeRev:false,reverse:false,brakeHeld:false,pressure:0,shift:0,shiftFrom:0,frontLeftOmega:0,frontRightOmega:0,frontLeftSlip:0,frontRightSlip:0,absActive:false,
     leftOmega:0,rightOmega:0,leftSlip:0,rightSlip:0,gas:0,boost:0,rpm:gravel.idleRpm,
     roll:0,rollRate:0,pitch:0,pitchRate:0,frontSlip:0,rearSlip:0,
-    y:0,vy:0,load:1,airborne:false,landing:0}
+    y:0,vy:0,load:1,airborne:false,landing:0,...still}
 }
 // Grass fraction under each contact patch: 0 on the gravel road, 1 fully on
 // the grass beyond the shoulder.
 type Wheel = 'frontLeft'|'frontRight'|'rearLeft'|'rearRight'
-export type WheelGrass = Record<Wheel,number> & {paved?:Record<Wheel,boolean>}
+// `planks` are the wheels on the boards of a wooden bridge.
+export type WheelGrass = Record<Wheel,number> & {paved?:Record<Wheel,boolean>,planks?:Record<Wheel,boolean>}
 const noGrass:WheelGrass = {frontLeft:0,frontRight:0,rearLeft:0,rearRight:0}
 type State = ReturnType<typeof stationary>
 const clamp = (x:number,max:number) => Math.max(-max,Math.min(max,x))

@@ -9,6 +9,8 @@ import { jukebox, menuSong, shopSong } from './jukebox.ts'
 const unit = (v:number)=>Math.min(1,Math.max(0,v))
 // Levels for the wall impact, grind and marker post knock, relative to the tyre bus.
 const CRASH = 1.7, GRIND = .7, KNOCK = 1.5
+// How far the boards of a bridge lift the tyre voice, to be heard over the engine.
+const RATTLE = 1.4
 // Levels for a pine strike: the trunk thump and the shaken crown.
 const TRUNK = 1.6, RUSTLE = 1.1
 // Levels for the door shutting and the starter motor.
@@ -25,22 +27,25 @@ export type View = {behind:number,side:number}
 export function tyreSound(car:Car,paved:boolean,wheelGrass:Simulation['wheelGrass']) {
   const velocity = speed(car)
   const grass = wheelGrass(car)
-  let dirt = 0, squeal = 0, loose = 0, turf = 0
-  function tyre(angle:number,slip:number,grass:number,asphalt=paved) {
-    const fraction = asphalt ? grass : 1
+  let dirt = 0, squeal = 0, loose = 0, turf = 0, boards = 0
+  function tyre(wheel:keyof NonNullable<typeof grass.paved>,angle:number,slip:number) {
+    // There are no stones on the boards of a bridge, whatever its road is made of.
+    const planks = grass.planks?.[wheel] && !car.airborne
+    const fraction = planks || (grass.paved?.[wheel] ?? paved) ? grass[wheel] : 1
     const lateral = unit((Math.abs(angle)-.075)*4)*unit(velocity/6)
     const spin = unit((Math.abs(slip)-.16)*2)*unit(Math.max(velocity,3*Math.abs(slip))/6)
     const scrub = Math.max(lateral,spin)
     dirt += fraction*scrub
     squeal += (1-fraction)*scrub
     loose += fraction
-    turf += grass
+    turf += grass[wheel]
+    if(planks) boards++
   }
-  tyre(car.frontSlip,car.frontLeftSlip,grass.frontLeft,grass.paved?.frontLeft)
-  tyre(car.frontSlip,car.frontRightSlip,grass.frontRight,grass.paved?.frontRight)
-  tyre(car.rearSlip,car.leftSlip,grass.rearLeft,grass.paved?.rearLeft)
-  tyre(car.rearSlip,car.rightSlip,grass.rearRight,grass.paved?.rearRight)
-  return {roll:unit(velocity/28),loose:loose/4,grass:turf/4,dirt:Math.sqrt(dirt/4),squeal:Math.sqrt(squeal/4)}
+  tyre('frontLeft',car.frontSlip,car.frontLeftSlip)
+  tyre('frontRight',car.frontSlip,car.frontRightSlip)
+  tyre('rearLeft',car.rearSlip,car.leftSlip)
+  tyre('rearRight',car.rearSlip,car.rightSlip)
+  return {roll:unit(velocity/28),loose:loose/4,grass:turf/4,planks:boards/4,dirt:Math.sqrt(dirt/4),squeal:Math.sqrt(squeal/4)}
 }
 
 // The car meeting a concrete block: a heavy body thump with a falling pitch,
@@ -624,6 +629,7 @@ export function createMix(ctx:BaseAudioContext,wheelGrass:Simulation['wheelGrass
     const air = Math.min(1,(speed(car)/50)**2)
     set(wind.level,.32*air,.1)
     set(gust.level,.07*air,.1)
+    set(rubber.gain,1+(RATTLE-1)*t.planks,.03)
     if(treads) {
       const p = treads.parameters
       set(p.get('squeal')!,t.squeal,.03)
@@ -631,6 +637,8 @@ export function createMix(ctx:BaseAudioContext,wheelGrass:Simulation['wheelGrass
       set(p.get('roll')!,t.roll,.05)
       set(p.get('loose')!,t.loose,.05)
       set(p.get('grass')!,t.grass,.05)
+      set(p.get('planks')!,t.planks,.02)
+      set(p.get('speed')!,speed(car),.03)
     }
   }
   function volume(motor:number,wheels:number) {

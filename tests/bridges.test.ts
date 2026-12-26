@@ -11,6 +11,8 @@ import { dt, type Car } from '../src/simulation.ts'
 import { mount } from '../src/valley.ts'
 import data from '../src/valley-roads.json' with { type:'json' }
 import { stub } from './helpers.ts'
+import { rock, still } from '../src/sway.ts'
+import { gravel } from '../src/vehicle.ts'
 
 // Two roads on flat ground in an empty corner of the valley. `alto` runs east at
 // ten metres and crosses over `bajo`, which runs south.
@@ -142,6 +144,46 @@ test('every material builds a closed layout with a mesh over its own ground',()=
     for(let d=-3;d<=3;d++) assert.ok(top-plan.under(150+d)>=roadHeadroom,material)
   }
   assert.throws(()=>createNetwork(draw([{...bridge,material:'paper'}])),/Invalid bridge/)
+})
+
+test('only the wheels on a wooden bridge run on boards',()=>{
+  for(const material of ['wood','stone'] as const) {
+    const {simulation} = mount(new Scene(),true,undefined,createNetwork(draw([{...bridge,material}])),flat)
+    const wheels = (x:number,y:number)=>{
+      const {planks} = simulation.wheelGrass(put(simulation.start(),x,middle,y,0,0))
+      return planks ? Object.values(planks).filter(Boolean).length : 0
+    }
+    assert.equal(wheels(cross,top),material==='wood' ? 4 : 0)
+    assert.equal(wheels(cross,0),0,'On the ground below')
+    assert.equal(wheels(-600,top),0,'Before the bridge')
+  }
+})
+
+test('uneven boards rock the body of a slow car more than of a fast one, and leave its driving alone',()=>{
+  const drive = (material:'wood'|'concrete',speed:number)=>{
+    const {simulation} = mount(new Scene(),true,undefined,createNetwork(draw([{...bridge,material}])),flat)
+    const car = put(simulation.start(),-585,middle,top,Math.PI/2,speed)
+    let sway = 0
+    for(let n=0;n<(speed ? 60/speed : 3)/dt;n++) {
+      simulation.step(car,{...idle,throttle:speed ? .1 : 0})
+      sway = Math.max(sway,Math.abs(car.swayRoll))
+    }
+    return {car,sway}
+  }
+  const slow = drive('wood',3), fast = drive('wood',20), parked = drive('wood',0), firm = drive('concrete',3)
+  assert.ok(slow.sway>.03 && slow.sway<.1,'Roll '+slow.sway)
+  assert.ok(fast.sway<.7*slow.sway,'Roll '+fast.sway)
+  assert.equal(firm.sway,0)
+  assert.ok(parked.sway<1e-3,'Roll '+parked.sway)
+  for(const key of ['x','z','y','vx','vz','yaw','load','roll'] as const) assert.equal(slow.car[key],firm.car[key],key)
+})
+
+test('the body settles after the last board',()=>{
+  const car = {...still}
+  for(let n=0;n<60;n++) rock(car,gravel,dt,{frontLeft:.03,frontRight:-.03,rearLeft:.03,rearRight:-.03})
+  assert.ok(car.swayRoll<-.01)
+  for(let n=0;n<4/dt;n++) rock(car,gravel,dt)
+  assert.deepEqual(car,still)
 })
 
 test('the stones leave the arches open, and the foot of a pier stops a car',()=>{

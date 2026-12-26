@@ -1,8 +1,12 @@
 import { integrate, stationary, gravel, gravity, dt, type Input, type Ground, type WheelGrass } from './vehicle.ts'
 import type { Contact } from './contact.ts'
+import { rock, type Lifts } from './sway.ts'
 export { dt, type Input } from './vehicle.ts'
 
-export type Footing = {height(x:number,z:number):number,paved:boolean}
+export type Footing = {height(x:number,z:number):number,paved:boolean
+  // How far the board at this point sits from its place, or undefined off the
+  // boards. Only a wooden bridge has them.
+  boards?(x:number,z:number):number|undefined}
 
 export type Circuit = {
   road: readonly {x:number,z:number}[]
@@ -59,19 +63,26 @@ export function createSimulation(circuit:Circuit) {
     return Math.sqrt(nearest)
   }
 
-  // Grass fraction under each wheel: 0 on the road, 1 beyond the shoulder.
-  function wheelGrass(c:Car, setup=gravel):WheelGrass {
+  // Calls back with the point of the ground under each wheel.
+  function underWheels<R>(c:Car, setup:typeof gravel, at:(wheel:keyof Lifts,x:number,z:number)=>R):Record<keyof Lifts,R> {
     const s = Math.sin(c.yaw), k = Math.cos(c.yaw)
     const half = setup.track/2
     const rear = -setup.wheelbase*setup.frontWeight
     const front = rear+setup.wheelbase
+    const wheel = (name:keyof Lifts,forward:number,side:number)=>at(name,c.x+forward*s+side*k,c.z-forward*k+side*s)
+    return {frontLeft:wheel('frontLeft',front,-half),frontRight:wheel('frontRight',front,half),
+      rearLeft:wheel('rearLeft',rear,-half),rearRight:wheel('rearRight',rear,half)}
+  }
+
+  // Grass fraction under each wheel: 0 on the road, 1 beyond the shoulder.
+  function wheelGrass(c:Car, setup=gravel):WheelGrass {
     const bridge = circuit.footing?.(c.x,c.z,c.y)
     const paved = circuit.roadAt ? {frontLeft:false,frontRight:false,rearLeft:false,rearRight:false} : undefined
-    function grassAt(wheel:keyof NonNullable<WheelGrass['paved']>,forward:number, side:number) {
-      const x = c.x+forward*s+side*k
-      const z = c.z-forward*k+side*s
+    const planks = bridge?.boards ? {frontLeft:false,frontRight:false,rearLeft:false,rearRight:false} : undefined
+    const result:WheelGrass = underWheels(c,setup,(wheel,x,z)=>{
       if(bridge && paved) {
         paved[wheel] = bridge.paved
+        if(planks) planks[wheel] = bridge.boards!(x,z)!==undefined
         return 0
       }
       if(circuit.roadAt && paved) {
@@ -80,10 +91,9 @@ export function createSimulation(circuit:Circuit) {
         return surface.grass
       }
       return Math.max(0,Math.min(1,(centreDistance(c.index,x,z)-halfWidth)/shoulder))
-    }
-    const result:WheelGrass = {frontLeft:grassAt('frontLeft',front,-half),frontRight:grassAt('frontRight',front,half),
-      rearLeft:grassAt('rearLeft',rear,-half),rearRight:grassAt('rearRight',rear,half)}
+    })
     if(paved) result.paved = paved
+    if(planks) result.planks = planks
     return result
   }
 
@@ -126,6 +136,9 @@ export function createSimulation(circuit:Circuit) {
       }
     }
     integrate(c,input,wheelGrass(c,setup),setup,ground)
+    // The boards are drawn flat, so a parked car stands level on them.
+    const boards = bridge?.boards, moving = Math.min(1,speed(c))
+    rock(c,setup,dt,boards && underWheels(c,setup,(_,x,z)=>moving*(boards(x,z) ?? 0)))
 
     resolve(c,contact)
 

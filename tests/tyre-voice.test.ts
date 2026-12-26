@@ -17,7 +17,7 @@ function render(params:Record<string,number>,seconds=2) {
     new Function('sampleRate','AudioWorkletProcessor','registerProcessor',source)(
       48000,class{},(_name:string,processor:new () => Voice)=>{ Processor = processor })
     const voice = new (defined(Processor))(), out = new Float32Array(128)
-    const values = {squeal:[0],loose:[1],...Object.fromEntries(Object.entries(params).map(([k,v])=>[k,[v]]))}
+    const values = {squeal:[0],loose:[1],planks:[0],speed:[0],...Object.fromEntries(Object.entries(params).map(([k,v])=>[k,[v]]))}
     let low = 0, lowSum = 0, highSum = 0, prev = 0, count = 0
     for(let block=0;block<seconds*48000/128;block++) {
       voice.process([],[[out]],values)
@@ -50,6 +50,15 @@ test('rolling through grass swishes without slip and stays near the gravel level
   assert.ok(grass.low>gravel.low*.5 && grass.low<gravel.low*1.5)
   const still = render({roll:0,dirt:0,grass:1},.2)
   assert.equal(still.low+still.high,0)
+})
+
+test('the boards of a bridge rattle with speed and stay silent under a parked car',()=>{
+  const boards = (speed:number)=>render({roll:Math.min(1,speed/28),dirt:0,grass:0,loose:0,planks:1,speed}).high
+  const gravel = render({roll:.9,dirt:0,grass:0}).high
+  assert.equal(boards(0),0)
+  assert.ok(boards(25)>2*boards(6) && boards(6)>0)
+  // The engine covers anything as quiet as gravel.
+  assert.ok(boards(25)>2*gravel)
 })
 
 test('the tyre mix reports the grass fraction in either surface mode',()=>{

@@ -272,9 +272,9 @@ export function rigCar(model:T.Group,centre=axleCentre) {
   function animate(car:Car,elapsed:number) {
     lamps.update(car.pressure,inReverse(car),elapsed)
     spoiler?.(forwardSpeed(car),car.pressure,elapsed)
-    sprung.rotation.set(car.pitch,0,car.roll)
+    sprung.rotation.set(car.pitch+car.swayPitch,0,car.roll+car.swayRoll)
     // The body rises as a crest unloads the springs and sinks on a landing.
-    sprung.position.y = .38+Math.max(-.07,Math.min(.05,(1-car.load)*.05))
+    sprung.position.y = .38+Math.max(-.07,Math.min(.05,(1-car.load)*.05))+car.heave
     for(const {hub,wheel,front,omega} of wheels) {
       if(front) hub.rotation.y = -car.steer
       wheel.rotation.x -= car[omega]*elapsed

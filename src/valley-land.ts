@@ -7,7 +7,7 @@ import { speckledTexture } from './surfaces.ts'
 import * as T from 'three'
 import { createEarthworks, type Earthworks } from './earthworks.ts'
 import { createBridges } from './bridges.ts'
-import { bridgeGeometry, bridgeMaterial } from './bridge-mesh.ts'
+import { bridgeGeometry, bridgeMaterials } from './bridge-mesh.ts'
 import { groundMeshes, vergeMaterial } from './valley-ground.ts'
 import { arms, hit, push, type Contact, type Obstacle } from './contact.ts'
 import { dt, type Car } from './simulation.ts'
@@ -105,7 +105,7 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
   const buildRoads = network && roadBuilder(network,height,size,works.along)
   // A bridge can span several tiles, so it belongs to none of them.
   const bridges = createBridges(works,network)
-  const masonry = bridgeMaterial()
+  const masonry = bridgeMaterials()
   const spans = bridges.plans.map(plan=>{
     const mesh = new T.Mesh(bridgeGeometry(plan),masonry)
     mesh.name = 'Bridge '+plan.bridge.edge.id

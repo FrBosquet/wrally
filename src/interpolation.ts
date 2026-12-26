@@ -3,7 +3,7 @@
 // latest step and the state after it, so motion stays even at any display rate.
 
 // Values the car pose and the chase camera read that change every step.
-export const linear = ['x','z','y','offset','vx','vz','vy','steer','pitch','roll','load'] as const
+export const linear = ['x','z','y','offset','vx','vz','vy','steer','pitch','roll','load','heave','swayPitch','swayRoll'] as const
 export const angular = ['yaw','chase'] as const
 export type Pose = Record<typeof linear[number] | typeof angular[number],number>
 
@@ -11,7 +11,7 @@ export type Pose = Record<typeof linear[number] | typeof angular[number],number>
 export const teleportDistance = 4
 
 export function pose():Pose {
-  return {x:0,z:0,y:0,offset:0,vx:0,vz:0,vy:0,steer:0,pitch:0,roll:0,load:1,yaw:0,chase:0}
+  return {x:0,z:0,y:0,offset:0,vx:0,vz:0,vy:0,steer:0,pitch:0,roll:0,load:1,heave:0,swayPitch:0,swayRoll:0,yaw:0,chase:0}
 }
 
 export function capture(car:Omit<Pose,'chase'>, chase:number, out:Pose) {

@@ -4,6 +4,8 @@
 // many short resonant grains over a low rumble rather than a steady hiss.
 // On grass the stones fall silent: blades swish against the tread and floor,
 // and a sliding tyre tears out sods that land as dull low thuds.
+// On a wooden bridge each axle knocks on every board it crosses. Some boards are
+// loose: they clack and fall back, and the rear axle finds the same ones again.
 export const source = `
 function smooth(state,target,k) { return state+(target-state)*k }
 function resonator(hz,decay) {
@@ -24,6 +26,12 @@ function ring(bank) {
 }
 const STONES = .12, CRUNCH = .035, RUMBLE = .8, SCREECH = .3
 const SWISH = .2, SODS = .16, THUD = 1
+// Metres from one board to the next, as they are drawn, and between the axles.
+const BOARD = .32, AXLES = 2.5, PLANKS = .3
+function slack(board) {
+  const v = Math.sin(board*127.1+311.7)*43758.5453
+  return v-Math.floor(v)
+}
 class TyreVoice extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     return [
@@ -31,7 +39,9 @@ class TyreVoice extends AudioWorkletProcessor {
       {name:'dirt',defaultValue:0,minValue:0,maxValue:1,automationRate:'k-rate'},
       {name:'roll',defaultValue:0,minValue:0,maxValue:1,automationRate:'k-rate'},
       {name:'loose',defaultValue:0,minValue:0,maxValue:1,automationRate:'k-rate'},
-      {name:'grass',defaultValue:0,minValue:0,maxValue:1,automationRate:'k-rate'}
+      {name:'grass',defaultValue:0,minValue:0,maxValue:1,automationRate:'k-rate'},
+      {name:'planks',defaultValue:0,minValue:0,maxValue:1,automationRate:'k-rate'},
+      {name:'speed',defaultValue:0,minValue:0,maxValue:120,automationRate:'k-rate'}
     ]
   }
   constructor() {
@@ -54,6 +64,19 @@ class TyreVoice extends AudioWorkletProcessor {
     this.tuft = .5
     this.tuftTarget = .5
     this.thud = 0
+    // The hollow deck, the body of a board and the clack of its end.
+    this.deck = [68,104,151].map(hz=>resonator(hz,.045))
+    this.boards = [235,370,540].map(hz=>resonator(hz,.016))
+    this.ends = [880,1450,2100].map(hz=>resonator(hz,.005))
+    this.travel = 0
+    this.crossed = [NaN,NaN]
+    // Samples until a loose board falls back, and how hard, for each axle.
+    this.fall = [{wait:0,force:0},{wait:0,force:0}]
+  }
+  knock(force,loose) {
+    for(const s of this.deck) s.y1 += force*(.5+.4*Math.random())*s.gain
+    for(const s of this.boards) s.y1 += force*(.35+.5*Math.random())*s.gain
+    for(const s of this.ends) s.y1 += force*loose*(.3+.6*Math.random())*s.gain
   }
   process(_inputs,outputs,params) {
     const out = outputs[0] && outputs[0][0]
@@ -70,6 +93,8 @@ class TyreVoice extends AudioWorkletProcessor {
     const spray = (25+260*dirt)*Math.min(1,gravel*3)/sr
     const crunchK = Math.exp(-1/(sr*.006))
     const level = Math.pow(squeal,1.2)
+    const planks = params.planks[0], speed = params.speed[0]
+    const force = planks*Math.min(1,.25+speed/30)
     for(let i=0;i<out.length;i++) {
       let screech = 0
       if(level>.001) {
@@ -123,7 +148,26 @@ class TyreVoice extends AudioWorkletProcessor {
         this.thud = smooth(this.thud,n,.004)
         grass = SWISH*brush*(.5+.8*this.tuft)*(this.swishLow-this.swishBase)+SODS*ring(this.sods)+THUD*this.thud*brush
       }
-      out[i] = Math.tanh(screech+stones+grass)
+      if(planks>.001) {
+        this.travel += speed/sr
+        for(let axle=0;axle<2;axle++) {
+          const board = Math.floor((this.travel-axle*AXLES)/BOARD), fall = this.fall[axle]
+          const last = this.crossed[axle]
+          this.crossed[axle] = board
+          if(board!==last && last===last) {
+            const loose = Math.max(0,slack(board)-.68)/.32
+            this.knock(force*(.16+.84*loose),.25+.75*loose)
+            if(loose) {
+              fall.wait = Math.round(sr*(.018+.014*Math.random()))
+              fall.force = .55*force*loose
+            }
+          }
+          if(fall.wait && !--fall.wait) this.knock(fall.force,1)
+        }
+      }
+      // Also after the last board, so that the deck dies away.
+      const wood = PLANKS*(.8*ring(this.deck)+1.9*ring(this.boards)+1.8*ring(this.ends))
+      out[i] = Math.tanh(screech+stones+grass+wood)
     }
     return true
   }

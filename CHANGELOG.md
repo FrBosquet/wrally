@@ -1,4 +1,5 @@
-- 2026-12-26 Build the stone bridges from separate blocks with voussoirs and stepped plinths, and draw stone and valley ground in the hard speckle of the pines
+- 2026-12-26 Draw the concrete, iron and wooden bridges in the hard speckle of the stone ones, and make the boards of a wooden bridge rattle under the tyres and rock the car's body
+- 2026-12-26 `0e89dfb` Build the stone bridges from separate blocks with voussoirs and stepped plinths, and draw stone and valley ground in the hard speckle of the pines
 - 2026-12-26 `1fbee48` Add bridges to the valley as a Blender road modifier with four materials and optional parapets, and carry Barranco over the hollow on one
 - 2026-12-26 `6816175` List makes and cars alphabetically in the garage and keep the Impero 2.0 as the starting car
 - 2026-12-26 `65f77bc` Sculpt the valley's relief in Blender, give its roads their own height with cuttings and embankments, and redraw Puerto and Barranco

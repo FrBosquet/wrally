@@ -1,6 +1,7 @@
 import type { Car } from './simulation.ts'
 import type { Contact } from './contact.ts'
 import type { BridgeMaterial, Network } from './road-network.ts'
+import { boardLift } from './sway.ts'
 
 type Height = (x:number,z:number)=>number
 
@@ -33,7 +34,8 @@ export type Bridge = {edge:Edge,a:number,b:number,material:BridgeMaterial,left:b
   // Where a point is: how far along the samples of the road and how far to its right.
   locate(x:number,z:number,margin?:number):{s:number,d:number}|undefined
   // The road, with its own slopes at the sides as if there were no bridge.
-  height(x:number,z:number):number}
+  height(x:number,z:number):number
+  boards?(x:number,z:number):number|undefined}
 
 // The level of a road with its own height at each sample, and how much of it
 // applies: 0 where the road lies on the terrain, 1 where it sets the height.
@@ -205,7 +207,12 @@ export function createEarthworks(network:Network|undefined,terrain:Height) {
       }
       return ground-part/sum*(ground-y/sum)-Math.max(0,Math.abs(at.d)-work.flat)*fillSlope
     }
-    return {...span,edge,half,paved:edge.paved,locate,height:over}
+    // Roughly the boards of the deck: the samples of a road are about a metre apart.
+    const boards = span.material==='wood' ? (x:number,z:number)=>{
+      const at = locate(x,z)
+      return at && boardLift(Math.floor((at.s-a)/.32),at.d)
+    } : undefined
+    return {...span,edge,half,paved:edge.paved,locate,height:over,boards}
   }))
   // The bridge that carries a car at this height, or undefined on the ground.
   // It takes over a little before the bridge, so that the wheels ahead find it.
