@@ -1,7 +1,7 @@
 {
   "id": "predator-v8",
   "name": "Predator",
-  "description": "Superdeportivo holandés con un V8 biturbo detrás de los asientos. Los turbos tardan un instante y después empuja como ningún otro. En rápido va clavado al suelo; al salir de las curvas lentas, espera a tenerlo recto para dar gas.",
+  "description": "Superdeportivo inglés con un V8 biturbo detrás de los asientos. Los turbos tardan un instante y después empuja como ningún otro. En rápido va clavado al suelo; al salir de las curvas lentas, espera a tenerlo recto para dar gas.",
   "engine": "v8tt",
   "exhaust": {"layout": "dual", "diameter": 125, "afterfire": 0.9},
   "dashboard": "digital",

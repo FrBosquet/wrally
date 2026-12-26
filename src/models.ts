@@ -341,10 +341,10 @@ export const brands:readonly Brand[] = [{
   name:'Riedel', country:'Alemania', logo:new URL('../brands/riedel/logo.webp',import.meta.url).href,
   cars:[{body:'silberfuchs',name:'Silberfuchs',year:2020,versions:models.filter(m=>m.id.startsWith('silberfuchs-')),paints:parsePaints(silberfuchsPaints,'Silberfuchs')}]
 },{
-  name:'Orbis', country:'Países Bajos', logo:new URL('../brands/orbis/logo.webp',import.meta.url).href,
+  name:'Orbis', country:'Reino Unido', logo:new URL('../brands/orbis/logo.webp',import.meta.url).href,
   cars:[{body:'predator',name:'Predator',year:2015,versions:models.filter(m=>m.id.startsWith('predator-')),paints:parsePaints(predatorPaints,'Predator')}]
 },{
-  name:'Superturismo', country:'Francia', logo:new URL('../brands/superturismo/logo.webp',import.meta.url).href,
+  name:'Superturismo', country:'Francia · España', logo:new URL('../brands/superturismo/logo.webp',import.meta.url).href,
   cars:[
     {body:'st158',name:'158',year:1958,versions:models.filter(m=>m.id.startsWith('st158-')),paints:parsePaints(st158Paints,'158')},
     {body:'alpes',name:'158 Tour des Alpes',year:1959,versions:models.filter(m=>m.id.startsWith('alpes-')),paints:parsePaints(alpesPaints,'158 Tour des Alpes')}

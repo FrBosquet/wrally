@@ -57,11 +57,13 @@ body:has(#garage[open]) > :is(aside,section,#pause) { visibility:hidden }
 .catalogFoot { margin-top:auto; padding-top:18px; border-top:1px solid #ffffff30; justify-content:space-between; flex-wrap:wrap }
 #catalogTitle { font:italic 900 clamp(34px,5vw,68px)/1 Arial; margin:0 0 12px; letter-spacing:-.04em }
 #cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr)); gap:18px }
-#cards button { display:grid; min-width:0; grid-template-columns:minmax(0,1fr) auto; align-items:center; padding:0 0 18px; text-align:left; background:#303236; border-bottom:3px solid transparent }
+#cards button { container-type:inline-size; display:grid; min-width:0; grid-template-columns:minmax(0,1fr) auto; align-items:center; padding:0 0 18px; text-align:left; background:#303236; border-bottom:3px solid transparent }
 #cards button[aria-current] { border-color:var(--accent) }
 #cards button:hover { background:#414349 }
 #cards b { margin:0 0 0 18px; font-size:24px }
 #cards span { margin-right:18px; font:700 13px Arial; color:#ddd8d0 }
+/* The longest make and country only fit side by side in smaller type. */
+@container (width < 320px) { #cards span { font-size:11px } }
 #cards :is(img,canvas) { min-width:0; grid-column:1/-1; width:100%; aspect-ratio:2; margin-bottom:16px; pointer-events:none }
 #cards img { object-fit:contain }
 #catalogResume { background:var(--accent); color:#18191a; padding:13px 20px }

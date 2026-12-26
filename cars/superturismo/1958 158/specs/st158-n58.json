@@ -1,7 +1,7 @@
 {
   "id": "st158-n58",
   "name": "158",
-  "description": "El primer Superturismo: un cupé francés de acero, rematado a mano, con un seis en línea propio de 1,8 litros. Tres marchas largas, eje trasero rígido y frenos de tambor: pide anticiparse, frenar pronto y dejarlo correr.",
+  "description": "El primer Superturismo: un cupé francoespañol de acero, rematado a mano, con un seis en línea propio de 1,8 litros. Tres marchas largas, eje trasero rígido y frenos de tambor: pide anticiparse, frenar pronto y dejarlo correr.",
   "engine": "st1812n",
   "exhaust": {"layout": "dual", "diameter": 80, "afterfire": 0.1},
   "dashboard": "analog",
