@@ -2168,10 +2168,33 @@ def mirror(M):
         box('Door_F', 'trim', (1.68, .76, .925), (1.76, .85, .955))
 
 
+def slim_mirror(M):
+    """Small housing with a blunt nose, on one thin blade. 22 triangles a side, for a car with few left."""
+    c, (r, w, h), m = V3(*M['at']), M['size'], M.get('mat', 'carbon')
+    back = [c+V3(r*.5+q*.012, a*w, b*h) for a, b, q in ((-1, -.3, 0), (-.72, -.95, 0), (.7, -.85, 1), (1, .05, 1), (.72, .9, 1), (-.8, .85, 0))]
+    nose = [c+V3(-r*.5+q*.01, a*w, b*h) for a, b, q in ((-.68, -.5, 0), (.6, -.45, 1), (.66, .4, 1), (-.68, .45, 0))]
+    near = [0, 0, 1, 2, 2, 3]       # corner of the nose that each corner of the back runs to
+
+    def shell(P):
+        n = [(p-c)/V3(r*.9, w, h)**2 for p in P]
+        add('Door_F', m, P, [k/np.linalg.norm(k) for k in n])
+    for i in range(6):
+        j = (i+1) % 6
+        shell([back[i], back[j], nose[near[j]], *([nose[near[i]]] if near[i] != near[j] else [])])
+    shell(nose)
+    add('Door_F', 'mirror', back[::-1])
+    a, b, k = V3(*M['foot']), c-V3(0, w*.45, h*.6), M.get('stalk', .03)         # blade with a flat top and a keel
+    ring = [V3(-k, 0, 0), V3(k, 0, 0), V3(0, -.004, -.013)]
+    for u, v, d in zip(ring, ring[1:]+ring[:1], (V3(0, -.5, 1), V3(.5, .3, -1), V3(-.5, .3, -1))):
+        P = [a+u*1.35, a+v*1.35, b+v, b+u]
+        out = np.cross(P[1]-P[0], P[2]-P[0])
+        add('Door_F', m, P if out@d > 0 else P[::-1])
+
+
 def extras(skin):
     M = F.get('mirror', {'at': (1.70, .905, .985), 'size': (.115, .115, .072)})
     if M:                           # false for a car without mirrors
-        mirror(M)
+        (slim_mirror if M.get('slim') else mirror)(M)
     for part, q in F.get('bars', {}).items():       # chrome bumpers standing clear of the body, with their overriders
         swept(part, 'chrome', q['path'], q['profile'])
         for x, w, line, pad in q.get('hooks', ()):

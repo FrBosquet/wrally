@@ -412,7 +412,7 @@ TONE = {'side': [[0, 190], [.12, 172], [.25, 178], [.42, 158], [.6, 130], [.78, 
         'rear': [[0, 185], [.2, 176], [.32, 176], [.45, 150], [.62, 130], [.75, 112], [1, 60]], 'top': [[0, 118], [.1, 150], [.5, 165], [.9, 150], [1, 118]]}
 for v in V:
     V[v]['tone'] = TONE[v]
-ask = lambda t: {'value': t, 'source': 'Fran', 'asked': '2026-12-24'}
+ask = lambda t, asked='2026-12-24': {'value': t, 'source': 'Fran', 'asked': asked}
 car = {'name': 'Orbis Predator', 'year': 2015, 'body': 'coupe2', 'unit_mm': U, 'colors': 96, 'paint': '#6f6dba',
        'dims': {'length': round(4600-SHORT), 'width': 2000, 'height': H, 'wheelbase': round(RA-FA), 'front_overhang': FA, 'rear_overhang': 875, 'front_track': 1626, 'rear_track': 1610, 'tyre_diameter': 710, 'tyre_width': 255, 'rear_tyre_width': 325, 'pillar_b': 22},
        'decisions': {'inputs': ask('The concept images are measured directly, without new renders'),
@@ -421,7 +421,7 @@ car = {'name': 'Orbis Predator', 'year': 2015, 'body': 'coupe2', 'unit_mm': U, '
                      'size': ask('2.00 m wide. The first answer was 4.60 m long, then Fran asked to shorten the car a lot behind the door'),
                      'windows': ask('seen from above the base of the side windows runs nearly parallel to the axis of the car. The measured curves bulged by 110 mm'),
                      'haunch': ask('the violet piece behind the door stands nearly upright. The renders lean it far forward and stretch the car, so the drawings do not follow them there'), 'doors': ask('open up and outwards like the Fjordal 77 and leave the roof alone. The violet strip stays on the body'),
-                     'rear_blade': ask('first fixed and joined to the rear wings. On 2026-12-25 Fran asked for a slim blade, a part of its own that rises at high speed'), 'mirrors': ask('none'), 'fuel_cap': ask('none on the outside, it is under the engine cover'),
+                     'rear_blade': ask('first fixed and joined to the rear wings. On 2026-12-25 Fran asked for a slim blade, a part of its own that rises at high speed'), 'mirrors': ask('small carbon housings on a thin blade from the door, not in the concept images', '2026-12-25'), 'fuel_cap': ask('none on the outside, it is under the engine cover'),
                      'two_tone': ask('carbon never changes, the player colour goes only on the violet zones'), 'skill': ask('new code for the sunken rear window, the blade with a gap and the free strip is agreed'),
                      'paint_range': ask('violet blue of the render, metallic, plus two more that Fran will choose later')},
        'volume': {'source': 'Curves in measure/curves.py, solved from both renders', 'front_axle': [[150, 945], [300, 968], [500, 985], [640, 980], [740, 930], [800, 850], [822, 760], [780, 560], [745, 456], [745, 0]],

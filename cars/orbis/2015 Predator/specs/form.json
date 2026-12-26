@@ -1983,7 +1983,7 @@
  ],
  "rear_glass": "fixed",
  "windscreen": "grid",
- "mirror": false,
+ "mirror": {"slim": true, "at": [1.7, 0.885, 0.862], "size": [0.092, 0.09, 0.043], "foot": [1.63, 0.745, 0.757], "stalk": 0.028},
  "unseen": [
   [
    "Body",

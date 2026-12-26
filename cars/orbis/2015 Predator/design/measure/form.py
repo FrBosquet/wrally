@@ -160,7 +160,7 @@ F['cuts'] = {
  'door_front': line([(362, 97), (338, 106), (300, 130), (300, 215), (420, 194)]+seam[::-1]+[SD(p[0], p[2]) for p in C['b_seam'][::-1][1:]]+[(572, 10), (362, 10)])}
 F['belt'] = [[round(a, 1), round(b, 1)] for a, b in (SD(p[0], p[2]) for p in C['win_sill'])]
 F.update({
- 'sill_fade': [2.2, 2.5], 'rear_glass': 'fixed', 'windscreen': 'grid', 'mirror': False,
+ 'sill_fade': [2.2, 2.5], 'rear_glass': 'fixed', 'windscreen': 'grid', 'mirror': {'slim': True, 'at': [1.7, .885, .862], 'size': [.092, .09, .043], 'foot': [1.63, .745, .757], 'stalk': .028},
  'unseen': [['Body', 'Bumper_F', None], ['Body', 'Bumper_R', None]],
  'lamp_depth': .1, 'lamp_aim': [-1, .35, .1],
  'splitter': {'from': 0, 'to': .57, 'out': .058, 'end': .15, 'depth': .1, 'rise': 0, 'top': .148, 'bottom': .122, 'steps': 8},

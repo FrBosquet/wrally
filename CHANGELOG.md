@@ -1,4 +1,5 @@
-- 2026-12-26 Make Orbis an English make and Superturismo a Franco-Spanish one, and keep make and country on one line in narrow garage cards
+- 2026-12-26 Add slim carbon door mirrors to the Orbis Predator and a low-triangle mirror option to the car model tool
+- 2026-12-26 `54c80ba` Make Orbis an English make and Superturismo a Franco-Spanish one, and keep make and country on one line in narrow garage cards
 - 2026-12-25 `38d744d` Add thirteen songs to the jukebox, rename Nitro Boost to Reincarnated and loop a shop song with its own fade inside the Posada
 - 2026-12-25 `6c82a82` Trim and centre the nine make logos so they carry the same visual weight in the garage
 - 2026-12-25 `183d0a9` Add the 1958 Superturismo 158 and the 1959 158 Tour des Alpes with carburetted straight sixes, three and four-speed manual gates and a rally kit
