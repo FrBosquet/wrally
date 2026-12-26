@@ -1,6 +1,7 @@
 import { integrate, stationary, gravel, gravity, dt, type Input, type Ground, type WheelGrass } from './vehicle.ts'
 import type { Contact } from './contact.ts'
 import { rock, type Lifts } from './sway.ts'
+import { drift, wade, wading } from './water.ts'
 export { dt, type Input } from './vehicle.ts'
 
 export type Footing = {height(x:number,z:number):number,paved:boolean
@@ -21,6 +22,8 @@ export type Circuit = {
   footing?(x:number,z:number,y:number):Footing|undefined
   // The samples of the road that are on a bridge.
   raised?:readonly boolean[]
+  // The level of the water at a point, or -Infinity where there is none.
+  water?(x:number,z:number):number
   // Is the ground off the road bare earth here, with no grass on it?
   bare?(x:number,z:number):boolean
   grade(x:number,z:number):number
@@ -121,6 +124,19 @@ export function createSimulation(circuit:Circuit) {
 
   const flight:Ground = {slopeX:0,slopeZ:0,load:0}
   function step(c:Car, input:Input, setup=gravel, contact?:Contact) {
+    if(c.afloat) {
+      const level = circuit.water!(c.x,c.z)
+      drift(c,input,setup,dt,level)
+      resolve(c,contact)
+      // The bank may be near enough to drive out.
+      const floor = drivingHeight(c.x,c.z,0)
+      c.depth = Math.max(0,circuit.water!(c.x,c.z)-floor)
+      if(c.depth<wading-.05) {
+        c.afloat = 0
+        c.y = floor
+      }
+      return
+    }
     let ground = flight, bridge:Footing|undefined
     if(!c.airborne) {
       const below = surface(c)
@@ -140,10 +156,12 @@ export function createSimulation(circuit:Circuit) {
     const boards = bridge?.boards, moving = Math.min(1,speed(c))
     rock(c,setup,dt,boards && underWheels(c,setup,(_,x,z)=>moving*(boards(x,z) ?? 0)))
 
+    if(!c.airborne) wade(c,dt)
+
     resolve(c,contact)
 
     // Unwrapped progress keeps reverse crossings and recovery from adding laps.
-    const level = circuit.raised && circuit.footing?.(c.x,c.z,c.y)
+    const raised = circuit.raised && circuit.footing?.(c.x,c.z,c.y)
     let nearest = Infinity
     const index = c.index
     // In free roam the car can approach any part of the track across a field.
@@ -151,7 +169,7 @@ export function createSimulation(circuit:Circuit) {
     const end = circuit.freeRoam ? circuit.road.length : index+3
     for (let i=first; i<end; i++) {
       // From below, the way back to the road is not up on the bridge.
-      if(circuit.raised?.[i] && !level) continue
+      if(circuit.raised?.[i] && !raised) continue
       const p = sample(i)
       const dist = (c.x-p.x)**2 + (c.z-p.z)**2
       if (dist < nearest) {
@@ -168,6 +186,8 @@ export function createSimulation(circuit:Circuit) {
     const below = surface(c)
     const last = c.y
     c.landing = 0
+    const level = below.bridge || !circuit.water ? -Infinity : circuit.water(c.x,c.z)
+    c.depth = c.airborne && c.y>level ? 0 : Math.max(0,level-below.height)
     // Over the edge of a bridge there is nothing to follow down.
     if(bridge && !below.bridge && last-below.height>.3) {
       c.airborne = true
@@ -176,6 +196,11 @@ export function createSimulation(circuit:Circuit) {
     if(c.airborne) {
       c.vy -= gravity*dt
       c.y += c.vy*dt
+      if(c.depth>wading && c.y<level-wading) {
+        c.airborne = false
+        c.afloat = dt
+        return
+      }
       if(c.y>below.height) return
       // Touchdown compresses the suspension in proportion to the closing speed.
       const impact = Math.max(0,below.rise-c.vy)
@@ -183,6 +208,10 @@ export function createSimulation(circuit:Circuit) {
       c.landing = impact
       c.load = Math.min(2.5,Math.max(0,1+below.lift/gravity)+.3*impact)
       if(contact && impact>1.2) contact.normal = Math.max(contact.normal,1.6*impact)
+    }
+    if(c.depth>wading) {
+      c.afloat = dt
+      return
     }
     // Follow the heights themselves so a launch leaves at the speed the car was rising.
     c.vy = (below.height-last)/dt

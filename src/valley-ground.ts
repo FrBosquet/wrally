@@ -7,7 +7,7 @@ import type { Earthworks } from './earthworks.ts'
 type Tile = {x:number,z:number}
 type Point = {x:number,z:number}
 const cells = 100, parts = 3 // terrain cells along a tile, and finer ones per cell at a cutting or a hollow in a road
-const sink = .045 // the roads lie this far above the ground
+export const sink = .045 // the roads lie this far above the ground
 
 const green = new T.Color(0x899858), straw = new T.Color(0xc5ac69), stone = new T.Color(0x877363)
 const earth = new T.Color(0xb98a58), rock = new T.Color(0x94765c)
@@ -16,6 +16,19 @@ function shade(x:number,z:number,y:number,forest:boolean,tint:T.Color) {
   if(forest) tint.multiplyScalar(1-.48*canopy(x,z))
   return tint.lerp(stone,T.MathUtils.smoothstep(y,12,39))
 }
+
+// Random values for a square, and smooth patches between them.
+export const noise = `
+  float speck(vec2 p) {
+    p = fract(p*vec2(.1031,.1137));
+    p += dot(p,p.yx+33.33);
+    return fract((p.x+p.y)*p.x*7.13);
+  }
+  float patches(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f *= f*(3.-2.*f);
+    return mix(mix(speck(i),speck(i+vec2(1.,0.)),f.x),mix(speck(i+vec2(0.,1.)),speck(i+1.),f.x),f.y)-.5;
+  }`
 
 // Grass gives way to bare earth in ragged patches, decided for each pixel. The
 // `soil` of a vertex is the colour of its earth and how far inside the slope it is.
@@ -36,16 +49,7 @@ export function vergeMaterial(land:T.MeshLambertMaterial) {
       .replace('#include <common>',`#include <common>
         varying vec4 vSoil;
         varying vec2 vPlace;
-        float speck(vec2 p) {
-          p = fract(p*vec2(.1031,.1137));
-          p += dot(p,p.yx+33.33);
-          return fract((p.x+p.y)*p.x*7.13);
-        }
-        float patches(vec2 p) {
-          vec2 i = floor(p), f = fract(p);
-          f *= f*(3.-2.*f);
-          return mix(mix(speck(i),speck(i+vec2(1.,0.)),f.x),mix(speck(i+vec2(0.,1.)),speck(i+1.),f.x),f.y)-.5;
-        }`)
+        ${noise}`)
       .replace('#include <color_fragment>',`
         // Decide square by square on the grid of the texture, until they are too
         // small to see.

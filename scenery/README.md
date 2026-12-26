@@ -1,6 +1,6 @@
 # Editing Valley in Blender
 
-Open [Valle.blend](Valle.blend) in Blender 5.3. The scene uses metres and north is +Y. Top view (numpad 7) is the easiest place to work. Everything editable lives in five collections, whose names the exporter relies on: **Relieve** (the ground), **Carreteras** (roads), **Edificios** (buildings), **Aparcamientos** (yards) and **Bosques** (woodland).
+Open [Valle.blend](Valle.blend) in Blender 5.3. The scene uses metres and north is +Y. Top view (numpad 7) is the easiest place to work. Everything editable lives in six collections, whose names the exporter relies on: **Relieve** (the ground), **Carreteras** (roads), **Edificios** (buildings), **Aparcamientos** (yards), **Agua** (lakes) and **Bosques** (woodland).
 
 ## Relief
 
@@ -80,6 +80,16 @@ Each building must be a single mesh with its origin at ground level and some fou
 ## Yards
 
 A car stops in front of a building to act there. Each rectangle in **Aparcamientos** is a gravel yard named `Aparcamiento` and the name of its building, as in **Aparcamiento Posada**. Move it with **G, Shift Z**, turn it with **R, Z** and resize it with **S, X** and **S, Y**. It must overlap the edge of a road and stop short of the building. The game rounds the corners, clears the trees and keeps the road on top. A yard at least 10 m deep gets low logs that mark the bays on the side of the building. A shallower one is a lay-by without them. A yard also makes its building light up under the mouse.
+
+## Water
+
+A lake is a flat rectangle in the **Agua** collection. Its height is the level of the water, and it floods the ground that lies lower inside the rectangle. The shore is where both surfaces cross, so what you see in Blender is what the game draws.
+
+To make one, sculpt a hollow in **Relieve** or find a natural one. Duplicate **Lago Senda** with **Shift D**, name the copy and raise or lower it with **G, Z** until the water has the shape you want. Move it with **G, Shift Z**, turn it with **R, Z** and resize it with **S, X** and **S, Y**. The rectangle has to be larger than the water on every side, because the shore must close inside it. Deleting the rectangle removes the lake.
+
+A car can drive through half a metre of water, which slows it down and throws a jet to each side. Any deeper and it floats for two seconds, then returns to the road. The game rolls small waves onto the shore, turns it into wet earth and clears the trees, boulders and grass from it.
+
+The export stops and names the lake if it stays dry, reaches the edge of its rectangle or leaves the valley. It also stops if the water reaches a road, a building or a yard. A bridge may cross it.
 
 ## Woodland
 

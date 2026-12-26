@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { type Car, speed, type Simulation } from './simulation.ts'
 import { dt, gravel } from './vehicle.ts'
+import { createSplash } from './splash.ts'
 
 // Four wheels on grass at 30 m/s keep about 950 puffs and 80 clods alive, so
 // the pool holds that without recycling live puffs. Faster still, the oldest
@@ -84,6 +85,7 @@ export function createTrails(scene:T.Scene,{wheelGrass,circuit}:Simulation) {
   plume.frustumCulled = false
   plume.renderOrder = 2
   scene.add(plume)
+  const splash = createSplash(scene)
   const particles = Array.from({length:cloudCount},()=>({
     life:0,age:0,alpha:0,dx:0,dz:0,lift:0,fall:0,floor:0,loose:0,turf:0,size:0
   }))
@@ -109,6 +111,7 @@ export function createTrails(scene:T.Scene,{wheelGrass,circuit}:Simulation) {
   }
 
   function reset(clearMarks=false) {
+    splash.reset()
     for(const wheel of wheels) wheel.alpha = wheel.travel = 0
     for(const particle of particles) particle.life = 0
     if(clearMarks) {
@@ -125,7 +128,7 @@ export function createTrails(scene:T.Scene,{wheelGrass,circuit}:Simulation) {
     const grade = bridge ? bridge.height : circuit.grade
 
     for(const wheel of wheels) {
-      if(car.airborne) {
+      if(car.airborne || car.afloat) {
         wheel.alpha = wheel.travel = 0
         continue
       }
@@ -148,6 +151,14 @@ export function createTrails(scene:T.Scene,{wheelGrass,circuit}:Simulation) {
       const skid = clamp(Math.max((Math.abs(wheel.front ? car.frontSlip : car.rearSlip)-.095)*3.5,(slip-.18)*2))
       const axle = circuit.roadAt ? car : sample(car.index+(wheel.front ? 1 : -1))
       pos.set(x,(bridge ? bridge.height(x,z) : drivingHeight(x,z,Math.hypot(axle.x-x,axle.z-z)))+.021,z)
+      // Water swallows the dust and the marks, and the wheel throws it up instead.
+      const level = bridge ? -Infinity : circuit.water?.(x,z) ?? -Infinity
+      if(level>pos.y) {
+        wheel.alpha = wheel.travel = 0
+        // The front wheels meet still water and throw most of it.
+        splash.jet(x,level,z,wheel.side,k,s,car.vx,car.vz,clamp((level-pos.y)/.12),dt,budget*(wheel.front ? 1 : .15))
+        continue
+      }
       const smoke = clamp((skid-.28)/.72)
       // Grass gives way at lower slip: rolling through it already churns earth.
       const churn = clamp(skid+turf*(.25+skid))
@@ -217,6 +228,7 @@ export function createTrails(scene:T.Scene,{wheelGrass,circuit}:Simulation) {
   }
 
   function update(elapsed:number,height:number) {
+    splash.update(elapsed,height)
     dust.uniforms.height.value = height
     let visible = false
     particles.forEach((cloud,i)=>{

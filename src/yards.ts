@@ -7,7 +7,7 @@ export type Log = Point & {dx:number,dz:number,length:number,radius:number}
 const corner = 2 // radius of the rounded corners
 const bay = 3.4 // metres across, for a car and its doors
 
-export function inYard({x,z,angle}:Yard, p:Point) {
+export function inYard({x,z,angle}:Pick<Yard,'x'|'z'|'angle'>, p:Point) {
   const c = Math.cos(angle), s = Math.sin(angle)
   return {u:(p.x-x)*c-(p.z-z)*s,v:(p.x-x)*s+(p.z-z)*c}
 }

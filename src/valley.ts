@@ -6,6 +6,7 @@ import { stageView } from './stage-view.ts'
 import { createNetwork } from './road-network.ts'
 import { speckledTexture } from './surfaces.ts'
 import { lip } from './earthworks.ts'
+import type { Lake } from './water.ts'
 import { createLand, key, limit, size } from './valley-land.ts'
 import { grade } from './valley-relief.ts'
 import { valleyMap } from './valley-map.ts'
@@ -36,8 +37,8 @@ export async function loadValley(scene:T.Scene,freeRoam:boolean) {
 }
 
 export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets(),
-  network=freeRoam ? createNetwork() : undefined,terrain=grade):World {
-  const land = createLand(scene,network,assets,network ? undefined : {road,heading},terrain)
+  network=freeRoam ? createNetwork() : undefined,terrain=grade,lakes?:readonly Lake[]):World {
+  const land = createLand(scene,network,assets,network ? undefined : {road,heading},terrain,lakes)
   const {height} = land.works
   const needles = needleEffects(scene,land.forest)
   const stage = network && valleyStage(network)
@@ -53,7 +54,7 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets(),
   const inviting = new Set(network?.yards.map(yard=>yard.building))
   const simulation = createSimulation({
     road:network?.road ?? road, sample:network?.sample ?? sample, heading:network?.heading ?? heading,
-    roadAt:network && ((x,z)=>network.at(x,z,true)),footing,
+    roadAt:network && ((x,z)=>network.at(x,z,true)),footing,water:network && land.water,
     raised:network?.edges.some(e=>e.bridges.length)
       ? network.edges.flatMap(e=>e.points.map((_,i)=>e.bridges.some(b=>i>=b.a && i<=b.b))) : undefined,
     bare:(x,z)=>land.works.touches(x,z,-lip),halfWidth,shoulder,grade:height,groundHeight:height,drivingHeight:height,
@@ -121,6 +122,7 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets(),
     effects(contact,car,elapsed,ground) {
       needles.hit(contact,car)
       needles.update(elapsed,ground)
+      land.flow(elapsed)
     },
     draw(car,_eye,_alpha,driving) {
       drawStage?.(car,driving ? placeAt(car,stage!,network!) : undefined,note)

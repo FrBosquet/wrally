@@ -17,7 +17,7 @@ function render(params:Record<string,number>,seconds=2) {
     new Function('sampleRate','AudioWorkletProcessor','registerProcessor',source)(
       48000,class{},(_name:string,processor:new () => Voice)=>{ Processor = processor })
     const voice = new (defined(Processor))(), out = new Float32Array(128)
-    const values = {squeal:[0],loose:[1],planks:[0],speed:[0],...Object.fromEntries(Object.entries(params).map(([k,v])=>[k,[v]]))}
+    const values = {squeal:[0],loose:[1],planks:[0],speed:[0],water:[0],...Object.fromEntries(Object.entries(params).map(([k,v])=>[k,[v]]))}
     let low = 0, lowSum = 0, highSum = 0, prev = 0, count = 0
     for(let block=0;block<seconds*48000/128;block++) {
       voice.process([],[[out]],values)

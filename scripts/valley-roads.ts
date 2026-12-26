@@ -6,6 +6,7 @@ import { yardDistance } from '../src/yards.ts'
 import { planBridge, roadHeadroom } from '../src/bridges.ts'
 import type { BridgeDefinition, Definition, Network } from '../src/road-network.ts'
 import { valleyStage } from '../src/valley-stage.ts'
+import { covers, damp, type Lake } from '../src/water.ts'
 
 type Position = number[]
 type Height = (x:number,z:number)=>number
@@ -270,6 +271,53 @@ export function checkYards({yards,edges}:Network, houses:readonly {name:string,x
 }
 
 // La Cantera drives fixed roads in their drawn direction.
+// Water fills the ground below its level inside its rectangle, so its shore has
+// to close before the edge.
+export function checkWater(net:Network, lakes:readonly Lake[],
+  houses:readonly {name:string,x:number,z:number,radius:number}[], terrain:Height = grade) {
+  const works = createEarthworks(net,terrain)
+  for(const lake of lakes) {
+    const {name,level,angle} = lake, [width,length] = lake.size, c = Math.cos(angle), s = Math.sin(angle)
+    const at = (u:number,v:number)=>({x:lake.x+u*c+v*s,z:lake.z-u*s+v*c})
+    if(Math.min(width,length)<6) throw Error(name+' debe medir al menos 6 m de ancho y de largo')
+    if([[1,1],[1,-1],[-1,1],[-1,-1]].some(([i,j])=>{
+      const p = at(i*width/2,j*length/2)
+      return Math.max(Math.abs(p.x),Math.abs(p.z))>edgeOfMap
+    })) throw Error(name+' se sale del valle')
+    const across = Math.ceil(width/2), down = Math.ceil(length/2)
+    let flooded = false
+    for(let j=0;j<=down;j++) for(let i=0;i<=across;i++) {
+      const p = at((i/across-.5)*width,(j/down-.5)*length)
+      if(works.height(p.x,p.z)>=level) continue
+      flooded = true
+      if(!i || !j || i===across || j===down) throw Error('El agua de '+name+' llega al borde de su rectángulo en '+place(p)
+        +'. Agrándalo o baja el nivel')
+    }
+    if(!flooded) throw Error(name+' queda seco. Sube el nivel o excava el terreno')
+    for(const edge of net.edges) {
+      const p = edge.points.find((p,i)=>covers(lake,p.x,p.z,edge.width/2) && !edge.bridges.some(b=>i>=b.a && i<=b.b)
+        && [-1,0,1].some(side=>{
+          const heading = net.heading(edge.offset+i), d = side*(edge.width/2+shoulder)
+          return works.height(p.x+d*Math.cos(heading),p.z+d*Math.sin(heading))<level+damp
+        }))
+      if(p) throw Error(name+' inunda '+edge.id+' en '+place(p)+'. Baja el nivel o sube la carretera')
+    }
+    for(const house of houses) {
+      if(!covers(lake,house.x,house.z,house.radius)) continue
+      for(let k=0;k<16;k++) {
+        const x = house.x+house.radius*Math.cos(k*Math.PI/8), z = house.z+house.radius*Math.sin(k*Math.PI/8)
+        if(covers(lake,x,z) && works.height(x,z)<level+damp) throw Error(name+' inunda '+house.name)
+      }
+    }
+    for(const yard of net.yards) if(yardDistance(yard,lake.x,lake.z)<Math.hypot(width,length)) {
+      for(let j=0;j<=down;j++) for(let i=0;i<=across;i++) {
+        const p = at((i/across-.5)*width,(j/down-.5)*length)
+        if(yardDistance(yard,p.x,p.z)<0 && works.height(p.x,p.z)<level+damp) throw Error(name+' inunda el Aparcamiento '+yard.building)
+      }
+    }
+  }
+}
+
 export function checkStage(net:Network) {
   for(const id of ['alameda','puerto','ladera','mina']) {
     const edge = net.edges.find(e=>e.id===id)

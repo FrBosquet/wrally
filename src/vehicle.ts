@@ -169,7 +169,9 @@ export function stationary() {
     gearHeld:false,freeRev:false,reverse:false,brakeHeld:false,pressure:0,shift:0,shiftFrom:0,frontLeftOmega:0,frontRightOmega:0,frontLeftSlip:0,frontRightSlip:0,absActive:false,
     leftOmega:0,rightOmega:0,leftSlip:0,rightSlip:0,gas:0,boost:0,rpm:gravel.idleRpm,
     roll:0,rollRate:0,pitch:0,pitchRate:0,frontSlip:0,rearSlip:0,
-    y:0,vy:0,load:1,airborne:false,landing:0,...still}
+    y:0,vy:0,load:1,airborne:false,landing:0,
+    // Metres of water at the car, and seconds adrift in it.
+    depth:0,afloat:0,...still}
 }
 // Grass fraction under each contact patch: 0 on the gravel road, 1 fully on
 // the grass beyond the shoulder.

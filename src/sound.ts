@@ -45,7 +45,10 @@ export function tyreSound(car:Car,paved:boolean,wheelGrass:Simulation['wheelGras
   tyre('frontRight',car.frontSlip,car.frontRightSlip)
   tyre('rearLeft',car.rearSlip,car.leftSlip)
   tyre('rearRight',car.rearSlip,car.rightSlip)
-  return {roll:unit(velocity/28),loose:loose/4,grass:turf/4,planks:boards/4,dirt:Math.sqrt(dirt/4),squeal:Math.sqrt(squeal/4)}
+  // Under water a tyre neither rattles stones nor squeals, and adrift it touches nothing.
+  const dry = car.afloat ? 0 : 1-unit(car.depth/.2)
+  return {roll:dry*unit(velocity/28),loose:loose/4,grass:turf/4,planks:boards/4,water:(1-dry)*unit(velocity/9),
+    dirt:dry*Math.sqrt(dirt/4),squeal:dry*Math.sqrt(squeal/4)}
 }
 
 // The car meeting a concrete block: a heavy body thump with a falling pitch,
@@ -639,6 +642,7 @@ export function createMix(ctx:BaseAudioContext,wheelGrass:Simulation['wheelGrass
       set(p.get('grass')!,t.grass,.05)
       set(p.get('planks')!,t.planks,.02)
       set(p.get('speed')!,speed(car),.03)
+      set(p.get('water')!,t.water,.04)
     }
   }
   function volume(motor:number,wheels:number) {

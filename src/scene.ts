@@ -112,16 +112,17 @@ function placeBody(target:T.Object3D, car:Car, elapsed:number, tilt:Tilt) {
   const height = (dx:number,dz:number) => bridge ? bridge.height(x+dx,z+dz) : drivingHeight(x+dx,z+dz,offset)
   // In the air the chassis follows its trajectory and keeps its last roll.
   const forward = forwardSpeed(car)
-  const targetPitch = car.airborne ? Math.atan2(car.vy,Math.max(3,Math.abs(forward)))
+  // Afloat it lies level, whatever the bed is like.
+  const targetPitch = car.afloat ? 0 : car.airborne ? Math.atan2(car.vy,Math.max(3,Math.abs(forward)))
     : Math.atan((height(s,-k)-height(-s,k))/2)
-  const targetRoll = car.airborne ? tilt.roll : Math.atan((height(k,s)-height(-k,-s))/2)
+  const targetRoll = car.afloat ? 0 : car.airborne ? tilt.roll : Math.atan((height(k,s)-height(-k,-s))/2)
   // Ease only out of a flight. Grounded poses track the surface exactly.
-  const ease = car.airborne || Math.abs(targetPitch-tilt.pitch)>.02 ? 1-Math.exp(-elapsed*14) : 1
+  const ease = car.airborne || car.afloat || Math.abs(targetPitch-tilt.pitch)>.02 ? 1-Math.exp(-elapsed*14) : 1
   tilt.pitch += (targetPitch-tilt.pitch)*ease
   tilt.roll += (targetRoll-tilt.roll)*ease
   target.position.set(x,car.y,z)
   target.rotation.set(tilt.pitch,-yaw,tilt.roll,'YXZ')
-  return height(0,0)
+  return car.afloat ? car.y : height(0,0)
 }
 
 const driven:Tilt = {pitch:0,roll:0}

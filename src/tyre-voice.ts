@@ -28,6 +28,7 @@ const STONES = .12, CRUNCH = .035, RUMBLE = .8, SCREECH = .3
 const SWISH = .2, SODS = .16, THUD = 1
 // Metres from one board to the next, as they are drawn, and between the axles.
 const BOARD = .32, AXLES = 2.5, PLANKS = .3
+const WASH = .52, DROPS = .13
 function slack(board) {
   const v = Math.sin(board*127.1+311.7)*43758.5453
   return v-Math.floor(v)
@@ -41,7 +42,8 @@ class TyreVoice extends AudioWorkletProcessor {
       {name:'loose',defaultValue:0,minValue:0,maxValue:1,automationRate:'k-rate'},
       {name:'grass',defaultValue:0,minValue:0,maxValue:1,automationRate:'k-rate'},
       {name:'planks',defaultValue:0,minValue:0,maxValue:1,automationRate:'k-rate'},
-      {name:'speed',defaultValue:0,minValue:0,maxValue:120,automationRate:'k-rate'}
+      {name:'speed',defaultValue:0,minValue:0,maxValue:120,automationRate:'k-rate'},
+      {name:'water',defaultValue:0,minValue:0,maxValue:1,automationRate:'k-rate'}
     ]
   }
   constructor() {
@@ -68,6 +70,13 @@ class TyreVoice extends AudioWorkletProcessor {
     this.deck = [68,104,151].map(hz=>resonator(hz,.045))
     this.boards = [235,370,540].map(hz=>resonator(hz,.016))
     this.ends = [880,1450,2100].map(hz=>resonator(hz,.005))
+    // Water: a wash that surges, and drops that fall back into it.
+    this.drops = [410,690,1120,1750].map(hz=>resonator(hz,.011))
+    this.washLow = 0
+    this.washBase = 0
+    this.surge = .5
+    this.surgeTarget = .5
+    this.splash = 0
     this.travel = 0
     this.crossed = [NaN,NaN]
     // Samples until a loose board falls back, and how hard, for each axle.
@@ -93,6 +102,7 @@ class TyreVoice extends AudioWorkletProcessor {
     const spray = (25+260*dirt)*Math.min(1,gravel*3)/sr
     const crunchK = Math.exp(-1/(sr*.006))
     const level = Math.pow(squeal,1.2)
+    const water = params.water[0], splashK = Math.exp(-1/(sr*.35))
     const planks = params.planks[0], speed = params.speed[0]
     const force = planks*Math.min(1,.25+speed/30)
     for(let i=0;i<out.length;i++) {
@@ -167,7 +177,22 @@ class TyreVoice extends AudioWorkletProcessor {
       }
       // Also after the last board, so that the deck dies away.
       const wood = PLANKS*(.8*ring(this.deck)+1.9*ring(this.boards)+1.8*ring(this.ends))
-      out[i] = Math.tanh(screech+stones+grass+wood)
+      let wash = 0
+      if(water>.001 || this.splash>.001) {
+        // Plunging in throws up more than ploughing on.
+        this.splash = Math.max(this.splash*splashK,water)
+        const n = Math.random()*2-1
+        this.washLow = smooth(this.washLow,n,.12)
+        this.washBase = smooth(this.washBase,this.washLow,.03)
+        if(Math.random()<14/sr) this.surgeTarget = Math.random()
+        this.surge = smooth(this.surge,this.surgeTarget,.0012)
+        if(Math.random()<170*water/sr) {
+          const s = this.drops[Math.floor(Math.random()*this.drops.length)]
+          s.y1 += (.2+.8*Math.random())*water*s.gain
+        }
+        wash = WASH*(.6*water+.5*this.splash)*(.55+.9*this.surge)*(this.washLow-this.washBase)+DROPS*ring(this.drops)
+      }
+      out[i] = Math.tanh(screech+stones+grass+wood+wash)
     }
     return true
   }

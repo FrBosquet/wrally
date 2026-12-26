@@ -13,6 +13,8 @@ import { arms, hit, push, type Contact, type Obstacle } from './contact.ts'
 import { dt, type Car } from './simulation.ts'
 import { yardLogs } from './yards.ts'
 import { grade } from './valley-relief.ts'
+import { damp, waterLevel, lakes as valleyLakes, type Lake } from './water.ts'
+import { waterView, wetGround } from './water-view.ts'
 
 export const size = 300, radius = 2, limit = (radius+.5)*size
 // Trees and rocks keep clear of the slopes beside a road.
@@ -26,7 +28,7 @@ export const tiles = Array.from({length:(2*radius+1)**2},(_,id)=>{
 type Tile = typeof tiles[number]
 type Position = Pick<Car,'x'|'z'|'vx'|'vz'>
 
-function scatter(tile:Tile,works:Earthworks,network?:Network,lap?:readonly {x:number,z:number}[]) {
+function scatter(tile:Tile,works:Earthworks,wet:(x:number,z:number)=>boolean,network?:Network,lap?:readonly {x:number,z:number}[]) {
   let seed = tile.id+1
   const random = ()=>((seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   const trees:Obstacle[] = [], rocks:Obstacle[] = []
@@ -36,7 +38,7 @@ function scatter(tile:Tile,works:Earthworks,network?:Network,lap?:readonly {x:nu
     if(network ? network.at(x,z).clearance<5 : Math.abs(x)<85 && Math.abs(z)<130) continue
     const pine = random()<.79
     const radius = pine ? .23+random()*.19 : .85+random()*1.35
-    if(network && (nearBuilding(x,z) || works.touches(x,z,bare))) continue
+    if(network && (nearBuilding(x,z) || works.touches(x,z,bare) || wet(x,z))) continue
     const list = pine ? trees : rocks
     list.push({x,z,radius,dx:0,dz:0,length:0})
   }
@@ -58,22 +60,30 @@ function scatter(tile:Tile,works:Earthworks,network?:Network,lap?:readonly {x:nu
       const z = tile.z-size/2+(j+.17+.66*random())*spacing
       if(random()>=.82*canopy(x,z) || Math.max(Math.abs(x),Math.abs(z))>limit-9) continue
       if(network.at(x,z).clearance<5 || nearBuilding(x,z) || works.touches(x,z,bare)) continue
-      trees.push({x,z,radius:.23+.24*random(),dx:0,dz:0,length:0})
+      // A lake must not change the other pines, which follow the same sequence.
+      const radius = .23+.24*random()
+      if(!wet(x,z)) trees.push({x,z,radius,dx:0,dz:0,length:0})
     }
   }
   return {trees,rocks}
 }
 
 export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets(),
-  lap?:{road:readonly {x:number,z:number}[],heading(i:number):number},terrain=grade) {
+  lap?:{road:readonly {x:number,z:number}[],heading(i:number):number},terrain=grade,
+  lakes:readonly Lake[] = network ? valleyLakes : []) {
   const works = createEarthworks(network,terrain), {height} = works
-  const forest = valleyForest(assets,height,size,network,lap,works.touches)
+  const water = waterLevel(lakes), view = waterView(scene,lakes,height)
+  // Nothing grows in the water or on its shore.
+  const wet = (x:number,z:number)=>height(x,z)<water(x,z)+damp
+  const forest = valleyForest(assets,height,size,network,lap,
+    (x,z,margin)=>works.touches(x,z,margin) || wet(x,z))
   // Shared resources live for the entire world. Each tile owns its terrain
   // buffers, instance attributes and collision list.
   const grass = speckledTexture('hills')
   grass.repeat.set(size/30,size/30)
   const land = new T.MeshLambertMaterial({map:grass,vertexColors:true,flatShading:true})
-  const verge = vergeMaterial(land)
+  const verge = wetGround(vergeMaterial(land),lakes)
+  wetGround(land,lakes)
   const stone = new T.MeshLambertMaterial({color:0x857867,flatShading:true})
   const boulder = new T.DodecahedronGeometry(1)
   const timber = [0x6f4c30,0xc09a68,0xc09a68].map(color=>new T.MeshLambertMaterial({color,flatShading:true}))
@@ -126,7 +136,7 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
       ground.receiveShadow = true
       group.add(ground)
     }
-    const {trees,rocks} = scatter(tile,works,network,lap?.road)
+    const {trees,rocks} = scatter(tile,works,wet,network,lap?.road)
     const grove = forest.plant(group,tile,trees)
     const stones = new T.InstancedMesh(boulder,stone,rocks.length)
     stones.castShadow = stones.receiveShadow = true
@@ -240,5 +250,5 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
       }
     }
   }
-  return {active,update,resolve,forest,works,bridges}
+  return {active,update,resolve,forest,works,bridges,water,flow:view.update}
 }

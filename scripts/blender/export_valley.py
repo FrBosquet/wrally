@@ -1,4 +1,4 @@
-"""Export the relief, solid-colour meshes, circular forest markers, road curves and yards in metres."""
+"""Export the relief, solid-colour meshes, circular forest markers, road curves, yards and water in metres."""
 import json
 import sys
 from pathlib import Path
@@ -134,6 +134,23 @@ def yards():
                    size=[round((max(us) - min(us)) * scale.x, 3), round((max(vs) - min(vs)) * scale.y, 3)])
 
 
+def water():
+    collection = bpy.data.collections.get('Agua')
+    for obj in collection.all_objects if collection else ():
+        if obj.type != 'MESH':
+            raise ValueError(f'{obj.name}: se esperaba un rectángulo plano')
+        loc, rot, scale = obj.matrix_world.decompose()
+        euler = rot.to_euler()
+        if max(abs(euler.x), abs(euler.y)) > .001 or min(scale) <= 0:
+            raise ValueError(f'{obj.name}: el agua debe estar plana. Usa solo giro Z y escala positiva')
+        us, vs, ws = ([v.co[k] for v in obj.data.vertices] for k in (0, 1, 2))
+        if len(us) != 4 or max(map(abs, ws)) > .001 or abs(max(us) + min(us)) > .001 or abs(max(vs) + min(vs)) > .001:
+            raise ValueError(f'{obj.name}: usa un rectángulo plano con el origen en el centro')
+        yield dict(name=obj.name, x=round(loc.x, 3), z=round(-loc.y, 3), angle=round(euler.z, 6),
+                   size=[round((max(us) - min(us)) * scale.x, 3), round((max(vs) - min(vs)) * scale.y, 3)],
+                   level=round(loc.z, 3))
+
+
 def relief():
     obj = bpy.data.objects.get('Relieve')
     if not obj or obj.type != 'MESH':
@@ -163,5 +180,5 @@ def relief():
 models, houses = buildings()
 data = dict(models=models, houses=houses, forests=list(forests()))
 ground = dict(spacing=SPACING, heights=list(relief()))
-for path, value in zip(sys.argv[-3:], (data, dict(roads=list(roads()), yards=list(yards())), ground)):
+for path, value in zip(sys.argv[-4:], (data, dict(roads=list(roads()), yards=list(yards())), ground, list(water()))):
     Path(path).write_text(json.dumps(value, separators=(',', ':'), allow_nan=False)+'\n')
