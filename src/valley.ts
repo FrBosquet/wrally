@@ -4,7 +4,7 @@ import { valleySun } from './valley-sun.ts'
 import { valleyStage } from './valley-stage.ts'
 import { stageView } from './stage-view.ts'
 import { createNetwork } from './road-network.ts'
-import { surfaceTexture } from './surfaces.ts'
+import { speckledTexture } from './surfaces.ts'
 import { lip } from './earthworks.ts'
 import { createLand, key, limit, size } from './valley-land.ts'
 import { grade } from './valley-relief.ts'
@@ -168,12 +168,13 @@ function lapCourse(scene:T.Scene,grade:(x:number,z:number)=>number) {
     course.add(mesh)
     return mesh
   }
+  const edging = speckledTexture('asphalt',shoulder,10)
   for(const side of [-1,1]) {
     const a = side*halfWidth, b = side*(halfWidth+shoulder)
-    strip(Math.min(a,b),Math.max(a,b),-.015,0xc0a074)
+    strip(Math.min(a,b),Math.max(a,b),-.015,0xd0ad7e).material.map = edging
   }
   const track = strip(-halfWidth,halfWidth,0,0xbe8957)
-  const dirt = surfaceTexture('earth'), asphalt = surfaceTexture('asphalt')
+  const dirt = speckledTexture('earth',2*halfWidth,10), asphalt = speckledTexture('asphalt',2*halfWidth,10)
   track.material.map = dirt
   const paint = [-1,1].map(side=>strip(side*3.7-.06,side*3.7+.06,.012,0xfff2ce))
 

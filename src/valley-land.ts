@@ -3,11 +3,11 @@ import { valleyForest } from './valley-forest.ts'
 import { buildings, canopy, nearBuilding } from './valley-scenery.ts'
 import { roadBuilder } from './road-mesh.ts'
 import type { Network } from './road-network.ts'
-import { surfaceTexture } from './surfaces.ts'
+import { speckledTexture } from './surfaces.ts'
 import * as T from 'three'
 import { createEarthworks, type Earthworks } from './earthworks.ts'
 import { createBridges } from './bridges.ts'
-import { bridgeGeometry } from './bridge-mesh.ts'
+import { bridgeGeometry, bridgeMaterial } from './bridge-mesh.ts'
 import { groundMeshes, vergeMaterial } from './valley-ground.ts'
 import { arms, hit, push, type Contact, type Obstacle } from './contact.ts'
 import { dt, type Car } from './simulation.ts'
@@ -70,8 +70,8 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
   const forest = valleyForest(assets,height,size,network,lap,works.touches)
   // Shared resources live for the entire world. Each tile owns its terrain
   // buffers, instance attributes and collision list.
-  const grass = surfaceTexture('hills')
-  grass.repeat.set(20,20)
+  const grass = speckledTexture('hills')
+  grass.repeat.set(size/30,size/30)
   const land = new T.MeshLambertMaterial({map:grass,vertexColors:true,flatShading:true})
   const verge = vergeMaterial(land)
   const stone = new T.MeshLambertMaterial({color:0x857867,flatShading:true})
@@ -105,7 +105,7 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
   const buildRoads = network && roadBuilder(network,height,size,works.along)
   // A bridge can span several tiles, so it belongs to none of them.
   const bridges = createBridges(works,network)
-  const masonry = new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  const masonry = bridgeMaterial()
   const spans = bridges.plans.map(plan=>{
     const mesh = new T.Mesh(bridgeGeometry(plan),masonry)
     mesh.name = 'Bridge '+plan.bridge.edge.id

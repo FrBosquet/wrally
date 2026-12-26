@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { canopy } from './valley-scenery.ts'
 import { lip } from './earthworks.ts'
+import { speck } from './surfaces.ts'
 import type { Earthworks } from './earthworks.ts'
 
 type Tile = {x:number,z:number}
@@ -46,8 +47,14 @@ export function vergeMaterial(land:T.MeshLambertMaterial) {
           return mix(mix(speck(i),speck(i+vec2(1.,0.)),f.x),mix(speck(i+vec2(0.,1.)),speck(i+1.),f.x),f.y)-.5;
         }`)
       .replace('#include <color_fragment>',`
-        float ragged = 1.1*patches(vPlace*.55)+.8*patches(vPlace*1.7+9.)+.45*patches(vPlace*5.3+4.);
+        // Decide square by square on the grid of the texture, until they are too
+        // small to see.
+        vec2 square = floor(vPlace/${speck});
+        float far = smoothstep(.35,1.,length(fwidth(vPlace))/${speck});
+        vec2 place = mix((square+.5)*${speck},vPlace,far);
+        float ragged = 1.1*patches(place*.55)+.8*patches(place*1.7+9.)+.45*patches(place*5.3+4.);
         float barren = smoothstep(-.22,.22,vSoil.w-${lip.toFixed(2)}+ragged);
+        barren = mix(step(.04+.92*speck(square+.5),barren),barren,far);
         diffuseColor.rgb *= mix(vColor.rgb,vSoil.rgb,barren);`)
   }
   return material

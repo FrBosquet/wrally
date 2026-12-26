@@ -131,8 +131,9 @@ test('every material builds a closed layout with a mesh over its own ground',()=
     const net = createNetwork(draw([{...bridge,material}])), works = createEarthworks(net,flat)
     const [plan] = createBridges(works,net).plans
     assert.ok(plan.fits,material)
-    const points = bridgeGeometry(plan).getAttribute('position').array
-    assert.ok(points.length>5000 && points.length/9<20000,material+' '+points.length/9)
+    const geometry = bridgeGeometry(plan), points = geometry.getAttribute('position').array
+    assert.ok(points.length>5000 && points.length/9<(material==='stone' ? 40000 : 20000),material+' '+points.length/9)
+    assert.ok(geometry.getAttribute('uv').array.every(Number.isFinite),material)
     for(let i=0;i<points.length;i+=3) {
       assert.ok(points[i]>-591 && points[i]<-509 && Math.abs(points[i+2]-middle)<7,material)
       assert.ok(points[i+1]>-1.5 && points[i+1]<top+1.1,material+' '+points[i+1])
@@ -141,6 +142,30 @@ test('every material builds a closed layout with a mesh over its own ground',()=
     for(let d=-3;d<=3;d++) assert.ok(top-plan.under(150+d)>=roadHeadroom,material)
   }
   assert.throws(()=>createNetwork(draw([{...bridge,material:'paper'}])),/Invalid bridge/)
+})
+
+test('the stones leave the arches open, and the foot of a pier stops a car',()=>{
+  const {net,simulation} = world(), works = createEarthworks(net,flat)
+  const [plan] = createBridges(works,net).plans, {spans,rise,style,plinth} = plan
+  const points = bridgeGeometry(plan).getAttribute('position').array
+  let feet = 0
+  for(let i=0;i<points.length;i+=3) {
+    const s = points[i]+700, y = points[i+1], span = spans.find(o=>s>o.from && s<o.to)
+    if(!span) continue
+    // The opening, less the thickness of the stones that face it.
+    const r = (span.to-span.from)/2-.12, up = Math.max(0,y-top+style.depth+rise)/(rise-.12)
+    if(Math.hypot((s-(span.from+span.to)/2)/r,up)>=1) continue
+    assert.ok(Math.min(s-span.from,span.to-s)<=plinth+.03 && y<plan.ground(s,0)+1.5,'Stone in the opening at '+s+' '+y)
+    feet++
+  }
+  assert.ok(feet)
+  // Clear of the pier itself, but not of its foot.
+  const {from} = spans[2], hits = [plinth/2,plinth+1.4].map(gap=>{
+    const car = put(simulation.start(),-700+from+gap,middle+9,0,0,8), contact = {normal:0,tangent:0}
+    for(let n=0;n<.7/dt;n++) simulation.step(car,idle,undefined,contact)
+    return contact.normal
+  })
+  assert.ok(hits[0]>3 && hits[1]===0,hits.join())
 })
 
 test('the road mesh follows the bridge and leaves its verges to it',()=>{

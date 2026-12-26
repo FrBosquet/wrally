@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { surfaceTexture } from './surfaces.ts'
+import { speckledTexture } from './surfaces.ts'
 import type { Network } from './road-network.ts'
 import { yardOutline } from './yards.ts'
 
@@ -8,6 +8,8 @@ type Point = {x:number,z:number}
 type Height = (x:number,z:number)=>number
 const apron = 10 // samples reserved at each junction
 const shoulder = .5
+// Across and along a paved road, a dirt one and a shoulder, as their textures repeat.
+const paving = [7,10] as const, track = [6,10] as const, edging = [shoulder,10] as const
 
 function mix(a:Point,b:Point,t:number) {
   return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t}
@@ -25,8 +27,13 @@ class Batch {
   uv:number[] = []
   indices:number[] = []
   height:Height
-  constructor(height:Height) { this.height = height }
-  vertex(p:Point,lift=0,u=p.x/8,v=p.z/8) {
+  // The metres of ground that its texture covers.
+  span:readonly [number,number]
+  constructor(height:Height,span:readonly [number,number] = [1,1]) {
+    this.height = height
+    this.span = span
+  }
+  vertex(p:Point,lift=0,u=p.x/this.span[0],v=p.z/this.span[1]) {
     this.uv.push(u,v)
     this.positions.push(p.x,this.height(p.x,p.z)+lift,p.z)
     return this.uv.length/2-1
@@ -234,9 +241,9 @@ function yard(net:Network,entry:Network['yards'][number],b:Batches) {
 
 export function roadBuilder(net:Network,height:Height,size:number,along:(edge:Edge)=>Height = ()=>height) {
   const materials = {
-    asphalt:new T.MeshLambertMaterial({color:0x55545a,map:surfaceTexture('asphalt')}),
-    gravel:new T.MeshLambertMaterial({color:0xbe8957,map:surfaceTexture('earth')}),
-    shoulder:new T.MeshLambertMaterial({color:0xc0a074}),
+    asphalt:new T.MeshLambertMaterial({color:0x55545a,map:speckledTexture('asphalt',...paving)}),
+    gravel:new T.MeshLambertMaterial({color:0xbe8957,map:speckledTexture('earth',...track)}),
+    shoulder:new T.MeshLambertMaterial({color:0xd0ad7e,map:speckledTexture('asphalt',...edging)}),
     markings:new T.MeshLambertMaterial({color:0xfff2ce})
   }
   const surfaces = {...materials,yard:materials.gravel,rim:materials.shoulder}
@@ -268,8 +275,8 @@ export function roadBuilder(net:Network,height:Height,size:number,along:(edge:Ed
   return (group:T.Group,i:number,j:number)=>{
     const pieces = jobs.get(i+','+j)
     if(!pieces) return
-    const batches = {asphalt:new Batch(height),gravel:new Batch(height),
-      shoulder:new Batch(height),markings:new Batch(height),yard:new Batch(height),rim:new Batch(height)}
+    const batches = {asphalt:new Batch(height,paving),gravel:new Batch(height,track),
+      shoulder:new Batch(height,edging),markings:new Batch(height),yard:new Batch(height,track),rim:new Batch(height,edging)}
     for(const build of pieces) build(batches)
     const buffers:T.BufferGeometry[] = []
     for(const key of Object.keys(batches) as (keyof Batches)[]) {

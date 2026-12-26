@@ -1,17 +1,58 @@
 import * as T from 'three'
 import type { BridgePlan } from './bridges.ts'
+import { hash } from './pine-model.ts'
+
+// The grain of the stone: worn patches, pits and a few pale chips. Its texels are
+// as large and as hard as those of the pine crowns. `mean` is its average light.
+const grain = {size:128,scale:.13,mean:.73}
+function grainTexture() {
+  const {size} = grain, pixels = new Uint8Array(size*size*4)
+  for(let i=0;i<size*size;i++) {
+    const x = i%size, y = Math.floor(i/size)
+    const patch = hash((x>>2)+(y>>2)*32,3), pair = hash((x>>1)+(y>>1)*64,5), dot = hash(i,9)
+    const light = .5+.15*patch+.13*pair+.2*dot-(dot<.035 ? .22 : 0)+(dot>.985 ? .1 : 0)
+    pixels.fill(Math.min(255,Math.round(light*255)),4*i,4*i+3)
+    pixels[4*i+3] = 255
+  }
+  // One white texel, for the faces that have no grain.
+  pixels.fill(255,0,4)
+  const map = new T.DataTexture(pixels,size,size)
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.generateMipmaps = true
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.needsUpdate = true
+  return map
+}
+
+export function bridgeMaterial() {
+  return new T.MeshLambertMaterial({vertexColors:true,map:grainTexture(),side:T.DoubleSide})
+}
 
 // Flat faces with a colour each, like the buildings of the valley.
 class Faces {
   positions:number[] = []
   colors:number[] = []
+  uvs:number[] = []
   tint = new T.Color()
+  // Where the grain of the next faces starts. Without it they are plain.
+  grain:number|undefined
+  tri(a:T.Vector3,b:T.Vector3,c:T.Vector3) {
+    const {grain:shift,tint} = this, lift = shift===undefined ? 1 : 1/grain.mean
+    const nx = Math.abs((b.y-a.y)*(c.z-a.z)-(b.z-a.z)*(c.y-a.y))
+    const ny = Math.abs((b.z-a.z)*(c.x-a.x)-(b.x-a.x)*(c.z-a.z))
+    const nz = Math.abs((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x))
+    for(const p of [a,b,c]) {
+      this.positions.push(p.x,p.y,p.z)
+      this.colors.push(tint.r*lift,tint.g*lift,tint.b*lift)
+      if(shift===undefined) this.uvs.push(.5/grain.size,.5/grain.size)
+      else if(ny>=nx && ny>=nz) this.uvs.push(p.x*grain.scale+shift,p.z*grain.scale)
+      else this.uvs.push((nx>nz ? p.z : p.x)*grain.scale+shift,p.y*grain.scale+shift*3)
+    }
+  }
   quad(a:T.Vector3,b:T.Vector3,c:T.Vector3,d:T.Vector3,color:number) {
     this.tint.setHex(color)
-    for(const p of [a,b,c,a,c,d]) {
-      this.positions.push(p.x,p.y,p.z)
-      this.colors.push(this.tint.r,this.tint.g,this.tint.b)
-    }
+    this.tri(a,b,c)
+    this.tri(a,c,d)
   }
   // Eight corners: four around one end and the same four around the other.
   prism(near:T.Vector3[],far:T.Vector3[],color:number) {
@@ -23,18 +64,24 @@ class Faces {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position',new T.Float32BufferAttribute(this.positions,3))
     geo.setAttribute('color',new T.Float32BufferAttribute(this.colors,3))
+    geo.setAttribute('uv',new T.Float32BufferAttribute(this.uvs,2))
     geo.computeVertexNormals()
     return geo
   }
 }
 
-const masonry = [0x9c9080,0x8e8373,0xa89c88,0x958a7b,0x857b6d], coping = [0xb9ae98,0xafa48f]
+const masonry = [0x9d917f,0x938875,0xa89b85,0x998c78,0x8c8171], coping = [0xb9ae98,0xafa48f], mortar = 0x5d5547
 const timber = [0x8a6643,0x7b5a3a,0x97724c,0x836040], cement = 0xaaa79e, zinc = 0xb4babd
 const iron = 0x7d4634, steel = 0x55575b
 const pick = (list:number[],a:number,b=0)=>{
   const n = Math.imul(a*7349+b*9151+17,0x9e3779b1)>>>0
   return list[(n>>>8)%list.length]
 }
+
+// A point of a wall: along it, down it and out of it.
+type Surface = (u:number,h:number,out:number)=>T.Vector3
+// How far the stones stand out of the mortar, and those of the arches.
+const relief = .05, proud = .11
 
 export function bridgeGeometry(plan:BridgePlan) {
   const {bridge,style,deck,place,ground,from,to,piers,spans,rise,under} = plan
@@ -78,7 +125,7 @@ export function bridgeGeometry(plan:BridgePlan) {
       cross(face,colors,-top,inset)
     }
   }
-  // Rows of blocks on a vertical face, down to a depth that varies along it.
+  // Rows of planks or casts on a vertical face, down to a depth that varies along it.
   function courses(u:number,v:number,depth:(s:number)=>number,put:(s:number,h:number)=>T.Vector3,colors:number[],top:number,seed:number) {
     const c0 = depth(u+1e-4), c1 = depth(v-1e-4)
     for(let row=0,h=top;h<Math.max(c0,c1);row++,h+=.5) {
@@ -98,47 +145,199 @@ export function bridgeGeometry(plan:BridgePlan) {
   const railed = sides.filter(side=>side<0 ? left : right)
   const strip = (side:number,inner:number,outer:number):[number,number]=>side<0 ? [-outer,-inner] : [inner,outer]
 
-  function stone() {
-    // Split the walls at the piers, so that no block spans the edge of an arch.
-    const stops = [a,...spans.flatMap(s=>[s.from,s.to]),b]
-    for(const side of sides) {
-      const d = side*half
-      stops.slice(1).forEach((end,k)=>{
-        const open = k%2===1
-        for(const [n,[u,v]] of cuts(stops[k],end,open ? .55 : 1).entries()) {
-          // Over an arch the wall ends in steps, which the ring of the arch covers.
-          const arch = Math.min(under(u+.01),under(v-.01))
-          courses(u,v,s=>Math.min(arch,-foot(s,d)),(s,h)=>at(s,d,h),masonry,0,n+k*57+side)
+  // One stone with its edges worn off. `solid` gives how far it reaches past
+  // its sides (start, end, top, bottom) where it turns a corner instead. The mortar
+  // fills the joints at its two ends up to `fill`.
+  function block(surface:Surface,u0:number,u1:number,h0:number,h1:number,out:number,color:number,seed:number,solid:(number|undefined)[] = [],fill = 0) {
+    const joint = .018, worn = Math.min(.07,(u1-u0)/5,(h1-h0)/5)
+    const rough = (k:number)=>hash(seed,k)
+    const edge = (at:number,sign:number,k:number)=>solid[k]===undefined
+      ? {base:at+sign*joint,face:at+sign*worn} : {base:at-sign*solid[k],face:at-sign*solid[k]}
+    const l = edge(u0,1,0), r = edge(u1,-1,1), t = edge(h0,1,2), b = edge(h1,-1,3)
+    const free = [0,1,2,3].map(k=>solid[k]===undefined)
+    const corners = [[l,t,0,2],[r,t,1,2],[r,b,1,3],[l,b,0,3]] as const
+    const face = corners.map(([u,h,i,j],k)=>{
+      const loose = free[i] && free[j]
+      return surface(u.face+(free[i] ? (rough(k)-.5)*.05 : 0),h.face+(free[j] ? (rough(k+4)-.5)*.05 : 0),
+        loose ? out*(.55+.9*rough(k+8)) : out)
+    })
+    // A solid edge keeps the depth of the corner that it shares.
+    const base = (k:number,low:number)=>{
+      const [u,h,i,j] = corners[k]
+      return surface(u.base,h.base,free[i] || free[j] ? low : out)
+    }
+    faces.grain = rough(12)
+    if(rough(13)<.5) faces.quad(face[0],face[1],face[2],face[3],color)
+    else faces.quad(face[1],face[2],face[3],face[0],color)
+    for(const [k,side] of [2,1,3,0].entries()) if(free[side]) {
+      const n = (k+1)%4, low = k%2 ? fill : 0
+      faces.quad(base(k,low),base(n,low),face[n],face[k],color)
+    }
+    faces.grain = undefined
+  }
+  // Stones of uneven length along a row, with the joints of each row apart.
+  function row(u0:number,u1:number,size:number,seed:number) {
+    const n = Math.max(1,Math.round((u1-u0)/size+(seed%2 ? .3 : -.3))), cut = [u0]
+    const slack = (u1-u0)/n*.32, shift = seed%2 ? .5 : -.5
+    for(let k=1;k<n;k++) cut.push(u0+(u1-u0)*k/n+slack*(shift+hash(seed+k,21)-.5))
+    cut.push(u1)
+    return cut.slice(1).map((end,k)=>[cut[k],end])
+  }
+  // The joints between rows run at the same depth around the whole bridge.
+  const beds = [.2]
+  while(beds[beds.length-1]<60) beds.push(beds[beds.length-1]+.43+.09*hash(beds.length,31))
+  const {depth} = style, spring = depth+rise
+  // The opening of an arch at a depth, from its middle.
+  const opening = (span:{from:number,to:number},h:number)=>{
+    const r = (span.to-span.from)/2, up = Math.max(0,(spring-h)/Math.max(rise,.01))
+    return up>=1 ? 0 : r*Math.sqrt(1-up*up)
+  }
+  // The outer walls: rows of stones between the openings, down to the ground.
+  function walls(s0:number,s1:number,open:typeof spans,side:number,from = beds[0]) {
+    const surface:Surface = (s,h,out)=>at(s,side*(half+out),-h)
+    const low = (s:number)=>-foot(s,side*half)
+    const stops = [s0,...open.flatMap(o=>[o.from,o.to]),s1]
+    faces.grain = undefined
+    stops.slice(1).forEach((end,k)=>{
+      for(const [u,v] of cuts(stops[k],end,k%2 ? .3 : 1.2)) {
+        const arch = k%2 ? Math.min(under(u+.01),under(v-.01)) : Infinity
+        faces.quad(surface(u,from,0),surface(v,from,0),surface(v,Math.min(arch,low(v)),0),surface(u,Math.min(arch,low(u)),0),mortar)
+      }
+    })
+    for(let k=0;beds[k]<Math.max(...cuts(s0,s1,2).flat().map(low));k++) {
+      const h0 = Math.max(from,beds[k]), h1 = beds[k+1]
+      if(h1-h0<.12) continue
+      let start = s0, corner = false
+      const run = (end:number,turn:boolean)=>{
+        if(end-start<.12) return
+        for(const [i,[u,v]] of row(start,end,1.35,k+Math.round(start)*2).entries()) {
+          if(Math.min(low(u),low(v))<h0 && Math.max(low(u),low(v))<h0) continue
+          const seed = i+k*61+Math.round(start*7)+side*977+4000
+          block(surface,u,v,h0,h1,relief,pick(masonry,seed),seed,
+            [corner && u===start ? relief : undefined,turn && v===end ? relief : undefined])
         }
-      })
-      const [i,o] = strip(side,road-.02,half-.3)
-      beam(a,b,i,o,-.3,-.012,masonry,1.1)
+      }
+      for(const span of open) {
+        const w = opening(span,h1), middle = (span.from+span.to)/2
+        if(!w) continue
+        // Above the spring the voussoirs cover the ends of the row.
+        const turn = h1>=spring, gap = turn ? 0 : .08
+        run(middle-w-gap,turn)
+        start = middle+w+gap
+        corner = turn
+      }
+      run(s1,false)
+    }
+  }
+  // The face of a pier or an abutment across the bridge. `out` is the way it looks.
+  function crosswall(s:number,out:number,top:number) {
+    const surface:Surface = (d,h,o)=>at(s+out*o,d,-h), low = (d:number)=>-foot(s,d)
+    faces.grain = undefined
+    for(const [u,v] of cuts(-half,half,1.2)) faces.quad(surface(u,top,0),surface(v,top,0),surface(v,low(v),0),surface(u,low(u),0),mortar)
+    for(let k=0;beds[k]<Math.max(low(-half),low(0),low(half));k++) {
+      const h0 = Math.max(top,beds[k]), h1 = beds[k+1]
+      if(h1-h0<.12) continue
+      for(const [i,[u,v]] of row(-half,half,1.5,k+1).entries()) {
+        const seed = i+k*37+Math.round(s*13)+9000
+        block(surface,u,v,h0,h1,relief,pick(masonry,seed),seed,[u===-half ? relief : undefined,v===half ? relief : undefined])
+      }
+    }
+  }
+  // Loose stones along the bridge, each cut a little different.
+  function stones(s0:number,s1:number,[d0,d1]:[number,number],h0:number,h1:number,colors:number[],size:number,seed:number) {
+    beam(s0,s1,d0+.04,d1-.04,h0+.03,h1-.04,mortar,2)
+    for(const [k,[u,v]] of row(s0,s1,size,seed).entries()) {
+      const n = seed*131+k, vary = (i:number)=>(hash(n,i)-.5)*.035
+      const ring = (s:number,i:number)=>[at(s,d0+vary(i),h0),at(s,d1+vary(i+1),h0),at(s,d1+vary(i+2),h1+vary(i+3)*.6),at(s,d0+vary(i+4),h1+vary(i+5)*.6)]
+      faces.grain = hash(n,40)
+      // Its ends stay out of sight, against the next stone.
+      const near = ring(u+.012,0), far = ring(v-.012,6), color = pick(colors,n)
+      for(let i=0;i<4;i++) faces.quad(near[i],far[i],far[(i+1)%4],near[(i+1)%4],color)
+    }
+    faces.grain = undefined
+  }
+  function voussoirs(span:{from:number,to:number}) {
+    const c = (span.from+span.to)/2, r = (span.to-span.from)/2
+    const length = Math.PI*Math.sqrt((r*r+rise*rise)/2), n = 2*Math.max(3,Math.round(length/1.5))+1, size = length/n
+    const arc = (u:number,extra:number)=>{
+      const angle = Math.PI*u/length
+      return {s:c-(r+extra)*Math.cos(angle),h:-(spring-(rise+extra)*Math.sin(angle))}
+    }
+    const reach = half+proud
+    const soffit:Surface = (u,d,out)=>{
+      const p = arc(u,-out)
+      return at(p.s,d,p.h)
+    }
+    for(let k=0;k<n;k++) {
+      const u = k*size, v = u+size, key = k===(n-1)/2
+      const seed = k*17+Math.round(c*3)+20000
+      const fill = half+proud-.04
+      faces.quad(soffit(u,-fill,0),soffit(u,fill,0),soffit(v,fill,0),soffit(v,-fill,0),mortar)
+      for(const side of sides) {
+        const ring:Surface = (w,e,out)=>{
+          const p = arc(w,e)
+          return at(p.s,side*(half+out),p.h)
+        }
+        faces.quad(ring(u,0,fill-half),ring(v,0,fill-half),ring(v,.55,fill-half),ring(u,.55,fill-half),mortar)
+        block(ring,u,v,0,key ? .74 : k%2 ? .6 : .72,key ? proud+.07 : proud,pick(key ? [coping[0]] : coping.concat(masonry[2]),seed,side),seed+side*400,[,,relief],fill-half)
+      }
+      // The first and the last stone across belong to the ring.
+      for(const [i,[d0,d1]] of row(-half,half,2,k).entries())
+        block(soffit,u,v,d0,d1,relief,pick(masonry,seed,i),seed*7+i,[,,d0===-half ? reach-half : undefined,d1===half ? reach-half : undefined])
+    }
+  }
+  // Two steps of larger stones around the foot of a pier, each with a sloping top.
+  function plinth({from:s0,to:s1,open}:typeof plan.bases[number]) {
+    const floor = Math.max(...[s0,s1].filter((_,k)=>open[k]).flatMap(s=>[-half,0,half].map(d=>ground(s,d))))
+    const top = Math.min(floor+1.05,deck((s0+s1)/2)-spring-.35)
+    const level = (s:number,d:number,h:number)=>{
+      const p = place(s,d)
+      return new T.Vector3(p.x,top-h,p.z)
+    }
+    const slope = .12
+    for(const [tier,[out,inner,h0,h1]] of [[.16,relief,0,.55],[plan.plinth-relief,.16+relief,.55+slope,0]].entries()) {
+      const tip = out+relief
+      const faced:{surface:Surface,from:number,to:number}[] = sides.map(side=>({
+        surface:(u,h,o)=>level(u,side*(half+out+o),h),from:s0-(open[0] ? out : 0),to:s1+(open[1] ? out : 0)}))
+      if(open[0]) faced.push({surface:(u,h,o)=>level(s0-out-o,u,h),from:-half-out,to:half+out})
+      if(open[1]) faced.push({surface:(u,h,o)=>level(s1+out+o,u,h),from:-half-out,to:half+out})
+      for(const [f,{surface,from:u0,to:u1}] of faced.entries()) {
+        const across = f>1, ends = across ? [true,true] : open
+        for(const [i,[u,v]] of row(u0,u1,1.3,tier+f).entries()) {
+          const p = surface((u+v)/2,0,0), low = h1 || Math.max(h0+.3,top-ground(across ? (f===2 && open[0] ? s0 : s1) : (u+v)/2,across ? (u+v)/2 : (f ? half : -half))+buried)
+          const seed = Math.round(p.x*5+p.z*3)+i+tier*50+30000, color = pick(masonry,seed)
+          const first = u===u0 && ends[0], last = v===u1 && ends[1]
+          faces.quad(surface(u,h0,0),surface(v,h0,0),surface(v,low,0),surface(u,low,0),mortar)
+          block(surface,u,v,h0,low,relief,color,seed,[first ? relief : undefined,last ? relief : undefined,0])
+          // The sloping top, mitred at the corners.
+          const back = inner-tip, l = first ? u0-relief : u, r = last ? u1+relief : v
+          faces.grain = hash(seed,50)
+          faces.quad(surface(l,h0,relief),surface(r,h0,relief),
+            surface(last ? r+back : r,h0-slope,relief+back),surface(first ? l-back : l,h0-slope,relief+back),pick(coping,seed))
+          faces.grain = undefined
+        }
+      }
+    }
+  }
+
+  function stone() {
+    for(const side of sides) {
+      walls(a,b,spans,side)
+      stones(a,b,strip(side,road-.02,half-.3),-.3,-.012,masonry,1.2,side+3)
       // A ledge at the level of the road runs along both sides.
-      beam(a,b,...strip(side,half-.3,half+.12),-.28,railed.includes(side) ? -.01 : .1,coping,1.6)
+      stones(a,b,strip(side,half-.3,half+.16),-.28,railed.includes(side) ? -.01 : .1,coping,1.6,side+7)
       if(railed.includes(side)) {
-        beam(a,b,...strip(side,half-.4,half),-.02,.64,masonry,1.1)
-        beam(a,b,...strip(side,half-.47,half+.07),.64,.82,coping,1.5)
+        stones(a,b,strip(side,half-.4,half),-.02,.32,masonry,1.2,side+12)
+        stones(a,b,strip(side,half-.4,half),.31,.64,masonry,1.2,side+17)
+        stones(a,b,strip(side,half-.47,half+.07),.64,.82,coping,1.5,side+22)
       }
     }
     for(const span of spans) {
-      const c = (span.from+span.to)/2, r = (span.to-span.from)/2, n = 2*Math.max(5,Math.round(r*1.2))+1
-      const arc = (t:number,extra:number)=>{
-        const angle = Math.PI*t
-        return {s:c-(r+extra)*Math.cos(angle),h:-(style.depth+rise-(rise+extra)*Math.sin(angle))}
-      }
-      for(let k=0;k<n;k++) {
-        const p = arc(k/n,0), q = arc((k+1)/n,0), u = arc(k/n,.55), v = arc((k+1)/n,.55)
-        const color = pick(coping.concat(masonry[2]),k,Math.round(c))
-        for(const side of sides) {
-          const d = side*(half+.07)
-          faces.quad(at(p.s,d,p.h),at(q.s,d,q.h),at(v.s,d,v.h),at(u.s,d,u.h),color)
-          faces.quad(at(u.s,d,u.h),at(v.s,d,v.h),at(v.s,side*half,v.h),at(u.s,side*half,u.h),color)
-        }
-        cuts(-half-.07,half+.07,1.3).forEach(([d0,d1],j)=>
-          faces.quad(at(p.s,d0,p.h),at(p.s,d1,p.h),at(q.s,d1,q.h),at(q.s,d0,q.h),pick(masonry,k,j+Math.round(c))))
-      }
-      for(const s of [span.from,span.to]) cross(s,masonry,style.depth+rise)
+      voussoirs(span)
+      crosswall(span.from,1,spring)
+      crosswall(span.to,-1,spring)
     }
+    for(const base of plan.bases) plinth(base)
   }
 
   function concrete() {
@@ -161,7 +360,9 @@ export function bridgeGeometry(plan:BridgePlan) {
 
   function metal() {
     slab(.25,steel,0x65666a)
-    abutments(masonry,-.25)
+    for(const side of sides) for(const [s0,s1] of [[a,from],[to,b]]) walls(s0,s1,[],side,.25)
+    crosswall(from,1,.25)
+    crosswall(to,-1,.25)
     const low = -style.depth, d = half-.35, panels = cuts(from-1,to+1,2.4)
     for(const side of sides) {
       beam(a,b,...strip(side,half-.12,half+.05),-.3,.1,iron)

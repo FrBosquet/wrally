@@ -4,9 +4,10 @@ import type { BridgeMaterial, Network } from './road-network.ts'
 import type { Car } from './simulation.ts'
 
 // `depth` is what the structure takes below the road, at the crown of an arch.
-type Style = {span:number,longest:number,pier:number,depth:number,arch?:boolean}
+// `plinth` is how far the foot of a pier stands out of it.
+type Style = {span:number,longest:number,pier:number,depth:number,arch?:boolean,plinth?:number}
 const styles:Record<BridgeMaterial,Style> = {
-  stone:{span:10,longest:17,pier:1.8,depth:1,arch:true},
+  stone:{span:10,longest:17,pier:1.8,depth:1,arch:true,plinth:.35},
   concrete:{span:22,longest:34,pier:1.2,depth:1.35},
   iron:{span:24,longest:36,pier:2,depth:2.3},
   wood:{span:6.5,longest:12,pier:.5,depth:.8}
@@ -98,12 +99,22 @@ export function planBridge(bridge:Bridge,works:Earthworks,net:Network) {
     const parts = Math.ceil((end-first)/2), length = (end-first)/parts
     for(let k=0;k<parts;k++) for(const d of [-edge,edge]) wall(first+k*length,d,first+(k+1)*length,d)
   }
+  // The feet of the piers and of the abutments, and the faces that they show.
+  const plinth = style.plinth ?? 0, t = style.pier/2
+  const bases = !plinth ? [] : [{from:from-1.4,to:from,open:[false,true]},
+    ...piers.map(s=>({from:s-t,to:s+t,open:[true,true]})),{from:to,to:to+1.4,open:[true,false]}]
+  for(const {from:s0,to:s1,open} of bases) {
+    const out = plinth-.15, edge = half+out, u = s0-(open[0] ? out : 0), v = s1+(open[1] ? out : 0)
+    for(const d of [-edge,edge]) wall(u,d,v,d)
+    if(open[0]) wall(u,-edge,u,edge)
+    if(open[1]) wall(v,-edge,v,edge)
+  }
   const parapets = ([['left',-1],['right',1]] as const).flatMap(([side,sign])=>
     bridge[side] ? [Array.from({length:b-a},(_,i):Obstacle=>{
       const p = place(a+i,sign*(half-.2)), q = place(a+i+1,sign*(half-.2)), length = Math.hypot(q.x-p.x,q.z-p.z)
       return {...p,dx:(q.x-p.x)/length,dz:(q.z-p.z)/length,length,radius:.2}
     })] : [])
-  return {bridge,style,deck,place,ground,from,to,piers,spans,rise,under,solids,parapets,below,highest,fits}
+  return {bridge,style,deck,place,ground,from,to,piers,spans,rise,under,bases,plinth,solids,parapets,below,highest,fits}
 }
 export type BridgePlan = ReturnType<typeof planBridge>
 
