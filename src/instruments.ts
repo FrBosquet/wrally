@@ -1,8 +1,8 @@
 import type { Car } from './drive.ts'
-import type { Drive } from './transmissions.ts'
+import type { Drive, Gearbox } from './transmissions.ts'
 import { marks, needleAngle, revScale, speedScale, type Dials, type Scale } from './dials.ts'
 import { torquePercentages } from './readout.ts'
-import { createLever, gateFor, gatePath } from './shifter.ts'
+import { createLever, createStick, gateFor, gatePath, selection, selector, selectorTime } from './shifter.ts'
 
 // SVG faces drawn once per range, with only the two needle transforms updated while driving.
 function gauge(label:string) {
@@ -83,15 +83,18 @@ const slots = Object.entries({...gateFor(5),...gateFor(6)}).filter(([gear])=>gea
 const place = (mark:Element,{x,y}:{x:number,y:number})=>mark.setAttribute('transform',`translate(${x} ${y+Math.sign(y)*32})`)
 const gearMarks = new Map(slots.map(([gear])=>{
   const mark = document.createElementNS('http://www.w3.org/2000/svg','g')
+  mark.classList.add('manual','label')
   mark.innerHTML = `<rect x="-10" y="-9" width="20" height="18" rx="4"/><text>${gear}</text>`
   knob.before(mark)
   return [gear,mark]
 }))
 let lever = createLever(), gears = 0
 let engagedMark:Element|undefined
+// Where the straight gate of the other two gearboxes sits, left of its labels.
+const selectorX = -14
 
 // Draw the gate of a manual gearbox with three to six forward gears.
-export function fitShifter(count:number) {
+function fitShifter(count:number) {
   if(count===gears) return
   gears = count
   const gate = gateFor(count)
@@ -105,15 +108,53 @@ export function fitShifter(count:number) {
 }
 fitShifter(5)
 
-// Only an engaged gear lights up, so none does in neutral or while the lever is moving.
-export function updateShifter(gear:string,shift:number,shiftTime:number,held:boolean) {
-  // The knob's white rim means it is gripped. An open hand opens over the knob and eases back while the driver holds the gear.
-  shifter.classList.toggle('held',held)
-  const {x,y,engaged} = lever(gear,shift,shiftTime,performance.now()/1000)
+// Choose the lever that matches the car. The hand and the knob's place are shared.
+let gearbox:Gearbox = 'manual'
+export function fitGearbox(kind:Gearbox, count:number) {
+  gearbox = kind
+  shifter.dataset.gearbox = kind
+  if(kind==='manual') fitShifter(count)
+  shifter.classList.remove('held','grab')
+  slide = createLever(selector)
+  stick = createStick()
+}
+let slide = createLever(selector), stick = createStick()
+const positions = new Map(['R','N','D'].map(name=>[name,shifter.querySelector(`[data-position="${name}"]`)!]))
+const stickGear = shifter.querySelector('.stickGear')!
+const cues = {up:shifter.querySelector('.cue.up')!, down:shifter.querySelector('.cue.down')!}
+
+function moveTo(x:number, y:number) {
   for(const part of [knob,grip]) part.setAttribute('transform',`translate(${x} ${y})`)
-  const mark = engaged ? gearMarks.get(gear) : undefined
+}
+// Only an engaged gear lights up, so none does in neutral or while the lever is moving.
+function light(mark:Element|undefined) {
   if(mark===engagedMark) return
   engagedMark?.classList.remove('engaged')
   mark?.classList.add('engaged')
   engagedMark = mark
+}
+export function updateShifter(car:Car, gear:string, shiftTime:number) {
+  const time = performance.now()/1000
+  if(gearbox==='manual') {
+    // The knob's white rim means it is gripped. An open hand opens over the knob and eases back while the driver holds the gear.
+    shifter.classList.toggle('held',car.gearHeld)
+    const {x,y,engaged} = lever(gear,car.shift,shiftTime,time)
+    moveTo(x,y)
+    light(engaged ? gearMarks.get(gear) : undefined)
+  } else if(gearbox==='automatic') {
+    // The box shifts alone: the hand only comes to change direction.
+    const position = selection(gear), {y,engaged} = slide(position,0,selectorTime,time)
+    shifter.classList.toggle('grab',!engaged)
+    moveTo(selectorX,y)
+    light(engaged ? positions.get(position) : undefined)
+  } else {
+    // The hand reaches for the lever on every press, but it only moves when a gear goes in.
+    const {y,gripped} = stick(gear,shiftTime,time)
+    shifter.classList.toggle('grab',gripped || car.shiftPressed)
+    moveTo(selectorX,y)
+    light(undefined)
+    if(stickGear.textContent!==gear) stickGear.textContent = gear
+    cues.up.classList.toggle('due',car.shiftCue>0)
+    cues.down.classList.toggle('due',car.shiftCue<0)
+  }
 }

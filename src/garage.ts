@@ -1,6 +1,6 @@
 import './garage.css'
 import * as T from 'three'
-import { transmissions } from './transmissions.ts'
+import { gearboxes, transmissions } from './transmissions.ts'
 import { curve, redlineOf, type Engine } from './engines.ts'
 import { outfit, type Bodies } from './car-assets.ts'
 import { brands, familyOf, models, type CarModel, type Family } from './models.ts'
@@ -206,6 +206,8 @@ export function createGarage(cars:Bodies,ground:T.Mesh<T.BufferGeometry,T.Materi
     element('modelEngine').textContent = `${model.engine.name} · ${model.engine.cylinders} cilindros`
     element('modelChassis').textContent = `${kilos(model.chassis.mass)} · ${tyreNames[model.tyres]}`
     element('modelDrive').textContent = transmissions[model.drive ?? 'rwd'].name
+    element('modelGearbox').textContent = `${gearboxes[model.gearbox]} de ${model.gears?.length ?? 5} marchas`
+      +(model.gearbox==='sequential' && !model.handbrake ? ' · Sin freno de mano en marcha' : '')
     element('modelDescription').textContent = model.description
     element('modelName').textContent = model.name
     for(const display of displays) {

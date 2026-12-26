@@ -3,13 +3,13 @@ import assert from 'node:assert/strict'
 import {dt,gravel,asphalt,integrate,setupFor,stationary,type Setup} from '../src/vehicle.ts'
 import {torqueAt} from '../src/engines.ts'
 import {modelById,models} from '../src/models.ts'
-import {defined} from './helpers.ts'
+import {defined, shiftKey} from './helpers.ts'
 
 const [base,six,rs] = ['impero-2.0','impero-2.8','impero-rs'].map(id => defined(modelById(id)))
 type Vehicle = ReturnType<typeof stationary>
 
 function drive(c:Vehicle, seconds:number, throttle:number, steer:number, setup:Setup, slide=false) {
-  for(let i=0;i<seconds/dt;i++) integrate(c,{throttle,steer,slide},undefined,setup)
+  for(let i=0;i<seconds/dt;i++) integrate(c,{throttle,steer,slide,holdGear:shiftKey(c)},undefined,setup)
   return c
 }
 const speed = (c:Vehicle) => Math.hypot(c.vx,c.vz)
@@ -20,7 +20,7 @@ const angle = (c:Vehicle) => Math.atan2(c.vx*Math.cos(c.yaw)+c.vz*Math.sin(c.yaw
 function sprint(setup:Setup) {
   const c = stationary()
   for(let i=1;i<30/dt;i++) {
-    integrate(c,{throttle:1,steer:0,slide:false},undefined,setup)
+    integrate(c,{throttle:1,steer:0,slide:false,holdGear:shiftKey(c)},undefined,setup)
     if(speed(c)*3.6>=100) return i*dt
   }
   return Infinity
@@ -30,7 +30,7 @@ function sprint(setup:Setup) {
 // direction of travel swings. Yaw rate alone would also count the car rotating.
 function cornering(setup:Setup) {
   const c = stationary()
-  while(speed(c)<18) integrate(c,{throttle:1,steer:0,slide:false},undefined,setup)
+  while(speed(c)<18) integrate(c,{throttle:1,steer:0,slide:false,holdGear:shiftKey(c)},undefined,setup)
   const entry = speed(c), heading = Math.atan2(c.vx,-c.vz)
   drive(c,1,0,1,setup)
   return Math.abs(Math.atan2(c.vx,-c.vz)-heading)*(entry+speed(c))/2/9.81
@@ -71,10 +71,10 @@ test('the chassis sets weight and body motion',()=>{
     // Same tyres for all, so only the chassis differs.
     const setup = setupFor({...model,tyres:'road'},true)
     const c = stationary()
-    while(speed(c)<18) integrate(c,{throttle:1,steer:0,slide:false},undefined,setup)
+    while(speed(c)<18) integrate(c,{throttle:1,steer:0,slide:false,holdGear:shiftKey(c)},undefined,setup)
     let most = 0
     for(let i=0;i<1/dt;i++) {
-      integrate(c,{throttle:0,steer:1,slide:false},undefined,setup)
+      integrate(c,{throttle:0,steer:1,slide:false,holdGear:shiftKey(c)},undefined,setup)
       most = Math.max(most,Math.abs(c.roll))
     }
     return most
@@ -85,18 +85,19 @@ test('the chassis sets weight and body motion',()=>{
 
 test('with full assists every model can be caught in a slide on both surfaces',()=>{
   for(const model of models) for(const paved of [false,true]) for(const degrees of [20,32,45]) {
-    const setup = assisted(model,paved), name = `${model.id} ${paved ? 'asphalt' : 'gravel'} ${degrees}`
+    // Slides are caught the same way however they start, so the handbrake always works here.
+    const setup = {...assisted(model,paved),handbrake:true}, name = `${model.id} ${paved ? 'asphalt' : 'gravel'} ${degrees}`
     // The Shrike and the Predator arrive faster and answer the wheel sooner, so this fixed .6 s of
     // opposite lock is too much for them and they swing a little further the other way.
     const [rebound,settled] = /^(shrike|predator)-/.test(model.id) ? [17,12] : [11,8]
     const entry = drive(drive(stationary(),4.6,1,0,setup),.2,0,1,setup)
     // Power pulls a front-wheel drive car straight, so it needs the handbrake all the way.
-    for(let i=0;i<360 && -angle(entry)<degrees;i++) integrate(entry,{throttle:1,steer:1,slide:i<120 || model.drive==='fwd'},undefined,setup)
+    for(let i=0;i<360 && -angle(entry)<degrees;i++) integrate(entry,{throttle:1,steer:1,slide:i<120 || model.drive==='fwd',holdGear:shiftKey(entry)},undefined,setup)
     assert.ok(-angle(entry)>=degrees,name+' slides')
     for(const throttle of [1,0,-1]) {
       const c = {...entry}
       for(let i=0;i<216;i++) {
-        integrate(c,{throttle,steer:i<72 ? -1 : 0,slide:false},undefined,setup)
+        integrate(c,{throttle,steer:i<72 ? -1 : 0,slide:false,holdGear:shiftKey(c)},undefined,setup)
         assert.ok(-angle(c)<degrees+14 && -angle(c)>-rebound,name)
       }
       assert.ok(Math.abs(angle(c))<settled,name)
@@ -116,7 +117,7 @@ test('Crusader drives the front wheels first, couples the rear on slip and relea
   const verge = {frontLeft:1,frontRight:0,rearLeft:0,rearRight:0}
   let peak = 0
   for(let i=0;i<120;i++) {
-    integrate(c,{throttle:1,steer:0,slide:false},verge,setup)
+    integrate(c,{throttle:1,steer:0,slide:false,holdGear:shiftKey(c)},verge,setup)
     peak = Math.max(peak,c.rearShare)
     assert.ok(c.rearShare>=0 && c.rearShare<=.5)
   }
@@ -152,7 +153,7 @@ function steadyCircle(setup:Setup, kmh:number, steer:number) {
   for(let i=0;i<10/dt;i++) {
     const error = target-speed(c)
     gas = pedal(gas+.5*error*dt)
-    integrate(c,{steer,throttle:pedal(gas+.6*error),slide:false},undefined,setup)
+    integrate(c,{steer,throttle:pedal(gas+.6*error),slide:false,holdGear:shiftKey(c)},undefined,setup)
   }
   assert.ok(Math.abs(speed(c)-target)<.05)
   return c
@@ -269,7 +270,8 @@ test('an engine with its own rev limit shifts and cuts later, the others keep th
       drive(c,dt,1,0,setup)
       most = Math.max(most,c.rpm)
     }
-    assert.ok(most>=setup.shiftRpm-50 && most<=setup.redline,model.id)
+    const early = setup.gearbox==='sequential' ? setup.shiftCueRpm : 0
+    assert.ok(most>=setup.shiftRpm-early-50 && most<=setup.redline,model.id)
   }
 })
 
@@ -446,14 +448,14 @@ test('on mixed roads each wheel takes the balance of the surface under it',()=>{
     const setup = setupFor(model,menu), c = {...stationary(),vz:-20}
     const wheels = {frontLeft:0,frontRight:0,rearLeft:0,rearRight:0,
       paved:{frontLeft:paved,frontRight:paved,rearLeft:paved,rearRight:paved}}
-    for(let i=0;i<.5/dt;i++) integrate(c,{throttle:0,steer:1,slide:false},wheels,setup)
+    for(let i=0;i<.5/dt;i++) integrate(c,{throttle:0,steer:1,slide:false,holdGear:shiftKey(c)},wheels,setup)
     return c.turn
   }
   const flat = {...model,balance:undefined}
   const c = {...stationary(),vz:-20}, setup = setupFor(flat,false)
   const wheels = {frontLeft:0,frontRight:0,rearLeft:0,rearRight:0,
     paved:{frontLeft:true,frontRight:true,rearLeft:true,rearRight:true}}
-  for(let i=0;i<.5/dt;i++) integrate(c,{throttle:0,steer:1,slide:false},wheels,setup)
+  for(let i=0;i<.5/dt;i++) integrate(c,{throttle:0,steer:1,slide:false,holdGear:shiftKey(c)},wheels,setup)
   assert.ok(run(true,false)>c.turn*1.08)
   assert.ok(run(true,false)>run(false,false)*1.2)
 })
@@ -471,7 +473,7 @@ test('the unassisted 2.0 can corner under power on gravel without losing the rea
 
 test('factory cars can recover with manual countersteering after a handbrake slide',()=>{
   for(const model of models) for(const paved of [false,true]) {
-    const p = setupFor(model,paved), c = stationary()
+    const p = {...setupFor(model,paved),handbrake:true}, c = stationary()
     for(let i=0;i<10/dt && -c.vz<60/3.6;i++) drive(c,dt,1,0,p)
     for(let i=0;i<1/dt && -angle(c)<20;i++) drive(c,dt,0,1,p,true)
     assert.ok(-angle(c)>10,model.id)
@@ -515,7 +517,7 @@ test('revving on the handbrake holds every car on a slope and transfers torque o
     const p = setupFor(model,true)
     const c = stationary()
     for(let i=0;i<1/dt;i++) {
-      integrate(c,{throttle:1,steer:0,slide:true},undefined,p,{slopeX:.03,slopeZ:.12,load:1})
+      integrate(c,{throttle:1,steer:0,slide:true,holdGear:shiftKey(c)},undefined,p,{slopeX:.03,slopeZ:.12,load:1})
       assert.equal(c.driveTorque,0)
       assert.equal(speed(c),0)
       assert.equal(c.gear,0)

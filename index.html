@@ -123,7 +123,6 @@
     #transmission[data-drive="rwd"] .rear-only { display:block }
     #transmission[data-drive="rwd"] .integral { display:none }
     #transmission[data-drive="fwd"] .rear-axle { display:none }
-    section:not(.manual) #shifter { display:none }
     #shifter { --hand:#fff3d8; position:absolute; right:calc(100% + 10px); bottom:0; width:clamp(72px,9vw,114px); max-height:clamp(68px,92vh - 236px,33vh); font:700 14px Arial,sans-serif; text-anchor:middle; dominant-baseline:central; filter:drop-shadow(0 3px 4px #0006); pointer-events:none }
     #shifter { overflow:visible }
     #shifter .hand { fill:var(--hand); opacity:0; transform:translateY(20px) scale(.8); transition:transform .22s ease-out,opacity .22s ease-out }
@@ -135,11 +134,22 @@
     #shifter .outline .finger { stroke:#0b0c0c; stroke-width:11.5 }
     #shifter.held .hand { opacity:1; transform:translateY(44px) scale(.92); transition:transform .22s ease-out .08s,opacity .1s ease-out }
     #shifter .gate { fill:none; stroke-linecap:round; stroke-linejoin:round }
-    #shifter g rect { fill:none }
+    #shifter .label rect { fill:none }
     #shifter g[hidden], #shifter:not(.six) .sixth, #shifter.six .fifth { display:none }
-    #shifter g text { fill:var(--ink) }
+    #shifter .label text { fill:var(--ink) }
     #shifter .engaged rect { fill:#ff552b }
     #shifter .engaged text { fill:#171818 }
+    #shifter:not([data-gearbox=manual]) .manual, #shifter:not([data-gearbox=automatic]) .automatic, #shifter:not([data-gearbox=sequential]) .sequential, #shifter[data-gearbox=manual] .straight { display:none }
+    #shifter.grab .hand { opacity:1; transform:translateY(14px); transition:transform .1s ease-out,opacity .07s ease-out }
+    #shifter .stickGear { fill:#fff3d8; font-size:21px }
+    #shifter .cue circle { fill:#0b0c0c; stroke:var(--ring); stroke-width:2 }
+    #shifter .cue path { fill:none; stroke:#fff3d8; stroke-width:3.5; stroke-linecap:round }
+    #shifter .cue { --lamp:#ff3b21 }
+    #shifter .cue.down { --lamp:#ffb13b }
+    #shifter .cue.due circle { fill:var(--lamp); stroke:#fff3d8; filter:drop-shadow(0 0 6px var(--lamp)); animation:cue .34s steps(1) infinite }
+    #shifter .cue.due path { stroke:#171818 }
+    @keyframes cue { 0% { fill:var(--lamp) } 55% { fill:#3a1f18; filter:none } }
+    @media(prefers-reduced-motion:reduce) { #shifter .cue.due circle { animation:none } }
     #gauges { display:none }
     section.analog { width:clamp(210px,30vw,378px); background:none; padding:0; border:none }
     .analog #digital { display:none }
@@ -226,7 +236,7 @@
         <p aria-live="polite"><b id="paintName"></b> <span id="paintFinish"></span></p>
         <div id="paints" role="group" aria-labelledby="paintTitle"></div>
       </div>
-      <p id="modelInfo"><b id="modelEngine"></b> <b id="modelChassis"></b> <b id="modelDrive"></b></p>
+      <p id="modelInfo"><b id="modelEngine"></b> <b id="modelChassis"></b> <b id="modelDrive"></b> <b id="modelGearbox"></b></p>
       <div id="peaks">
         <div>Par máximo<output id="nm"></output><span id="nmRpm"></span></div>
         <div>Potencia máxima<output id="cv"></output><span id="cvRpm"></span></div>
@@ -261,8 +271,8 @@
         <dl>
           <dt>WASD / Flechas</dt><dd>Conducir</dd>
           <dt>S / ↓</dt><dd>Frenar. Pulsa de nuevo en parado para retroceder.</dd>
-          <dt>Espacio</dt><dd>Freno de mano. Acelera y suéltalo para salir a altas revoluciones.</dd>
-          <dt>Q / L1 / LB</dt><dd>Mantén pulsado para conservar la marcha.</dd>
+          <dt>Espacio</dt><dd id="handbrakeHelp"></dd>
+          <dt>Q / L1 / LB</dt><dd id="gearHelp"></dd>
           <dt>R</dt><dd>Volver a pista</dd>
           <dt class="lapOnly">Intro</dt><dd class="lapOnly">Reiniciar</dd>
           <dt class="exploreOnly">Intro / X / □</dt><dd class="exploreOnly">Ver el rally en la carpa o entrar en un edificio, con el coche parado</dd>
@@ -273,7 +283,7 @@
           <dt>Arrastrar</dt><dd>Girar la cámara</dd>
         </dl>
         <div id="pad" hidden>
-          <p><span>Mando</span> Stick izq. para girar · Stick der. para la cámara · RT acelerar · LT frenar · A / ✕ freno de mano · L1 / LB mantener marcha · Start pausa</p>
+          <p><span>Mando</span> Stick izq. para girar · Stick der. para la cámara · RT acelerar · LT frenar · A / ✕ freno de mano · L1 / LB marcha · Start pausa</p>
           <p id="audioHint">Haz clic para activar el sonido</p>
         </div>
       </div>
@@ -340,11 +350,29 @@
       <defs>
         <radialGradient id="knobShade" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#a3a8a8"/><stop offset=".35" stop-color="#5d6363"/><stop offset="1" stop-color="#2b2f30"/></radialGradient>
       </defs>
-      <rect class="fifth" x="-53" y="-77" width="106" height="154" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
+      <rect class="straight" x="-53" y="-77" width="106" height="154" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
+      <g class="manual"><rect class="fifth" x="-53" y="-77" width="106" height="154" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
       <rect class="sixth" x="-81" y="-77" width="134" height="154" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
       <path class="gate" stroke="var(--ring)" stroke-width="9"/>
-      <path class="gate" stroke="#0b0c0c" stroke-width="6"/>
-      <g class="knob"><circle r="17" fill="url(#knobShade)"/><circle class="rim" r="17" fill="none" stroke="var(--ink)" stroke-width="2.5"/></g>
+      <path class="gate" stroke="#0b0c0c" stroke-width="6"/></g>
+      <g class="automatic">
+        <path d="M-14 -36V36" fill="none" stroke="var(--ring)" stroke-width="13" stroke-linecap="round"/>
+        <path d="M-14 -36V36" fill="none" stroke="#0b0c0c" stroke-width="10" stroke-linecap="round"/>
+        <g class="label" data-position="R" transform="translate(28 -36)"><rect x="-13" y="-12" width="26" height="24" rx="5"/><text font-size="18">R</text></g>
+        <g class="label" data-position="N" transform="translate(28 0)"><rect x="-13" y="-12" width="26" height="24" rx="5"/><text font-size="18">N</text></g>
+        <g class="label" data-position="D" transform="translate(28 36)"><rect x="-13" y="-12" width="26" height="24" rx="5"/><text font-size="18">D</text></g>
+      </g>
+      <g class="sequential">
+        <path d="M-14 -30V30" fill="none" stroke="var(--ring)" stroke-width="13" stroke-linecap="round"/>
+        <path d="M-14 -30V30" fill="none" stroke="#0b0c0c" stroke-width="10" stroke-linecap="round"/>
+        <g class="cue down" transform="translate(30 -36)"><circle r="14"/><path d="M-6 0H6"/></g>
+        <g class="cue up" transform="translate(30 36)"><circle r="14"/><path d="M-6 0H6M0 -6V6"/></g>
+      </g>
+      <g class="knob">
+        <g class="manual"><circle r="17" fill="url(#knobShade)"/><circle class="rim" r="17" fill="none" stroke="var(--ink)" stroke-width="2.5"/></g>
+        <g class="automatic"><rect x="-21" y="-10" width="42" height="20" rx="9" fill="url(#knobShade)" stroke="var(--ink)" stroke-width="2.5"/><rect x="-16" y="-4" width="5" height="8" rx="2" fill="#0b0c0c"/></g>
+        <g class="sequential"><circle r="18" fill="#1b1d1e" stroke="var(--ink)" stroke-width="2.5"/><text class="stickGear">1</text></g>
+      </g>
       <g class="grip"><g class="hand">
         <g class="outline">
           <path d="M-14 -12Q-16 -34 -12 -37H12Q16 -34 14 -14Q13 -6 10 -2V14H-10V-2Q-13 -6 -14 -12Z"/>

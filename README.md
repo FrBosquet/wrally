@@ -28,8 +28,8 @@ On Costa the car starts at the checkered line. The first bend turns left after t
 | W or ↑ | Accelerate |
 | S or ↓ | Brake. Once stopped, release and press again to reverse. |
 | A / D or ← / → | Steer |
-| Space | Handbrake. Hold with throttle to rev, then release Space to launch. |
-| Q or L1 / LB | Hold the current gear until released. The rev limiter stays active. |
+| Space | Handbrake. Hold with throttle to rev, then release Space to launch. In automatics and sequentials it only works at a standstill. |
+| Q or L1 / LB | Manual: hold the current gear until released. The rev limiter stays active. Sequential: shift when the + or − lamp flashes. Automatic: no effect. |
 | R | Return to the road at the current position |
 | Enter | Restart at lap one. In Valley exploration, Enter or X / □ talks to the marshal at the service tent or enters a building, with the car stopped in its yard. |
 | Esc (Start / Options on a gamepad) | Pause and open the options |
@@ -218,9 +218,19 @@ Pause to see the selected car’s front/rear brake split and shift time. Each mo
 
 The Impero's red tail lenses light up when service brake pressure passes 5%. The handbrake leaves them dark. The white reverse lens lights up in reverse. Lamps rise in about 25 ms and fade in about 70 ms. The red, amber and white lenses share one baked texture, so [impero.ts](src/impero.ts) derives a mask from its colours at load time: red lenses in one channel, the reverse lens in another. Only the driven car gets the lamp material. The garage preview keeps the original. A small additive halo on each lit lens stands in for bloom. Lamps change uniforms only, so they never compile a shader mid-drive.
 
-Press a button on a standard-mapped gamepad with the game tab focused. Use the left stick to steer, RT/R2 for throttle, LT/L2 for proportional braking and reverse, and A/cross for the handbrake. Hold A/cross and use RT/R2 to rev with the clutch open, including during a stage countdown. Release A/cross to launch. Hold L1/LB to prevent automatic upshifts and downshifts. After stopping, release LT/L2 fully and squeeze again to reverse. Keyboard controls remain available. Trigger input skips the keyboard ramp and respects the same corner pressure ceiling.
+Press a button on a standard-mapped gamepad with the game tab focused. Use the left stick to steer, RT/R2 for throttle, LT/L2 for proportional braking and reverse, and A/cross for the handbrake. Hold A/cross and use RT/R2 to rev with the clutch open, including during a stage countdown. Release A/cross to launch. L1/LB is the gear button, described below. After stopping, release LT/L2 fully and squeeze again to reverse. Keyboard controls remain available. Trigger input skips the keyboard ramp and respects the same corner pressure ceiling.
 
 Two more optional fields set how a car stops and turns. `brakeForce` is the total brake force as a fraction of the car's weight (0.6–1.6, default 0.92). `balance` holds an `asphalt` and a `gravel` object with three multiples of the baseline car: `frontGrip`, `rearGrip` (0.8–1.3) and `yawDamping` (0.3–1.5), the resistance to rotation. Each wheel follows the surface under it. The Fjordal, Toscana and Silberfuchs versions, the Shrike and the Bled set them. On asphalt the 77 holds a 30 m radius at 80 km/h, against 38 m for the Impero 2.0, and stops from 100 km/h in 33 m instead of 44 m.
+
+`gearbox` sets how the driver works the gears. All three share the shift points in [vehicle.ts](src/vehicle.ts), which ignore wheelspin:
+
+- **manual** shifts by itself, and Q or L1/LB holds the gear.
+- **automatic** always decides alone, so Q or L1/LB does nothing. The handbrake works below 5 km/h (`holdSpeed`), to stay on a slope or launch, and is ignored on the move.
+- **sequential** never shifts by itself. The + lamp flashes from 350 rpm before the shift point (`shiftCueRpm`) and the − lamp once the lower gear fits. Each press while a lamp flashes moves one gear; without it the engine stays on the limiter. A press up to 120 ms early, or during a shift, still counts (`shiftBuffer`). Reverse brings back first.
+
+A sequential has no handbrake on the move either, unless its spec sets `handbrake` to `true`. That is meant for a rally car, and none of the current sequentials does.
+
+[Shifter.ts](src/shifter.ts) moves the lever of each kind: the H gate, an R-N-D selector, or a lever that is pulled for the next gear, pushed for the one below and springs back. A hand works the last two.
 
 The optional `gears` list replaces the baseline's five ratios with 3 to 8 falling ones, from first to top. A manual gearbox takes at most six, the slots of the lever diagram. The final drive stays at 4.15.
 

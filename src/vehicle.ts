@@ -1,11 +1,14 @@
 import { baseline, boostTarget, redlineOf, torqueAt, type Engine } from './engines.ts'
-import { transmissions, rearTorqueShare, frontLeftShare, type Drive } from './transmissions.ts'
+import { transmissions, rearTorqueShare, frontLeftShare, type Drive, type Gearbox } from './transmissions.ts'
 import { forwardSpeed, lateralSpeed } from './frame.ts'
 import { still } from './sway.ts'
 export { torqueAt } from './engines.ts'
 // SI units, except engine speed (rpm) and ratios. Positive yaw turns right.
 export const gravel = {
-  drive:'rwd' as Drive,
+  drive:'rwd' as Drive, gearbox:'manual' as Gearbox,
+  // Whether the handbrake works on the move. Without it, it only holds the car
+  // at a standstill, below holdSpeed (m/s), to stay on a slope or to launch.
+  handbrake:true, holdSpeed:1.4,
   mass: 1050, yawInertia: 1530, wheelbase: 2.48, frontWeight: .54, cgHeight: .49,
   rollCenter: .12, rollStiffness: 40500, rollDamping: 4700, rollInertia: 510,
   pitchStiffness: 61000, pitchDamping: 9200, pitchInertia: 1550,
@@ -27,6 +30,9 @@ export const gravel = {
   // margin, so wheelspin cannot trigger an upshift. Downshift below this
   // fraction of shiftRpm in the lower gear.
   shiftSpinMargin: 1.16, downshiftRpm: .78,
+  // A sequential asks for the next gear this many rpm before the shift point, and
+  // remembers a press that comes a moment early or during a shift (s).
+  shiftCueRpm: 350, shiftBuffer: .12,
   // Slipping clutch: rpm added above idle per unit of throttle at launch.
   launchRpm: 1350,
   // Free-rev response (s), flywheel inertia (kg m²), clutch slip decay (s).
@@ -120,6 +126,8 @@ export type Equipment = {
   brakeForce?:number
   balance?:Balance
   shiftTime?:number
+  // Manuals always have a handbrake on the move, automatics never, and a sequential only if its spec asks for it.
+  handbrake?:boolean
   // Ratios from first to top. The final drive is the baseline car's.
   gears?:readonly number[]
   aero?:Aero
@@ -134,7 +142,7 @@ export type Chassis = {
 }
 
 // The baseline car on a surface with a model's engine, chassis and tyres.
-export function setupFor(model:Equipment & {engine:Engine,chassis:Chassis,tyres:TyreId,drive?:Setup['drive'],handling?:Handling}, paved:boolean):Setup {
+export function setupFor(model:Equipment & {engine:Engine,chassis:Chassis,tyres:TyreId,drive?:Setup['drive'],gearbox?:Gearbox,handling?:Handling}, paved:boolean):Setup {
   const base = paved ? asphalt : gravel
   const {mass,frontWeight,cgHeight,stiffness,damping} = model.chassis
   const heft = mass/base.mass, redline = redlineOf(model.engine)
@@ -147,6 +155,7 @@ export function setupFor(model:Equipment & {engine:Engine,chassis:Chassis,tyres:
     rollStiffness:base.rollStiffness*stiffness, pitchStiffness:base.pitchStiffness*stiffness, diveStiffness:base.diveStiffness*stiffness,
     rollDamping:base.rollDamping*damping, pitchDamping:base.pitchDamping*damping, diveDamping:base.diveDamping*damping,
     drive:model.drive ?? base.drive, ...model.handling,
+    gearbox:model.gearbox ?? base.gearbox, handbrake:model.handbrake ?? base.handbrake,
     paved, balance:model.balance, brakeForce:model.brakeForce ?? base.brakeForce,
     brakeBias:model.brakeBias ?? base.brakeBias, shiftTime:model.shiftTime ?? base.shiftTime,
     gears:model.gears ? [...model.gears] : base.gears,
@@ -157,6 +166,7 @@ export function setupFor(model:Equipment & {engine:Engine,chassis:Chassis,tyres:
   }
 }
 export const dt = 1/120
+// `holdGear` is the gear button: it holds the gear of a manual and shifts a sequential.
 export type Input = { throttle:number, steer:number, slide:boolean, analogBrake?:boolean, holdGear?:boolean }
 export const gravity = 9.81
 // Surface gradient (rise per metre along world x and z) and normal load as a
@@ -166,6 +176,8 @@ const level:Ground = {slopeX:0,slopeZ:0,load:1}
 export function stationary() {
   return {x:0,z:0,yaw:0,vx:0,vz:0,turn:0,recovery:0,steer:0,gear:0,
     driveTorque:0,frontLeftShare:.5,rearLeftShare:.5,rearShare:0,
+    // What a sequential asks of the driver: 1 to shift up, -1 to shift down.
+    shiftCue:0,shiftPressed:false,shiftRequest:0,
     gearHeld:false,freeRev:false,reverse:false,brakeHeld:false,pressure:0,shift:0,shiftFrom:0,frontLeftOmega:0,frontRightOmega:0,frontLeftSlip:0,frontRightSlip:0,absActive:false,
     leftOmega:0,rightOmega:0,leftSlip:0,rightSlip:0,gas:0,boost:0,rpm:gravel.idleRpm,
     roll:0,rollRate:0,pitch:0,pitchRate:0,frontSlip:0,rearSlip:0,
@@ -187,6 +199,9 @@ function updateBoost(c:State,p:Setup) {
   c.boost += (target-c.boost)*dt/(target>c.boost ? p.boostRise : p.boostFall)
 }
 
+// Only a manual lets the driver stay in gear.
+export const holdsGear = (p:Setup, input:Input) => p.gearbox==='manual' && !!input.holdGear
+
 // With the clutch open, the accelerator controls engine speed independently
 // of the wheels. The same engine can run while the start countdown holds the car.
 export function revUnloaded(c:State, throttle:number, p:Setup) {
@@ -200,7 +215,25 @@ export function revUnloaded(c:State, throttle:number, p:Setup) {
   updateBoost(c,p)
 }
 
-function engine(c:State, u:number, p:Setup, input:Input) {
+// The gear change that the revs call for: 1 up, -1 down or 0. `early` moves the upshift
+// down the rev range. `rpm` ignores wheelspin, so a spinning wheel never calls for a gear.
+function dueShift(c:State, p:Setup, rpm:number, road:number, early=0) {
+  if(c.gear<p.gears.length-1 && rpm*p.gears[c.gear]>p.shiftRpm-early) return 1
+  return c.gear && road*p.gears[c.gear-1]<p.shiftRpm*p.downshiftRpm ? -1 : 0
+}
+
+// A sequential shows which change is due and waits for the driver, who gets one
+// gear per press. Holding the button down does nothing more.
+function sequentialShift(c:State, p:Setup, due:number, pressed:boolean) {
+  c.shiftRequest = pressed && !c.shiftPressed ? p.shiftBuffer : Math.max(0,c.shiftRequest-dt)
+  c.shiftPressed = pressed
+  c.shiftCue = c.reverse || c.shift>0 ? 0 : due
+  if(!c.shiftCue || !c.shiftRequest) return 0
+  c.shiftCue = c.shiftRequest = 0
+  return due
+}
+
+function engine(c:State, u:number, p:Setup, input:Input, handbrake:boolean) {
   const rear = c.leftOmega+c.rightOmega
   const front = c.frontLeftOmega+c.frontRightOmega
   const shaft = Math.abs(transmissions[p.drive].clutch ? front+(rear-front)*c.rearShare : rear)*.5*p.finalDrive*30/Math.PI
@@ -209,18 +242,17 @@ function engine(c:State, u:number, p:Setup, input:Input) {
   const rpm = Math.min(shaft,road*p.shiftSpinMargin)
   // The clutch stays open while the next gear engages. No drive torque
   // reaches the wheels and engine speed moves towards the new ratio.
-  c.gearHeld = !!input.holdGear && !c.reverse
-  if(c.shift>0) c.shift = Math.max(0,c.shift-dt)
-  else if(!c.gearHeld && rpm*p.gears[c.gear] > p.shiftRpm && c.gear < p.gears.length-1) {
+  c.gearHeld = holdsGear(p,input) && !c.reverse
+  // Reverse sits below first, so a sequential comes back from it in first.
+  if(p.gearbox==='sequential' && c.reverse) c.gear = c.shift = 0
+  const move = p.gearbox==='sequential' ? sequentialShift(c,p,dueShift(c,p,rpm,road,p.shiftCueRpm),!!input.holdGear)
+    : c.shift>0 || c.gearHeld ? 0 : dueShift(c,p,rpm,road)
+  if(move) {
     c.shiftFrom = c.rpm
-    c.gear++
+    c.gear += move
     c.shift = p.shiftTime
-  } else if(!c.gearHeld && c.gear && road*p.gears[c.gear-1] < p.shiftRpm*p.downshiftRpm) {
-    c.shiftFrom = c.rpm
-    c.gear--
-    c.shift = p.shiftTime
-  }
-  if(input.slide) {
+  } else if(c.shift>0) c.shift = Math.max(0,c.shift-dt)
+  if(handbrake) {
     revUnloaded(c,input.throttle,p)
     return 0
   }
@@ -353,6 +385,7 @@ export function integrate(c:State, input:Input, wheelGrass=noGrass, p:Setup=grav
   // Steering boost is independent of the yaw and torque recovery aid.
   const boost = counter*p.steeringAssist
   const roadSpeed = Math.hypot(u,v)
+  const handbrake = input.slide && (p.handbrake || roadSpeed<p.holdSpeed)
   const t = Math.min(1,Math.max(0,(roadSpeed-p.fullLockSpeed)/(p.roadSteerSpeed-p.fullLockSpeed)))
   const slow = 1-t*t*(3-2*t)
   // Add steering travel between 10 and 70 km/h, peaking at 40.
@@ -410,7 +443,7 @@ export function integrate(c:State, input:Input, wheelGrass=noGrass, p:Setup=grav
     const road = fit.surfaceGrip*tune(wheel,wheel.startsWith('front') ? 'frontGrip' : 'rearGrip')
     return road-(road-fit.grassGrip)*wheelGrass[wheel]
   }
-  const power = engine(c,u,p,input)
+  const power = engine(c,u,p,input,handbrake)
   c.absActive = false
   // Keyboard taps build pressure. A trigger already supplies proportional input.
   const demand = braking ? Math.abs(input.throttle) : 0
@@ -438,11 +471,11 @@ export function integrate(c:State, input:Input, wheelGrass=noGrass, p:Setup=grav
   const rearBrake = brake*(1-p.brakeBias)*(1-p.slideRearRelease*release)*(1-(p.brakeAssist ? p.cornerRearRelease*corner : 0))
   // The handbrake opens the clutch without cutting the engine throttle.
   if(braking) c.gas = 0
-  else if(!input.slide) {
+  else if(!handbrake) {
     if(c.reverse ? c.gas>0 : c.gas<0) c.gas = 0
     c.gas += (input.throttle-c.gas)*dt*p.throttleResponse
   }
-  const drivePedal = input.slide ? 0 : c.gas
+  const drivePedal = handbrake ? 0 : c.gas
   const profile = transmissions[p.drive]
   const frontShift = profile.clutch ? loadShift : 0
   const flLimit = halfFront*(1+frontShift)*grip('frontLeft')
@@ -473,7 +506,7 @@ export function integrate(c:State, input:Input, wheelGrass=noGrass, p:Setup=grav
   const frontDrive = delivered*(1-c.rearShare)
   const leftDrive = frontDrive*leftShare
   // Build cornering force earlier on the road, easing out in a drift.
-  const stiffness = input.slide ? 0 : Math.min(1,roadSpeed/18)*(1-severity)
+  const stiffness = handbrake ? 0 : Math.min(1,roadSpeed/18)*(1-severity)
   function response(wheel:Wheel,axis:'frontResponse'|'rearResponse',average:number) {
     const fit = fitAt(wheel)
     const front = axis==='frontResponse'
@@ -486,7 +519,7 @@ export function integrate(c:State, input:Input, wheelGrass=noGrass, p:Setup=grav
   const front = {x:fl.x+fr.x,y:fl.y+fr.y}
   const frontMoment = (fl.x-fr.x)*b*p.track*.5
   const rear = rearAxle(c,p,u,rearV,delivered*c.rearShare*p.wheelRadius,
-    (input.slide ? p.handbrakeForce : rearBrake)*p.wheelRadius,input.slide,
+    (handbrake ? p.handbrakeForce : rearBrake)*p.wheelRadius,handbrake,
     leftLimit,rightLimit,response('rearLeft','rearResponse',rearGrass),response('rearRight','rearResponse',rearGrass))
 
   // Scale lateral capacity after longitudinal slip has consumed its share.
@@ -504,7 +537,7 @@ export function integrate(c:State, input:Input, wheelGrass=noGrass, p:Setup=grav
   const recovery = Math.max(c.recovery,braking ? severity : 0)
   const rebound = c.recovery*(1-severity)
   // Dampen the abrupt turn-in when the rear wheels lock on high-grip pavement.
-  const dampingKey = input.slide ? 'lockDamping' : 'cornerDamping'
+  const dampingKey = handbrake ? 'lockDamping' : 'cornerDamping'
   const surfaceDamping = mixed ? asphalt[dampingKey]*(
     (mixed.frontLeft ? 1-wheelGrass.frontLeft : 0)+(mixed.frontRight ? 1-wheelGrass.frontRight : 0)+
     (mixed.rearLeft ? 1-wheelGrass.rearLeft : 0)+(mixed.rearRight ? 1-wheelGrass.rearRight : 0))/4
@@ -517,11 +550,11 @@ export function integrate(c:State, input:Input, wheelGrass=noGrass, p:Setup=grav
   c.yaw += dt*c.turn
   // Gravity along the surface. A car left alone at rest holds on the gradient.
   const lean = 1+ground.slopeX**2+ground.slopeZ**2
-  const parked = !input.throttle && !input.slide && Math.hypot(u,v)<.3
+  const parked = !input.throttle && !handbrake && Math.hypot(u,v)<.3
   const downhill = parked ? 0 : gravity/lean
   c.vx += dt*(ax*s+ay*k-downhill*ground.slopeX)
   c.vz += dt*(-ax*k+ay*s-downhill*ground.slopeZ)
-  if(stopped && (c.brakeHeld || (input.slide && ground.load>0))) {
+  if(stopped && (c.brakeHeld || (handbrake && ground.load>0))) {
     c.vx = c.vz = c.turn = 0
     c.leftOmega = c.rightOmega = c.frontLeftOmega = c.frontRightOmega = 0
   }

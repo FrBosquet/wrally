@@ -80,7 +80,7 @@ test('wheel labels sum to 100 for mixed drive, including reverse, and clear with
   c.rearShare = .333
   c.frontLeftShare = .5
   assert.equal(torquePercentages(c).reduce((a,b)=>a+b),100)
-  const setup = setupFor(defined(modelById('crusader-rpv')),true)
+  const setup = {...setupFor(defined(modelById('crusader-rpv')),true),handbrake:true}
   const car = stationary()
   const tick = (throttle:number,slide=false)=>integrate(car,{throttle,steer:0,slide},undefined,setup)
   for(let i=0;i<60;i++) tick(1)

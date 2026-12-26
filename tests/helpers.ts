@@ -27,3 +27,9 @@ export function fakeGamepad({axes=[0,0,0,0], buttons={}, length=17}:{
     })
   })
 }
+
+// A driver who presses the gear button as soon as a sequential asks for it. On the
+// other gearboxes it never presses, so they keep shifting by themselves.
+export function shiftKey(car:{shiftCue:number, shiftPressed:boolean}) {
+  return car.shiftCue!==0 && !car.shiftPressed
+}

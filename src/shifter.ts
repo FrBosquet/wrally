@@ -1,5 +1,5 @@
-// The H-pattern gate of a manual gearbox seen from above, kept free of DOM access
-// so it can be tested. The neutral channel runs along y = 0.
+// How the lever of each gearbox moves, kept free of DOM access so it can be tested.
+// The H-pattern gate of a manual is seen from above, with its neutral channel along y = 0.
 export type Point = {x:number, y:number}
 const column = 28, throwLength = 30
 type Gate = Record<string,Point>
@@ -53,5 +53,36 @@ export function createLever(slots:Gate=gate) {
     const progress = simulated ? 1-shift/shiftTime : (time-since)/shiftTime
     position = leverPath(from,slots[gear],progress)
     return {...position, engaged:progress>=1}
+  }
+}
+
+// An automatic slides along one straight gate. The driver only picks a direction, so
+// every forward gear is D. It is a slower, more deliberate move than a gear change.
+export const selector:Gate = {R:{x:0,y:-36}, N:{x:0,y:0}, D:{x:0,y:36}}
+export const selectorTime = .4
+export const selection = (gear:string) => gear==='R' || gear==='N' ? gear : 'D'
+
+// A sequential lever rests in the middle. Pull it back for the next gear, push it
+// forward for the one below, and it springs back by itself.
+export const pull = 27
+const hold = .05, spring = .17, letGo = .12
+const rung = (gear:string) => gear==='R' ? -1 : gear==='N' ? 0 : Number(gear)
+const ease = (t:number) => t*t*(3-2*t)
+// `time` and `shiftTime` are in seconds. The hand stays on the lever a little longer than it moves.
+export function createStick() {
+  let gear = 'N', direction = 0, from = 0, y = 0, since = -Infinity
+  return (selected:string, shiftTime:number, time:number) => {
+    if(selected!==gear) {
+      direction = Math.sign(rung(selected)-rung(gear))
+      gear = selected
+      from = y
+      since = time
+    }
+    const throwTime = Math.max(.08,shiftTime), t = time-since, back = t-throwTime-hold
+    const end = direction*pull
+    y = back>=spring ? 0
+      : back>0 ? end*(1-ease(back/spring))
+      : from+(end-from)*ease(Math.min(1,t/throwTime))
+    return {y, gripped:back<spring+letGo}
   }
 }

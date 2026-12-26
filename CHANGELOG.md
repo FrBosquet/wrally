@@ -1,4 +1,5 @@
-- 2026-12-26 Add a lake to the valley from a Blender rectangle, with waves on a wet shore, wading, floating and jets of spray
+- 2026-12-26 Give manual, automatic and sequential gearboxes their own shifting, handbrake rules and HUD lever, and make sequentials wait for the driver
+- 2026-12-26 `708203c` Add a lake to the valley from a Blender rectangle, with waves on a wet shore, wading, floating and jets of spray
 - 2026-12-26 `26e8c90` Raise the speed that releases a mouse camera view from 25 to 50 km/h
 - 2026-12-26 `56d1ef9` Keep a camera view set with the mouse until the car goes over 25 km/h
 - 2026-12-26 `a179d10` Draw the concrete, iron and wooden bridges in the hard speckle of the stone ones, and make the boards of a wooden bridge rattle under the tyres and rock the car's body

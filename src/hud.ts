@@ -1,10 +1,19 @@
 import { lapDisplay, type lapSession } from './laps.ts'
 import type { CarModel } from './models.ts'
-import { fitGauges, fitShifter, updateGauges, updateShifter, updateTransmission } from './instruments.ts'
+import { fitGauges, fitGearbox, updateGauges, updateShifter, updateTransmission } from './instruments.ts'
 import { speed, type Car } from './simulation.ts'
 import type { Setup } from './vehicle.ts'
+import type { Gearbox } from './transmissions.ts'
 import { baseDials } from './dials.ts'
 import { barColour, gearLabel, rpmLabel } from './readout.ts'
+
+// What the gear button and the handbrake do in each car, for the controls in the pause menu.
+const gearHelp:Record<Gearbox,string> = {
+  manual:'Mantén pulsado para conservar la marcha.',
+  automatic:'No se usa. El cambio automático elige la marcha.',
+  sequential:'Pulsa cuando parpadee + para subir una marcha o − para bajarla.'
+}
+const launchHelp = 'Acelera y suéltalo para salir a altas revoluciones.'
 
 // The on-screen instruments: speed, gear, revs, brake pressure, ABS light,
 // analog gauges, FPS counter, lap timing and the pad/audio hints.
@@ -22,19 +31,20 @@ export function createHud() {
   const audioHint = document.querySelector<HTMLElement>('#audioHint')!
   const padHint = document.querySelector<HTMLElement>('#pad')!
   const pausePadHint = document.querySelector<HTMLElement>('#pausePad')!
+  const handbrakeText = document.querySelector('#handbrakeHelp')!
+  const gearText = document.querySelector('#gearHelp')!
   const showLaps = lapDisplay()
   let showTorque = false
   let analog = false
-  let manual = false
   let frames = 0, sampleStart = 0
   document.addEventListener('visibilitychange',()=>{ sampleStart = 0 })
   return {
-    dashboard({dashboard,torqueMeter=false,gearbox,gears,dials}:CarModel) {
+    dashboard({dashboard,torqueMeter=false,gearbox,handbrake,gears,dials}:CarModel) {
+      gearText.textContent = gearHelp[gearbox]
+      handbrakeText.textContent = (handbrake ? 'Freno de mano. ' : 'Sujeta el coche solo en parado. ')+launchHelp
       showTorque = torqueMeter
       cluster.classList.toggle('torque-meter',showTorque)
-      manual = gearbox==='manual'
-      cluster.classList.toggle('manual',manual)
-      if(manual) fitShifter(gears?.length ?? 5)
+      fitGearbox(gearbox,gears?.length ?? 5)
       analog = dashboard!=='digital'
       if(analog) fitGauges({...baseDials,...dials})
       cluster.classList.toggle('analog',analog)
@@ -60,7 +70,7 @@ export function createHud() {
       padHint.hidden = pausePadHint.hidden = !pad
       audioHint.hidden = audioActive
     },
-    // A manual waits in neutral until the engine has started.
+    // The car waits in neutral until the engine has started.
     update(car:Car, setup:Setup, started:boolean, laps?:ReturnType<typeof lapSession>) {
       pressure.style.transform = 'scaleX('+car.pressure+')'
       absLight.classList.toggle('active',car.absActive)
@@ -69,10 +79,10 @@ export function createHud() {
       if(analog) updateGauges(car.rpm,kmh)
       readout.textContent = String(Math.round(kmh))
       gearHold.hidden = !car.gearHeld
-      const selected = manual && !started ? 'N' : gearLabel(car)
+      const selected = !started ? 'N' : gearLabel(car)
       gear.textContent = selected
       analogGear.textContent = selected
-      if(manual) updateShifter(selected,car.shift,setup.shiftTime,car.gearHeld)
+      updateShifter(car,selected,setup.shiftTime)
       rpm.textContent = rpmLabel(car.rpm)
       bar.style.transform = 'scaleX('+Math.min(1,car.rpm/setup.redline)+')'
       bar.style.backgroundColor = barColour(car.rpm,setup.shiftRpm)

@@ -1,3 +1,8 @@
+// How the driver works the gears. A manual shifts by itself and can be told to stay
+// in gear. An automatic decides alone. A sequential only shifts when asked to.
+export const gearboxes = {manual:'Manual', automatic:'Automático', sequential:'Secuencial'} as const
+export type Gearbox = keyof typeof gearboxes
+
 // The garage spec selects a profile by id. Both AWD profiles use the same
 // front-driven clutch, but only RSTD vectors torque across the front axle.
 const clutch = {slipStart:.06, slipFull:.18, maxRear:.5, engageRate:8, releaseRate:2}

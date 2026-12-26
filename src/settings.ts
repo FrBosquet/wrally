@@ -4,6 +4,7 @@ import { defaultPreferences, type DriverPreferences } from './preference-schema.
 import { soldPaint } from './shop.ts'
 import { loadPreferences, savePreferences } from './preferences.ts'
 import { setupFor } from './vehicle.ts'
+import { gearboxes } from './transmissions.ts'
 
 // What the settings change outside the form.
 export type SettingsHooks = {
@@ -53,7 +54,7 @@ export function createSettings(hooks:SettingsHooks) {
     const stock = setupFor(model,isPaved)
     const front = Math.round(stock.brakeBias*100)
     equipmentTitle.textContent = model.name
-    specs.textContent = `Frenada ${front}/${100-front} · Cambio ${Math.round(stock.shiftTime*1000)} ms`
+    specs.textContent = `Frenada ${front}/${100-front} · Cambio ${gearboxes[model.gearbox].toLowerCase()}, ${Math.round(stock.shiftTime*1000)} ms`
     assistPanel.replaceChildren()
     for(const key of Object.keys(assistLabels) as Aid[]) {
       const value = stock[key]

@@ -6,7 +6,7 @@ import {alpesUrl,bledUrl,fjordalUrl,kitRig,outfit,predatorUrl,scolaUrl,shrikeUrl
 import {heading,sample,speed,start,step} from '../src/drive.ts'
 import {familyOf,modelById,models,paintOf} from '../src/models.ts'
 import {dt,setupFor} from '../src/vehicle.ts'
-import {defined} from './helpers.ts'
+import {defined, shiftKey} from './helpers.ts'
 
 type Node = {name:string,children?:number[],mesh?:number,extras?:{kit?:string,replaces?:string}}
 type Gltf = {nodes:Node[],scenes:{nodes:number[]}[],meshes:{primitives:{indices:number}[]}[],accessors:{count:number}[]}
@@ -135,7 +135,7 @@ test('on half throttle every Toscana, the Bled, every Silberfuchs, the Predator 
         const bend = Math.max(.002,Math.abs(turnBetween(heading(car.index+d),heading(car.index+d+8)))/8)
         limit = Math.min(limit,Math.sqrt(.62*9.81/bend+8*d))
       }
-      step(car,{throttle:v>limit+1 ? -.6 : v>limit ? 0 : .55,steer:Math.max(-1,Math.min(1,aim*3.2)),slide:false},setup)
+      step(car,{throttle:v>limit+1 ? -.6 : v>limit ? 0 : .55,steer:Math.max(-1,Math.min(1,aim*3.2)),slide:false,holdGear:shiftKey(car)},setup)
       const s = Math.sin(car.yaw), k = Math.cos(car.yaw)
       if(speed(car)>4) most = Math.max(most,Math.abs(Math.atan2(car.vx*k+car.vz*s,car.vx*s-car.vz*k)))
       metres += speed(car)*dt

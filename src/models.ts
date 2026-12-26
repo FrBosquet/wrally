@@ -1,5 +1,5 @@
 import { engines, layouts, type Engine, type EngineId, type Layout, type Pipes } from './engines.ts'
-import { transmissions, type Drive } from './transmissions.ts'
+import { gearboxes, transmissions, type Drive, type Gearbox } from './transmissions.ts'
 import { tyres, type Aero, type Balance, type Equipment, type Chassis, type Handling, type Tune, type TyreId } from './vehicle.ts'
 import impero20 from '../cars/rubens/1986 Impero/specs/impero-2.0.json' with { type: 'json' }
 import impero28 from '../cars/rubens/1986 Impero/specs/impero-2.8.json' with { type: 'json' }
@@ -36,8 +36,6 @@ import { finishes, type Paint } from './paint.ts'
 
 const dashboards = ['analog','digital','analog-white'] as const
 export type Dashboard = typeof dashboards[number]
-const gearboxes = ['manual','automatic','sequential'] as const
-export type Gearbox = typeof gearboxes[number]
 
 // Parts bolted to the shared body. Without flares the car has its narrow
 // production body: no sills, slimmer bumpers and a narrower wheel stance.
@@ -74,7 +72,7 @@ export type ModelSpec = Equipment & {
   // Range of the analog dials, where it differs from the usual one in dials.ts.
   dials?:Partial<Dials>
   torqueMeter?:boolean
-  // A manual shows its H-pattern lever in the HUD. Every kind shifts by itself.
+  // How the driver works the gears, and the lever in the HUD. transmissions.ts explains each kind.
   gearbox?:Gearbox
   // Compound for both surfaces.
   tyres:TyreId
@@ -89,7 +87,7 @@ export type ModelSpec = Equipment & {
 // A model with its engine resolved.
 export type CarModel = Omit<ModelSpec,'engine'|'gearbox'> & {engine:Engine, gearbox:Gearbox}
 
-const fields = ['id','name','description','engine','exhaust','dashboard','dials','torqueMeter','gearbox','tyres','chassis','look','drive','handling','brakeBias','brakeForce','balance','shiftTime','gears','aero','assists'] as const
+const fields = ['id','name','description','engine','exhaust','dashboard','dials','torqueMeter','gearbox','tyres','chassis','look','drive','handling','brakeBias','brakeForce','balance','shiftTime','handbrake','gears','aero','assists'] as const
 // Accepted ranges, wide enough for any road car but not for a slipped decimal point.
 const chassisRanges:Record<keyof Chassis,readonly [min:number,max:number]> = {
   mass:[600,2000], frontWeight:[.35,.65], cgHeight:[.3,.8], stiffness:[.4,2.5], damping:[.4,2.5]
@@ -253,8 +251,10 @@ export function parseModel(raw:unknown, source:string):CarModel {
   const dashboard = dashboards.find(name => name===spec.dashboard)
   if(!dashboard) return fail(`"dashboard" must be one of ${dashboards.join(', ')}`)
   if(spec.torqueMeter!==undefined && typeof spec.torqueMeter!=='boolean') fail('"torqueMeter" must be a boolean')
-  const gearbox = spec.gearbox===undefined ? 'manual' : gearboxes.find(name => name===spec.gearbox)
-  if(!gearbox) return fail(`"gearbox" must be one of ${gearboxes.join(', ')}`)
+  const gearbox = spec.gearbox===undefined ? 'manual' : (Object.keys(gearboxes) as Gearbox[]).find(name => name===spec.gearbox)
+  if(!gearbox) return fail(`"gearbox" must be one of ${Object.keys(gearboxes).join(', ')}`)
+  if(spec.handbrake!==undefined && gearbox!=='sequential') fail('only a sequential "gearbox" can set "handbrake"')
+  if(spec.handbrake!==undefined && typeof spec.handbrake!=='boolean') fail('"handbrake" must be a boolean')
   if(gearbox==='manual' && Array.isArray(spec.gears) && spec.gears.length>6) fail('a manual "gearbox" has at most 6 gears')
   const compound = spec.tyres
   if(typeof compound!=='string' || !Object.hasOwn(tyres,compound)) {
@@ -271,6 +271,7 @@ export function parseModel(raw:unknown, source:string):CarModel {
     dials:parseDials(spec.dials,dashboard,fail),
     torqueMeter:spec.torqueMeter===true,
     gearbox,
+    handbrake:gearbox==='manual' || spec.handbrake===true,
     tyres:compound as TyreId,
     drive:drive as Drive,
     handling:spec.handling===undefined ? undefined : parseNumbers(spec.handling,'handling',handlingRanges,fail),

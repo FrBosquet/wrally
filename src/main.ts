@@ -14,7 +14,7 @@ import { PerspectiveCamera, WebGLRenderer, PCFShadowMap } from 'three'
 import { body, displayCars, shadow, setLook, captureEnvironment, exhaustTips, openDoor, scene, poseCar, setWorld, ghost as ghostCar, poseGhost } from './scene.ts'
 import { ghostPose, ghostRecorder } from './ghost.ts'
 import { dt, speed, type Car } from './simulation.ts'
-import { revUnloaded } from './vehicle.ts'
+import { holdsGear, revUnloaded } from './vehicle.ts'
 import { forwardOf, forwardSpeed, lateralOf, lateralSpeed } from './frame.ts'
 import type { Contact } from './roadside.ts'
 import { blend, capture, pose } from './interpolation.ts'
@@ -339,7 +339,7 @@ renderer.setAnimationLoop(time => {
     capture(car,chase,before)
     const held = world.stage?.phase==='countdown'
     if(held) {
-      car.gearHeld = !!input.holdGear
+      car.gearHeld = holdsGear(setup,input)
       revUnloaded(car,input.slide ? input.throttle : 0,setup)
     } else step(car,input,setup,contact)
     pop = Math.max(pop,afterfire.tick(car,input.throttle,setup,driven.exhaust.afterfire))
