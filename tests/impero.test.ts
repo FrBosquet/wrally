@@ -6,7 +6,7 @@ import type {Object3D,WebGLProgramParametersWithUniforms,WebGLRenderer} from 'th
 import {imperoUrl,rigCar,lookRig,axleCentre,lensMask,lampTarget,lampLevel,brakeThreshold} from '../src/impero.ts'
 import {coast,start,step,dt,speed} from '../src/drive.ts'
 import {createTrails} from '../src/trails.ts'
-import {models,paintOf} from '../src/models.ts'
+import {modelById,paintOf} from '../src/models.ts'
 import {defined,stub} from './helpers.ts'
 
 test('Impero export keeps all four hubs aligned during steering, spin and body roll',()=>{
@@ -184,7 +184,7 @@ test('Each model dresses the exported car with its own rims and parts',()=>{
   }
   const exported = shared[0].color.clone()
   const dress = lookRig(model)
-  const [base,six,rs] = models
+  const [base,six,rs] = ['impero-2.0','impero-2.8','impero-rs'].map(id=>defined(modelById(id)))
   // The first look lands before the hubs take over the wheel positions, the rest after.
   dress(base,paintOf(base))
   const tucked = Math.abs(part('Wheel_FL').position.x)

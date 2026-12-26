@@ -190,22 +190,22 @@ test('a fast turn changes trajectory without excessive sideslip at 100 km/h',()=
 
 test('factory equipment is independent of surface',()=>{
   const expected = [
-    [false,0,0,false,.63,.22],
-    [false,0,0,false,.64,.20],
-    [false,0,0,false,.62,.15],
-    [true,.4,.25,true,.61,.12],
-    [true,.7,.6,true,.65,.16],
-    [true,.6,.45,true,.57,.10],
-    [true,.45,.3,true,.56,.08],
     [true,.15,.15,true,.57,.07],
+    [true,.7,.6,true,.65,.16],
+    [true,.65,.55,true,.59,.13],
     [true,.55,.45,true,.6,.19],
     [true,.35,.25,true,.595,.16],
     [true,.2,.12,false,.585,.08],
-    [true,.65,.55,true,.59,.13],
+    [true,.6,.45,true,.57,.10],
+    [true,.45,.3,true,.56,.08],
+    [true,.3,.22,true,.57,.07],
     [true,.5,.45,true,.6,.11],
     [true,.45,.4,true,.6,.1],
     [true,.3,.25,true,.59,.08],
-    [true,.3,.22,true,.57,.07],
+    [true,.4,.25,true,.61,.12],
+    [false,0,0,false,.63,.22],
+    [false,0,0,false,.64,.20],
+    [false,0,0,false,.62,.15],
     [false,0,0,false,.64,.4],
     [false,0,0,false,.6,.28]
   ]

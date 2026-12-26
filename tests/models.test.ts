@@ -24,24 +24,30 @@ test('the catalogue covers every model folder and every version exactly once',()
   assert.deepEqual(brands.flatMap(b=>b.cars.flatMap(f=>f.versions)),models)
 })
 
+test('the garage lists makes and the cars of each make alphabetically',()=>{
+  const sorted = (names:readonly string[]) => assert.deepEqual(names,[...names].sort((a,b)=>a.localeCompare(b,'es')))
+  sorted(brands.map(brand=>brand.name))
+  for(const brand of brands) sorted(brand.cars.map(car=>car.name))
+})
+
 test('each version uses its engine and the 2.0 is the default',()=>{
   assert.deepEqual(models.map(model => [model.name,model.engine]),[
-    ['Impero 2.0',engines.i4],
-    ['Impero 2.8',engines.i6],
-    ['Impero RS',engines.turbo],
-    ['Crusader RPV',engines.v6],
-    ['Scola 1.4T',engines.turbo14],
-    ['77',engines.v6tt],
-    ['77S',engines.v6tts],
     ['Shrike 5.0',engines.v8],
+    ['Scola 1.4T',engines.turbo14],
+    ['Bled V12',engines.v12],
     ['Toscana GT',engines.v10],
     ['Toscana GTS',engines.v10s],
     ['Toscana GTR',engines.v10r],
-    ['Bled V12',engines.v12],
+    ['77',engines.v6tt],
+    ['77S',engines.v6tts],
+    ['Predator',engines.v8tt],
     ['Silberfuchs 20T',engines.b4t],
     ['Silberfuchs 26T',engines.b6t],
     ['Silberfuchs 26R',engines.b6ts],
-    ['Predator',engines.v8tt],
+    ['Crusader RPV',engines.v6],
+    ['Impero 2.0',engines.i4],
+    ['Impero 2.8',engines.i6],
+    ['Impero RS',engines.turbo],
     ['158',engines.st1812n],
     ['158 Tour des Alpes',engines.st1812r]
   ])
@@ -51,22 +57,22 @@ test('each version uses its engine and the 2.0 is the default',()=>{
 
 test('only the Crusader has white analog dials, the 2.0, the 2.8, the Toscana GT and GTS, the Bled, the Silberfuchs 20T and 26T and both 158s have dark ones and the rest are digital',()=>{
   assert.deepEqual(models.map(model => [model.id,model.dashboard]),[
-    ['impero-2.0','analog'],
-    ['impero-2.8','analog'],
-    ['impero-rs','digital'],
-    ['crusader-rpv','analog-white'],
-    ['scola-1.4t','digital'],
-    ['fjordal-77','digital'],
-    ['fjordal-77s','digital'],
     ['shrike-5.0','digital'],
+    ['scola-1.4t','digital'],
+    ['bled-v12','analog'],
     ['toscana-gt','analog'],
     ['toscana-gts','analog'],
     ['toscana-gtr','digital'],
-    ['bled-v12','analog'],
+    ['fjordal-77','digital'],
+    ['fjordal-77s','digital'],
+    ['predator-v8','digital'],
     ['silberfuchs-20t','analog'],
     ['silberfuchs-26t','analog'],
     ['silberfuchs-26r','digital'],
-    ['predator-v8','digital'],
+    ['crusader-rpv','analog-white'],
+    ['impero-2.0','analog'],
+    ['impero-2.8','analog'],
+    ['impero-rs','digital'],
     ['st158-n58','analog'],
     ['alpes-r59','analog']
   ])
@@ -74,19 +80,23 @@ test('only the Crusader has white analog dials, the 2.0, the 2.8, the Toscana GT
 
 test('only the Crusader RPV opts into the wheel torque meter',()=>{
   assert.deepEqual(models.filter(model=>model.torqueMeter).map(model=>model.id),['crusader-rpv'])
-  assert.deepEqual(models.filter(model=>model.gearbox==='automatic').map(model=>model.id),['crusader-rpv','fjordal-77','fjordal-77s','bled-v12'])
-  assert.deepEqual(models.filter(model=>model.gearbox==='sequential').map(model=>model.id),['shrike-5.0','toscana-gtr','silberfuchs-20t','silberfuchs-26t','silberfuchs-26r','predator-v8'])
+  assert.deepEqual(models.filter(model=>model.gearbox==='automatic').map(model=>model.id),['bled-v12','fjordal-77','fjordal-77s','crusader-rpv'])
+  assert.deepEqual(models.filter(model=>model.gearbox==='sequential').map(model=>model.id),['shrike-5.0','toscana-gtr','predator-v8','silberfuchs-20t','silberfuchs-26t','silberfuchs-26r'])
 })
 
 test('each model has its own fixed exhaust',()=>{
   assert.deepEqual(models.map(({exhaust:{layout,diameter}}) => ({layout,diameter})),[
-    {layout:'left',diameter:114},{layout:'dual',diameter:100},{layout:'left',diameter:130},{layout:'dual',diameter:124},{layout:'left',diameter:90},
-    {layout:'dual',diameter:100},{layout:'dual',diameter:100},{layout:'dual',diameter:110},
-    {layout:'dual',diameter:105},{layout:'dual',diameter:112},{layout:'dual',diameter:120},
+    {layout:'dual',diameter:110},
+    {layout:'left',diameter:90},
     {layout:'dual',diameter:100},
-    {layout:'dual',diameter:90},{layout:'dual',diameter:100},{layout:'dual',diameter:115},
+    {layout:'dual',diameter:105},{layout:'dual',diameter:112},{layout:'dual',diameter:120},
+    {layout:'dual',diameter:100},{layout:'dual',diameter:100},
     {layout:'dual',diameter:125},
-    {layout:'dual',diameter:80},{layout:'dual',diameter:95}
+    {layout:'dual',diameter:90},{layout:'dual',diameter:100},{layout:'dual',diameter:115},
+    {layout:'dual',diameter:124},
+    {layout:'left',diameter:114},{layout:'dual',diameter:100},{layout:'left',diameter:130},
+    {layout:'dual',diameter:80},
+    {layout:'dual',diameter:95}
   ])
 })
 
@@ -102,7 +112,7 @@ test('the Scola vents only on the left behind the bumper and the other cars keep
 })
 
 test('only the RS and the 158 Tour des Alpes have dirt tyres',()=>{
-  assert.deepEqual(models.map(model => model.tyres),['road','road','dirt','sport','road','sport','sport','sport','sport','sport','sport','sport','sport','sport','sport','sport','road','dirt'])
+  assert.deepEqual(models.map(model => model.tyres),['sport','road','sport','sport','sport','sport','sport','sport','sport','sport','sport','sport','sport','road','road','dirt','road','dirt'])
 })
 
 test('a spec with a missing, unknown or misspelt field is rejected',()=>{

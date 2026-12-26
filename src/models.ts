@@ -291,25 +291,25 @@ export function parseModels(specs:readonly (readonly [source:string, raw:unknown
   return Object.freeze(list)
 }
 
-// The lineup in garage order. The spec files are the source of truth:
-// tests/models.test.ts fails if a file in the specs folder is missing here.
+// The lineup in garage order: makes and cars alphabetically, versions in an order of their own.
+// The spec files are the source of truth: tests/models.test.ts fails if a file in the specs folder is missing here.
 export const models = parseModels([
-  ['impero-2.0.json',impero20],
-  ['impero-2.8.json',impero28],
-  ['impero-rs.json',imperoRs],
-  ['crusader-rpv.json',crusaderRpv],
-  ['scola-1.4t.json',scola],
-  ['fjordal-77.json',fjordal77],
-  ['fjordal-77s.json',fjordal77s],
   ['shrike-5.0.json',shrike],
+  ['scola-1.4t.json',scola],
+  ['bled-v12.json',bled],
   ['toscana-gt.json',toscanaGt],
   ['toscana-gts.json',toscanaGts],
   ['toscana-gtr.json',toscanaGtr],
-  ['bled-v12.json',bled],
+  ['fjordal-77.json',fjordal77],
+  ['fjordal-77s.json',fjordal77s],
+  ['predator-v8.json',predator],
   ['silberfuchs-20t.json',silberfuchs20t],
   ['silberfuchs-26t.json',silberfuchs26t],
   ['silberfuchs-26r.json',silberfuchs26r],
-  ['predator-v8.json',predator],
+  ['crusader-rpv.json',crusaderRpv],
+  ['impero-2.0.json',impero20],
+  ['impero-2.8.json',impero28],
+  ['impero-rs.json',imperoRs],
   ['st158-n58.json',st158],
   ['alpes-r59.json',alpes]
 ])
@@ -317,32 +317,32 @@ export const models = parseModels([
 export type Family = {body:'impero'|'crusader'|'scola'|'fjordal'|'shrike'|'toscana'|'bled'|'silberfuchs'|'predator'|'st158'|'alpes',name:string,year:number,versions:readonly CarModel[],paints:readonly Paint[]}
 type Brand = {name:string,country:string,logo:string,cars:readonly Family[]}
 export const brands:readonly Brand[] = [{
-  name:'Rubens', country:'Reino Unido', logo:new URL('../brands/rubens/logo.webp',import.meta.url).href,
-  cars:[
-    {body:'impero',name:'Impero',year:1986,versions:models.filter(m=>m.id.startsWith('impero-')),paints:parsePaints(imperoPaints,'Impero')},
-    {body:'crusader',name:'Crusader',year:2010,versions:models.filter(m=>m.id.startsWith('crusader-')),paints:parsePaints(crusaderPaints,'Crusader')}
-  ]
+  name:'Alder', country:'Estados Unidos', logo:new URL('../brands/alder/logo.webp',import.meta.url).href,
+  cars:[{body:'shrike',name:'Shrike',year:2020,versions:models.filter(m=>m.id.startsWith('shrike-')),paints:parsePaints(shrikePaints,'Shrike')}]
 },{
   name:'Andretti', country:'Italia', logo:new URL('../brands/andretti/logo.webp',import.meta.url).href,
   cars:[{body:'scola',name:'Scola',year:2022,versions:models.filter(m=>m.id.startsWith('scola-')),paints:parsePaints(scolaPaints,'Scola')}]
 },{
-  name:'Fjordal', country:'Suecia', logo:new URL('../brands/fjordal/logo.webp',import.meta.url).href,
-  cars:[{body:'fjordal',name:'77',year:2026,versions:models.filter(m=>m.id.startsWith('fjordal-')),paints:parsePaints(fjordalPaints,'77')}]
-},{
-  name:'Alder', country:'Estados Unidos', logo:new URL('../brands/alder/logo.webp',import.meta.url).href,
-  cars:[{body:'shrike',name:'Shrike',year:2020,versions:models.filter(m=>m.id.startsWith('shrike-')),paints:parsePaints(shrikePaints,'Shrike')}]
+  name:'Bosquet', country:'España', logo:new URL('../brands/bosquet/logo.webp',import.meta.url).href,
+  cars:[{body:'bled',name:'Bled',year:2021,versions:models.filter(m=>m.id.startsWith('bled-')),paints:parsePaints(bledPaints,'Bled')}]
 },{
   name:'CTA', country:'España', logo:new URL('../brands/cta/logo.webp',import.meta.url).href,
   cars:[{body:'toscana',name:'Toscana',year:2016,versions:models.filter(m=>m.id.startsWith('toscana-')),paints:parsePaints(toscanaPaints,'Toscana')}]
 },{
-  name:'Bosquet', country:'España', logo:new URL('../brands/bosquet/logo.webp',import.meta.url).href,
-  cars:[{body:'bled',name:'Bled',year:2021,versions:models.filter(m=>m.id.startsWith('bled-')),paints:parsePaints(bledPaints,'Bled')}]
+  name:'Fjordal', country:'Suecia', logo:new URL('../brands/fjordal/logo.webp',import.meta.url).href,
+  cars:[{body:'fjordal',name:'77',year:2026,versions:models.filter(m=>m.id.startsWith('fjordal-')),paints:parsePaints(fjordalPaints,'77')}]
+},{
+  name:'Orbis', country:'Reino Unido', logo:new URL('../brands/orbis/logo.webp',import.meta.url).href,
+  cars:[{body:'predator',name:'Predator',year:2015,versions:models.filter(m=>m.id.startsWith('predator-')),paints:parsePaints(predatorPaints,'Predator')}]
 },{
   name:'Riedel', country:'Alemania', logo:new URL('../brands/riedel/logo.webp',import.meta.url).href,
   cars:[{body:'silberfuchs',name:'Silberfuchs',year:2020,versions:models.filter(m=>m.id.startsWith('silberfuchs-')),paints:parsePaints(silberfuchsPaints,'Silberfuchs')}]
 },{
-  name:'Orbis', country:'Reino Unido', logo:new URL('../brands/orbis/logo.webp',import.meta.url).href,
-  cars:[{body:'predator',name:'Predator',year:2015,versions:models.filter(m=>m.id.startsWith('predator-')),paints:parsePaints(predatorPaints,'Predator')}]
+  name:'Rubens', country:'Reino Unido', logo:new URL('../brands/rubens/logo.webp',import.meta.url).href,
+  cars:[
+    {body:'crusader',name:'Crusader',year:2010,versions:models.filter(m=>m.id.startsWith('crusader-')),paints:parsePaints(crusaderPaints,'Crusader')},
+    {body:'impero',name:'Impero',year:1986,versions:models.filter(m=>m.id.startsWith('impero-')),paints:parsePaints(imperoPaints,'Impero')}
+  ]
 },{
   name:'Superturismo', country:'Francia · España', logo:new URL('../brands/superturismo/logo.webp',import.meta.url).href,
   cars:[
@@ -367,7 +367,7 @@ export function paintOf(model:CarModel,id?:unknown):Paint {
 }
 
 // The model a new driver starts with, and the one "Restablecer ajustes" restores.
-export const defaultModel = models[0]!
+export const defaultModel = models.find(model => model.id==='impero-2.0')!
 
 export function modelById(id:unknown):CarModel|undefined {
   return models.find(model => model.id===id)

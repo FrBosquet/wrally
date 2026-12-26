@@ -1,4 +1,5 @@
-- 2026-12-26 Sculpt the valley's relief in Blender, give its roads their own height with cuttings and embankments, and redraw Puerto and Barranco
+- 2026-12-26 List makes and cars alphabetically in the garage and keep the Impero 2.0 as the starting car
+- 2026-12-26 `65f77bc` Sculpt the valley's relief in Blender, give its roads their own height with cuttings and embankments, and redraw Puerto and Barranco
 - 2026-12-26 `c786bf7` Add slim carbon door mirrors to the Orbis Predator and a low-triangle mirror option to the car model tool
 - 2026-12-26 `54c80ba` Make Orbis an English make and Superturismo a Franco-Spanish one, and keep make and country on one line in narrow garage cards
 - 2026-12-25 `38d744d` Add thirteen songs to the jukebox, rename Nitro Boost to Reincarnated and loop a shop song with its own fade inside the Posada
