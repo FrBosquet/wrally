@@ -76,7 +76,8 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
   const rivers = createRivers(courses,relief,network,lakes), terrain = rivers.height
   const works = createEarthworks(network,terrain), {height} = works
   const still = waterLevel(lakes), water = (x:number,z:number)=>Math.max(still(x,z),rivers.level(x,z))
-  const view = waterView(scene,lakes,height,rivers)
+  const bridges = createBridges(works,network)
+  const view = waterView(scene,lakes,height,rivers,bridges.plans.flatMap(p=>p.feet))
   // Nothing grows in the water or on its shore.
   const wet = (x:number,z:number)=>height(x,z)<water(x,z)+damp
   const forest = valleyForest(assets,height,size,network,lap,
@@ -118,7 +119,6 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
   }
   const buildRoads = network && roadBuilder(network,height,size,works.along)
   // A bridge can span several tiles, so it belongs to none of them.
-  const bridges = createBridges(works,network)
   const masonry = bridgeMaterials()
   const spans = bridges.plans.map(plan=>{
     const mesh = new T.Mesh(bridgeGeometry(plan),masonry)

@@ -3,6 +3,7 @@ import { speck } from './surfaces.ts'
 import { noise, sink } from './valley-ground.ts'
 import { damp, type Lake } from './water.ts'
 import type { Course, Rivers } from './river.ts'
+import type { Foot } from './bridges.ts'
 
 type Height = (x:number,z:number)=>number
 const shallow = new T.Color(0x1fe0d0), deep = new T.Color(0x046070), glint = new T.Color(0xa5fff0)
@@ -106,12 +107,12 @@ function shoreline(positions:number[],depths:number[],across:number,down:number)
 // Turquoise that darkens with the depth, in the same hard squares as the ground.
 // The bed shows through near the shore, where small waves roll in and break in white.
 // A river is the same water with streaks that run along it, and no waves.
-function surface(time:{value:number},lakes:readonly Lake[]) {
+function surface(time:{value:number},lakes:readonly Lake[],feet:ReturnType<typeof standing>) {
   const count = Math.max(1,lakes.length)
   const {places,sizes} = rectangles(lakes)
   const material = new T.MeshLambertMaterial({transparent:true,depthWrite:false})
   material.onBeforeCompile = shader=>{
-    Object.assign(shader.uniforms,{time,lakePlaces:{value:places},lakeSizes:{value:sizes},shallow:{value:shallow},deep:{value:deep},glint:{value:glint},foam:{value:foam}})
+    Object.assign(shader.uniforms,{time,lakePlaces:{value:places},lakeSizes:{value:sizes},footPlaces:{value:feet.places},footFlows:{value:feet.flows},shallow:{value:shallow},deep:{value:deep},glint:{value:glint},foam:{value:foam}})
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>',`#include <common>
         attribute float depth, shore;
@@ -130,6 +131,7 @@ function surface(time:{value:number},lakes:readonly Lake[]) {
         uniform vec3 shallow, deep, glint, foam;
         uniform vec4 lakePlaces[${count}];
         uniform vec3 lakeSizes[${count}];
+        ${feet.count ? `uniform vec4 footPlaces[${feet.count}], footFlows[${feet.count}];` : ''}
         varying float vDepth, vShore;
         varying vec4 vStream;
         varying vec2 vPlace;
@@ -191,10 +193,48 @@ function surface(time:{value:number},lakes:readonly Lake[]) {
           tone = foam;
           cover = .95;
         }
+        ${feet.count ? breaking(feet.count) : ''}
         diffuseColor = vec4(tone,cover);`)
   }
   return material
 }
+
+// The feet of the bridges that stand in a river, with the current that meets them.
+function standing(feet:readonly Foot[],rivers?:Rivers) {
+  const places:T.Vector4[] = [], flows:T.Vector4[] = []
+  for(const {x,z,dx,dz,along,across} of feet) {
+    const near = rivers?.at(x,z,along+across)
+    if(!near || near.out>Math.hypot(along,across)) continue
+    const {sample} = near, force = Math.min(1,.45+.15*sample.speed)
+    places.push(new T.Vector4(x,z,dx,dz))
+    // The current along both axes of the foot, whose length is its force.
+    flows.push(new T.Vector4(along,across,force*(sample.dx*dx+sample.dz*dz),force*(sample.dz*dx-sample.dx*dz)))
+  }
+  return {places,flows,count:places.length}
+}
+// White water piles up where the current meets a foot, runs along its sides and
+// trails off from both of its corners downstream.
+const breaking = (count:number)=>`
+  if(running>.05) for(int i=0;i<${count};i++) {
+    vec2 d = place-footPlaces[i].xy, axis = footPlaces[i].zw, extent = footFlows[i].xy;
+    if(dot(d,d)>pow(length(extent)+7.,2.)) continue;
+    vec2 q = vec2(dot(d,axis),d.y*axis.x-d.x*axis.y), e = abs(q)-extent;
+    float force = length(footFlows[i].zw), gap = length(max(e,0.))+min(0.,max(e.x,e.y));
+    vec2 way = footFlows[i].zw/force;
+    float facing = clamp(-dot(q-clamp(q,-extent,extent),way)/max(gap,.01),-1.,1.);
+    float surge = patches(q*1.7-way*time*1.9);
+    float collar = force*(.2+.32*max(0.,facing)+.3*surge+.55*patches(q*4.3-way*time*2.6))+.2*grain;
+    // Both corners that stand out furthest across the current leave a trail.
+    vec2 side = vec2(-way.y,way.x);
+    float wide = dot(abs(side),extent), rear = dot(q,way)-dot(abs(way),extent);
+    float reach = 1.5+4.*force*min(1.,wide), fade = clamp(rear/reach,0.,1.);
+    float trail = abs(abs(dot(q,side))-wide-.1*rear)-.3*force*(1.-fade);
+    bool wake = rear>-.2 && fade<1. && trail<0. && streak+.5*grain>-.35+1.1*fade;
+    if(gap<collar || wake) {
+      tone = foam;
+      cover = max(cover,.94);
+    }
+  }`
 
 function rectangles(lakes:readonly Lake[]) {
   const places = lakes.map(l=>new T.Vector4(l.x,l.z,Math.cos(l.angle),Math.sin(l.angle)))
@@ -252,11 +292,11 @@ export function wetGround(material:T.MeshLambertMaterial,lakes:readonly Lake[],r
   return material
 }
 
-export function waterView(scene:T.Scene,lakes:readonly Lake[],height:Height,rivers?:Rivers) {
+export function waterView(scene:T.Scene,lakes:readonly Lake[],height:Height,rivers?:Rivers,feet:readonly Foot[] = []) {
   const time = {value:0}
   let clock = 0
   const courses = rivers?.courses ?? []
-  const material = lakes.length || courses.length ? surface(time,lakes) : undefined
+  const material = lakes.length || courses.length ? surface(time,lakes,standing(feet,rivers)) : undefined
   const waters = [
     ...lakes.map(({name,x,z,level})=>({name,x,z,level})),
     ...courses.map(({river:{name},samples:[{x,z,level}]})=>({name,x,z,level}))]

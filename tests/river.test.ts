@@ -154,3 +154,12 @@ test('the water of the river is drawn over its bed, without broken points',()=>{
     assert.ok(mesh.geometry.index!.count>6*samples.length)
   }
 })
+
+test('the feet of the bridges stand where the river can break against them',()=>{
+  const {rivers,bridges} = createLand(new Scene(),createNetwork())
+  for(const id of ['barranco','pinar']) {
+    const feet = bridges.plans.filter(p=>p.bridge.edge.id===id).flatMap(p=>p.feet)
+    assert.ok(feet.some(f=>(rivers.at(f.x,f.z,10)?.out ?? 10)<Math.min(f.along,f.across)),id)
+    for(const f of feet) assert.ok(Math.abs(Math.hypot(f.dx,f.dz)-1)<1e-9 && f.along>0 && f.across>0)
+  }
+})
