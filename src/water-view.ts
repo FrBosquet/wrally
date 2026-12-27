@@ -2,6 +2,7 @@ import * as T from 'three'
 import { speck } from './surfaces.ts'
 import { noise, sink } from './valley-ground.ts'
 import { damp, type Lake } from './water.ts'
+import type { Course, Rivers } from './river.ts'
 
 type Height = (x:number,z:number)=>number
 const shallow = new T.Color(0x1fe0d0), deep = new T.Color(0x046070), glint = new T.Color(0xa5fff0)
@@ -33,6 +34,45 @@ function sheet(lake:Lake,height:Height) {
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geometry.setAttribute('normal',new T.Float32BufferAttribute(positions.map((_,i)=>i%3===1 ? 1 : 0),3))
   geometry.setAttribute('depth',new T.Float32BufferAttribute(depths,1))
+  geometry.setAttribute('stream',new T.Float32BufferAttribute(new Float32Array(4*depths.length),4))
+  geometry.setIndex(indices)
+  geometry.computeBoundingSphere()
+  return geometry
+}
+
+// A ribbon along a river, with a row at each of its samples. It runs on past both
+// ends to fill the pools there. `stream` holds the seconds that the water takes to
+// come from the source, the metres to the axis, how much it flows and its foam.
+function ribbon({samples}:Course,rivers:Rivers,height:Height) {
+  const widest = Math.max(...samples.map(p=>p.half))+1.5, across = 2*Math.ceil(widest)
+  const first = samples[0], last = samples.at(-1)!, extra = Math.ceil(widest)
+  const beyond = (p:typeof first,sign:number)=>Array.from({length:extra},(_,i)=>({...p,x:p.x+sign*(i+1)*p.dx,z:p.z+sign*(i+1)*p.dz,time:p.time+sign*(i+1)/p.speed,speed:0}))
+  const rows = [...beyond(first,-1).reverse(),...samples,...beyond(last,1)], down = rows.length-1
+  const positions:number[] = [], depths:number[] = [], stream:number[] = [], indices:number[] = []
+  rows.forEach((p,j)=>{
+    const slope = Math.max(0,(rows[Math.max(0,j-3)].level-rows[Math.min(down,j+3)].level)/6)
+    // The water comes to rest in the pools at both ends.
+    const run = Math.min(1,j/(2*extra),(down-j)/(2*extra))
+    for(let i=0;i<=across;i++) {
+      // Rows follow the width of the river, so that its edge falls between the same points.
+      const d = (i/across-.5)*2*(p.half+1.5), x = p.x-d*p.dz, z = p.z+d*p.dx
+      const near = rivers.at(x,z,3), level = near?.level ?? p.level
+      positions.push(x-first.x,level-first.level,z-first.z)
+      depths.push(near ? level-height(x,z) : -1)
+      // Lakes have zero for the seconds, so keep these above it.
+      stream.push(p.time+60,d,run*rivers.still(x,z),Math.min(1,9*slope+.35*p.ford))
+    }
+  })
+  for(let j=0;j<down;j++) for(let i=0;i<across;i++) {
+    const a = j*(across+1)+i, b = a+across+1
+    if(Math.max(depths[a],depths[a+1],depths[b],depths[b+1])>-.1) indices.push(a,a+1,b,a+1,b+1,b)
+  }
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('shore',new T.Float32BufferAttribute(shoreline(positions,depths,across,down),1))
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  geometry.setAttribute('normal',new T.Float32BufferAttribute(positions.map((_,i)=>i%3===1 ? 1 : 0),3))
+  geometry.setAttribute('depth',new T.Float32BufferAttribute(depths,1))
+  geometry.setAttribute('stream',new T.Float32BufferAttribute(stream,4))
   geometry.setIndex(indices)
   geometry.computeBoundingSphere()
   return geometry
@@ -41,48 +81,63 @@ function sheet(lake:Lake,height:Height) {
 // Metres from each point to the edge of the water, negative on land. The edge is
 // where the water meets the ground as drawn, a little below its height.
 function shoreline(positions:number[],depths:number[],across:number,down:number) {
-  const edge:number[] = []
+  // Only the rows nearby matter: waves start a few metres out.
+  const edges = Array.from({length:down+1},():number[]=>[])
   const wet = (i:number)=>depths[i]+sink
-  const cross = (a:number,b:number)=>{
+  const cross = (a:number,b:number,edge:number[])=>{
     if(wet(a)>0===wet(b)>0) return
     const t = wet(a)/(wet(a)-wet(b))
     edge.push(positions[3*a]+t*(positions[3*b]-positions[3*a]),positions[3*a+2]+t*(positions[3*b+2]-positions[3*a+2]))
   }
   for(let j=0;j<=down;j++) for(let i=0;i<=across;i++) {
     const a = j*(across+1)+i
-    if(i<across) cross(a,a+1)
-    if(j<down) cross(a,a+across+1)
+    if(i<across) cross(a,a+1,edges[j])
+    if(j<down) cross(a,a+across+1,edges[j])
   }
   return depths.map((_,i)=>{
     let near = 1e6
-    for(let k=0;k<edge.length;k+=2) near = Math.min(near,(edge[k]-positions[3*i])**2+(edge[k+1]-positions[3*i+2])**2)
+    const row = Math.floor(i/(across+1))
+    for(const edge of edges.slice(Math.max(0,row-10),row+11)) for(let k=0;k<edge.length;k+=2)
+      near = Math.min(near,(edge[k]-positions[3*i])**2+(edge[k+1]-positions[3*i+2])**2)
     return Math.sqrt(near)*(wet(i)>0 ? 1 : -1)
   })
 }
 
 // Turquoise that darkens with the depth, in the same hard squares as the ground.
 // The bed shows through near the shore, where small waves roll in and break in white.
-function surface(time:{value:number}) {
+// A river is the same water with streaks that run along it, and no waves.
+function surface(time:{value:number},lakes:readonly Lake[]) {
+  const count = Math.max(1,lakes.length)
+  const {places,sizes} = rectangles(lakes)
   const material = new T.MeshLambertMaterial({transparent:true,depthWrite:false})
   material.onBeforeCompile = shader=>{
-    Object.assign(shader.uniforms,{time,shallow:{value:shallow},deep:{value:deep},glint:{value:glint},foam:{value:foam}})
+    Object.assign(shader.uniforms,{time,lakePlaces:{value:places},lakeSizes:{value:sizes},shallow:{value:shallow},deep:{value:deep},glint:{value:glint},foam:{value:foam}})
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>',`#include <common>
         attribute float depth, shore;
+        attribute vec4 stream;
         varying float vDepth, vShore;
+        varying vec4 vStream;
         varying vec2 vPlace;`)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
         vDepth = depth;
         vShore = shore;
+        vStream = stream;
         vPlace = (modelMatrix*vec4(position,1.)).xz;`)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>',`#include <common>
         uniform float time;
         uniform vec3 shallow, deep, glint, foam;
+        uniform vec4 lakePlaces[${count}];
+        uniform vec3 lakeSizes[${count}];
         varying float vDepth, vShore;
+        varying vec4 vStream;
         varying vec2 vPlace;
-        ${noise}`)
+        ${noise}
+        ${inLake}`)
       .replace('#include <color_fragment>',`
+        // The sheet of a lake takes over from the river at the edge of its rectangle.
+        if(vStream.x>0.) for(int i=0;i<${count};i++) if(inLake(vPlace,i)) discard;
         // Squares double in size with the distance, so that they stay hard instead
         // of shimmering once they are smaller than a pixel.
         vec2 px = dFdx(vPlace), py = dFdy(vPlace);
@@ -97,6 +152,11 @@ function surface(time:{value:number}) {
         float grain = speck(square+.5)-.5;
         // Two sets of ripples cross each other.
         float wave = patches(place*vec2(.55,1.1)+time*vec2(.22,.13))+.7*patches(place*vec2(1.9,1.3)-time*vec2(.31,-.24));
+        float running = clamp(vStream.z,0.,1.);
+        vec4 along = vStream+on.x*dFdx(vStream)+on.y*dFdy(vStream);
+        // Streaks travel with the water: longer where it is faster.
+        float streak = patches(vec2(1.3*along.y,1.1*(along.x-time)))+.7*patches(vec2(3.1*along.y+5.,2.3*(along.x-time)));
+        wave = mix(wave,1.15*streak,running);
         float dark = smoothstep(.1,1.5,deepness+.3*wave+.25*grain);
         // Steps of tone, with loose squares along the edge between two of them.
         dark = clamp(floor(dark*7.+.9*grain+.5)/7.,0.,1.);
@@ -104,12 +164,18 @@ function surface(time:{value:number}) {
         tone = mix(tone,glint,.45*step(.6,wave+.4*grain));
         // Clear over the bed at the shore, and full of colour from half a metre down.
         float cover = mix(.16,.97,floor(8.*smoothstep(-.05,.7,deepness+.1*wave)+.7*grain+.5)/8.);
+        // White water where the bed is steep, and wherever a ford holds it back.
+        float froth = running*vStream.w;
+        if(froth>.02 && streak+.45*grain>.85-.55*froth) {
+          tone = foam;
+          cover = .92;
+        }
         // A wave leaves ${reach} m out and reaches the shore, sooner in some places
         // than in others. Since is the time from its arrival, from 0 to 1.
         float beat = time/${period}+1.1*patches(place*.09)+.4*patches(place*.31);
         float since = fract(beat);
         float behind = fract(beat+shore/${gap})*${gap};
-        float near = 1.-smoothstep(1.,${reach},shore);
+        float near = (1.-smoothstep(1.,${reach},shore))*(1.-smoothstep(0.,.5,running));
         // Broken up far out, whole and wider where it breaks.
         float crest = mix(.1,.42,near)*step(.35-.75*near,patches(place*.8+7.)+.5*grain);
         if(shore>0. && near>0. && behind+.16*grain<crest) {
@@ -117,10 +183,11 @@ function surface(time:{value:number}) {
           cover = mix(cover,.95,near);
         }
         // It runs up the shore and drains back, with foam along its edge.
-        float edge = ${run}*(smoothstep(0.,.75,since)-smoothstep(.88,1.,since))+.12*patches(place*1.7);
+        float edge = ${run}*(1.-running)*(smoothstep(0.,.75,since)-smoothstep(.88,1.,since))+.12*patches(place*1.7);
         float past = shore-edge+.14*grain;
         if(past<0.) cover = 0.;
-        else if(past<.14+.5*(1.-smoothstep(0.,.6,since))) {
+        // A river only leaves scraps of foam along its bank.
+        else if(running>.5 ? past<.22 && streak+grain>.1 : past<.14+.5*(1.-smoothstep(0.,.6,since))) {
           tone = foam;
           cover = .95;
         }
@@ -129,19 +196,33 @@ function surface(time:{value:number}) {
   return material
 }
 
-// Bare wet earth along the shore and on the bed, decided for each square by its
-// height above the water.
-export function wetGround(material:T.MeshLambertMaterial,lakes:readonly Lake[]) {
-  if(!lakes.length) return material
-  const before = material.onBeforeCompile, count = lakes.length
+function rectangles(lakes:readonly Lake[]) {
   const places = lakes.map(l=>new T.Vector4(l.x,l.z,Math.cos(l.angle),Math.sin(l.angle)))
   const sizes = lakes.map(l=>new T.Vector3(l.size[0]/2,l.size[1]/2,l.level))
+  return lakes.length ? {places,sizes} : {places:[new T.Vector4()],sizes:[new T.Vector3(-1,-1,0)]}
+}
+const inLake = `
+  bool inLake(vec2 p,int i) {
+    vec2 d = p-lakePlaces[i].xy;
+    vec2 q = abs(vec2(d.x*lakePlaces[i].z-d.y*lakePlaces[i].w,d.x*lakePlaces[i].w+d.y*lakePlaces[i].z));
+    return q.x<lakeSizes[i].x && q.y<lakeSizes[i].y;
+  }`
+
+// Bare wet earth along the shore and on the bed, decided for each square by its
+// height above the water.
+// Next to a river it is known for each vertex, as `soaked`.
+export function wetGround(material:T.MeshLambertMaterial,lakes:readonly Lake[],river = false) {
+  if(!lakes.length && !river) return material
+  const before = material.onBeforeCompile, count = Math.max(1,lakes.length)
+  const {places,sizes} = rectangles(lakes)
   material.onBeforeCompile = (shader,renderer)=>{
     before.call(material,shader,renderer)
     Object.assign(shader.uniforms,{lakePlaces:{value:places},lakeSizes:{value:sizes},mud:{value:mud}})
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>','#include <common>\n varying vec3 vGround;')
-      .replace('#include <project_vertex>','vGround = (modelMatrix*vec4(transformed,1.)).xyz;\n#include <project_vertex>')
+      .replace('#include <common>',`#include <common>
+        varying vec3 vGround;
+        ${river ? 'attribute float soaked; varying float vSoaked;' : ''}`)
+      .replace('#include <project_vertex>',(river ? 'vSoaked = soaked;\n' : '')+'vGround = (modelMatrix*vec4(transformed,1.)).xyz;\n#include <project_vertex>')
     const known = shader.fragmentShader.includes('float patches(')
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>',`#include <common>
@@ -149,14 +230,13 @@ export function wetGround(material:T.MeshLambertMaterial,lakes:readonly Lake[]) 
         uniform vec3 lakeSizes[${count}];
         uniform vec3 mud;
         varying vec3 vGround;
-        ${known ? '' : noise}`)
+        ${river ? 'varying float vSoaked;' : ''}
+        ${known ? '' : noise}
+        ${inLake}`)
       .replace('#include <alphamap_fragment>',`
-        float soaked = -9.;
-        for(int i=0;i<${count};i++) {
-          vec2 d = vGround.xz-lakePlaces[i].xy;
-          vec2 q = abs(vec2(d.x*lakePlaces[i].z-d.y*lakePlaces[i].w,d.x*lakePlaces[i].w+d.y*lakePlaces[i].z));
-          if(q.x<lakeSizes[i].x && q.y<lakeSizes[i].y) soaked = max(soaked,lakeSizes[i].z+${damp.toFixed(2)}-vGround.y);
-        }
+        float soaked = ${river ? 'vSoaked' : '-9.'};
+        for(int i=0;i<${count};i++)
+          if(inLake(vGround.xz,i)) soaked = max(soaked,lakeSizes[i].z+${damp.toFixed(2)}-vGround.y);
         if(soaked>-.4) {
           vec2 plot = floor(vGround.xz/${speck});
           float blur = smoothstep(.35,1.,length(fwidth(vGround.xz))/${speck});
@@ -167,19 +247,24 @@ export function wetGround(material:T.MeshLambertMaterial,lakes:readonly Lake[]) 
         }
         #include <alphamap_fragment>`)
   }
-  const key = 'wet '+count+before.toString()
+  const key = 'wet '+count+river+before.toString()
   material.customProgramCacheKey = ()=>key
   return material
 }
 
-export function waterView(scene:T.Scene,lakes:readonly Lake[],height:Height) {
+export function waterView(scene:T.Scene,lakes:readonly Lake[],height:Height,rivers?:Rivers) {
   const time = {value:0}
   let clock = 0
-  const material = lakes.length ? surface(time) : undefined
-  const sheets = lakes.map(lake=>{
-    const mesh = new T.Mesh(sheet(lake,height),material)
-    mesh.name = 'Water '+lake.name
-    mesh.position.set(lake.x,lake.level,lake.z)
+  const courses = rivers?.courses ?? []
+  const material = lakes.length || courses.length ? surface(time,lakes) : undefined
+  const waters = [
+    ...lakes.map(({name,x,z,level})=>({name,x,z,level})),
+    ...courses.map(({river:{name},samples:[{x,z,level}]})=>({name,x,z,level}))]
+  const sheets = waters.map(({name,x,z,level},k)=>{
+    const shape = k<lakes.length ? sheet(lakes[k],height) : ribbon(courses[k-lakes.length],rivers!,height)
+    const mesh = new T.Mesh(shape,material)
+    mesh.name = 'Water '+name
+    mesh.position.set(x,level,z)
     mesh.receiveShadow = true
     // Before the windows of a car, which leave no depth to hide the water behind them.
     mesh.renderOrder = -1

@@ -3,6 +3,7 @@ import { canopy } from './valley-scenery.ts'
 import { lip } from './earthworks.ts'
 import { speck } from './surfaces.ts'
 import type { Earthworks } from './earthworks.ts'
+import type { Rivers } from './river.ts'
 
 type Tile = {x:number,z:number}
 type Point = {x:number,z:number}
@@ -68,6 +69,7 @@ class Surface {
   positions:number[] = []
   colors:number[] = []
   soil:number[] = []
+  soaked:number[] = []
   uv:number[] = []
   indices:number[] = []
   geometry(normals:Float32Array) {
@@ -76,6 +78,7 @@ class Surface {
     geo.setAttribute('uv',new T.Float32BufferAttribute(this.uv,2))
     geo.setAttribute('color',new T.Float32BufferAttribute(this.colors,3))
     geo.setAttribute('soil',new T.Float32BufferAttribute(this.soil,4))
+    geo.setAttribute('soaked',new T.Float32BufferAttribute(this.soaked,1))
     geo.setIndex(this.indices)
     geo.setAttribute('normal',new T.BufferAttribute(normals,3))
     return geo
@@ -87,7 +90,7 @@ class Surface {
 // Where a road has its own height the terrain leaves a hole with an exact edge,
 // and the slopes fill it. Both share their vertices, so there are no gaps.
 export function groundMeshes(tile:Tile,size:number,terrain:(x:number,z:number)=>number,works:Earthworks,forest:boolean,
-  clearance?:(x:number,z:number)=>number)
+  clearance?:(x:number,z:number)=>number,rivers?:Rivers)
   :{land:T.BufferGeometry,bank?:T.BufferGeometry} {
   const step = size/cells, tint = new T.Color()
   const west = tile.x-size/2, north = tile.z-size/2
@@ -121,10 +124,20 @@ export function groundMeshes(tile:Tile,size:number,terrain:(x:number,z:number)=>
     return found
   }
 
+  // The bed and the banks of a river need finer cells as well.
+  const banks = new Map<number,boolean>()
+  function watered(i:number,j:number) {
+    if(!rivers?.courses.length) return false
+    const key = (i+2000)+5000*(j+2000)
+    let found = banks.get(key)
+    if(found===undefined) banks.set(key,found = rivers.near((i+.5)*step,(j+.5)*step,5))
+    return found
+  }
+
   // Flat triangles stand above a hollow and would come through a road in it.
   const rough = new Map<number,boolean>()
   function fine(i:number,j:number) {
-    if(dug(i,j)) return true
+    if(dug(i,j) || watered(i,j)) return true
     if(!clearance) return false
     const key = (i+2000)+5000*(j+2000)
     let found = rough.get(key)
@@ -169,7 +182,10 @@ export function groundMeshes(tile:Tile,size:number,terrain:(x:number,z:number)=>
     shade(p.x,p.z,natural,forest,tint)
     surface.colors.push(tint.r,tint.g,tint.b)
     tint.copy(earth).lerp(rock,T.MathUtils.smoothstep(natural-y,.5,6))
-    surface.soil.push(tint.r,tint.g,tint.b,Math.max(-2,field))
+    // Beside a river the earth is bare near the water, and wet closer still.
+    const mud = surface===bank ? rivers?.mud(p.x,p.z,y-sink) : undefined
+    surface.soil.push(tint.r,tint.g,tint.b,Math.max(-2,field,mud ? mud.bare+lip : -2))
+    surface.soaked.push(mud?.wet ?? -9)
     const n = surface.positions.length/3-1
     seen.set(key,n)
     return n
@@ -218,7 +234,7 @@ export function groundMeshes(tile:Tile,size:number,terrain:(x:number,z:number)=>
     const {field} = probe(p)
     return field===-Infinity ? -1 : field
   }
-  function carve(poly:Point[]) {
+  function carve(poly:Point[],land:Surface) {
     const inside = poly.map(probe)
     if(inside.every(at=>at.field===-Infinity)) return fill(land,poly)
     for(const side of inside.some(at=>at.run===Infinity) ? [poly] : split(poly,toe)) {
@@ -231,9 +247,10 @@ export function groundMeshes(tile:Tile,size:number,terrain:(x:number,z:number)=>
   for(let j=down;j<down+cells;j++) for(let i=across;i<across+cells;i++) {
     const at = (a:number,b:number)=>({x:(i+a/parts)*step,z:(j+b/parts)*step})
     if(fine(i,j)) {
+      const natural = watered(i,j) ? bank : land
       for(let a=0;a<parts;a++) for(let b=0;b<parts;b++) {
-        carve([at(a,b),at(a,b+1),at(a+1,b)])
-        carve([at(a,b+1),at(a+1,b+1),at(a+1,b)])
+        carve([at(a,b),at(a,b+1),at(a+1,b)],natural)
+        carve([at(a,b+1),at(a+1,b+1),at(a+1,b)],natural)
       }
       continue
     }

@@ -3,14 +3,19 @@ import assert from 'node:assert/strict'
 import { Scene } from 'three'
 import { checkClimbs } from '../scripts/valley-roads.ts'
 import { createEarthworks } from '../src/earthworks.ts'
-import { createNetwork } from '../src/road-network.ts'
+import { createNetwork, type Definition } from '../src/road-network.ts'
 import { dt } from '../src/simulation.ts'
 import { groundMeshes } from '../src/valley-ground.ts'
 import { size, tiles } from '../src/valley-land.ts'
 import { mount } from '../src/valley.ts'
-import { packRelief, readRelief } from '../src/valley-relief.ts'
+import { grade, packRelief, readRelief } from '../src/valley-relief.ts'
+import { createRivers } from '../src/river.ts'
+import { lakes, rivers } from '../src/water.ts'
+import data from '../src/valley-roads.json' with { type:'json' }
 import relief from '../src/valley-relief.json' with { type:'json' }
 import { hills } from './hills.ts'
+
+const map:Definition = data
 
 type Height = (x:number,z:number)=>number
 const sculpt = (height:Height,cells=500,spacing=3)=>readRelief(packRelief(
@@ -83,7 +88,9 @@ test('a car stops at a cliff instead of flying up it',()=>{
 
 test('a road on ground that is too steep is rejected with its name',()=>{
   const net = createNetwork()
-  checkClimbs(net,()=>0)
-  checkClimbs(net)
+  // The heights drawn for this relief make no sense on a plain.
+  checkClimbs(createNetwork({...map,roads:map.roads.map(road=>({...road,heights:undefined,bridges:undefined}))}),()=>0)
+  // Roads lie on the ground that the rivers leave.
+  checkClimbs(net,createRivers(rivers,grade,net,lakes).height)
   assert.throws(()=>checkClimbs(net,(x,z)=>.5*z),/alameda: el relieve sube un \d+ % en X/)
 })

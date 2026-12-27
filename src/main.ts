@@ -1,7 +1,7 @@
 import { lapSession } from './laps.ts'
 import { garageLoader } from './garage-loader.ts'
 import { drivingAudio } from './sound.ts'
-import { patience } from './water.ts'
+import { patience, ride } from './water.ts'
 import { createTrails } from './trails.ts'
 import { createAfterfire } from './afterfire.ts'
 import { createFlames } from './flames.ts'
@@ -363,7 +363,7 @@ renderer.setAnimationLoop(time => {
     chase += Math.atan2(Math.sin(delta),Math.cos(delta))*dt*5
     pending -= dt
   }
-  if(car.afloat>patience) place(false)
+  if(car.afloat>(circuit.flow?.(car.x,car.z) ? ride : patience)) place(false)
   rumble.update(pad,{impact:Math.max(contact.normal,contact.strike ?? 0,.3*knock),scrape:contact.tangent,landing,abs:car.absActive},settings.vibration,time)
   trails.update(elapsed,renderer.domElement.height)
   world.effects?.(contact,car,elapsed,renderer.domElement.height)

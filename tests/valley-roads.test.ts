@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { buildGraph, checkBridges, checkClimbs, checkRoads, checkSlopes, checkSpans, checkStage, checkYards, type RoadCurve } from '../scripts/valley-roads.ts'
 import { createNetwork, type Definition } from '../src/road-network.ts'
 import { grade } from '../src/valley-relief.ts'
+import { createRivers } from '../src/river.ts'
+import { lakes, rivers } from '../src/water.ts'
 import data from '../src/valley-roads.json' with { type:'json' }
 import { hills } from './hills.ts'
 
@@ -23,10 +25,11 @@ test('the committed roads survive a round trip in any order and pass every check
   const net = createNetwork(graph)
   checkRoads(net)
   checkStage(net)
-  checkSlopes(net,[])
-  checkClimbs(net)
+  const ground = createRivers(rivers,grade,net,lakes).height
+  checkSlopes(net,[],ground)
+  checkClimbs(net,ground)
   checkSpans(graph,id=>net.edges.find(e=>e.id===id)!.length)
-  checkBridges(net)
+  checkBridges(net,ground)
 })
 
 test('nearby ends snap to one junction, which keeps its name when it moves',()=>{

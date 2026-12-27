@@ -134,9 +134,33 @@ def yards():
                    size=[round((max(us) - min(us)) * scale.x, 3), round((max(vs) - min(vs)) * scale.y, 3)])
 
 
-def water():
-    collection = bpy.data.collections.get('Agua')
+def rivers():
+    collection = bpy.data.collections.get('Ríos')
     for obj in collection.all_objects if collection else ():
+        splines = obj.data.splines if obj.type == 'CURVE' else ()
+        if len(splines) != 1 or splines[0].type != 'BEZIER' or splines[0].use_cyclic_u or len(splines[0].bezier_points) < 2:
+            raise ValueError(f'{obj.name}: un río es una sola curva Bézier abierta')
+        matrix = obj.matrix_world
+        euler = matrix.to_euler()
+        if max(abs(euler.x), abs(euler.y), *(abs(s - 1) for s in matrix.to_scale())) > .001:
+            raise ValueError(f'{obj.name}: usa solo giro Z y aplica la escala (Ctrl A)')
+        mod = next((m for m in obj.modifiers if m.type == 'NODES' and m.node_group and m.node_group.name == 'Río'), None)
+        if not mod:
+            raise ValueError(f'{obj.name}: falta el modificador Río. Duplica un río existente')
+        values = inputs(mod, ('Ancho', 'Fondo'))
+        points = splines[0].bezier_points
+        controls = [matrix @ c for p in points for c in (p.handle_left, p.co, p.handle_right)][1:-1]
+        yield dict(name=obj.name, width=round(values['Ancho'], 2), depth=round(values['Fondo'], 3),
+                   points=[[round(p.x, 3), round(-p.y, 3)] for p in controls],
+                   heights=[round(p.z, 3) for p in controls], radii=[round(p.radius, 3) for p in points])
+
+
+def lakes():
+    collection = bpy.data.collections.get('Agua')
+    flowing = bpy.data.collections.get('Ríos')
+    for obj in collection.all_objects if collection else ():
+        if flowing and obj.name in flowing.all_objects:
+            continue
         if obj.type != 'MESH':
             raise ValueError(f'{obj.name}: se esperaba un rectángulo plano')
         loc, rot, scale = obj.matrix_world.decompose()
@@ -180,5 +204,5 @@ def relief():
 models, houses = buildings()
 data = dict(models=models, houses=houses, forests=list(forests()))
 ground = dict(spacing=SPACING, heights=list(relief()))
-for path, value in zip(sys.argv[-4:], (data, dict(roads=list(roads()), yards=list(yards())), ground, list(water()))):
+for path, value in zip(sys.argv[-4:], (data, dict(roads=list(roads()), yards=list(yards())), ground, dict(lakes=list(lakes()), rivers=list(rivers())))):
     Path(path).write_text(json.dumps(value, separators=(',', ':'), allow_nan=False)+'\n')

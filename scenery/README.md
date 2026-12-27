@@ -1,6 +1,6 @@
 # Editing Valley in Blender
 
-Open [Valle.blend](Valle.blend) in Blender 5.3. The scene uses metres and north is +Y. Top view (numpad 7) is the easiest place to work. Everything editable lives in six collections, whose names the exporter relies on: **Relieve** (the ground), **Carreteras** (roads), **Edificios** (buildings), **Aparcamientos** (yards), **Agua** (lakes) and **Bosques** (woodland).
+Open [Valle.blend](Valle.blend) in Blender 5.3. The scene uses metres and north is +Y. Top view (numpad 7) is the easiest place to work. Everything editable lives in six collections, whose names the exporter relies on: **Relieve** (the ground), **Carreteras** (roads), **Edificios** (buildings), **Aparcamientos** (yards), **Agua** (lakes, with the rivers in **Ríos** inside it) and **Bosques** (woodland).
 
 ## Relief
 
@@ -86,6 +86,16 @@ A car stops in front of a building to act there. Each rectangle in **Aparcamient
 A lake is a flat rectangle in the **Agua** collection. Its height is the level of the water, and it floods the ground that lies lower inside the rectangle. The shore is where both surfaces cross, so what you see in Blender is what the game draws.
 
 To make one, sculpt a hollow in **Relieve** or find a natural one. Duplicate **Lago Senda** with **Shift D**, name the copy and raise or lower it with **G, Z** until the water has the shape you want. Move it with **G, Shift Z**, turn it with **R, Z** and resize it with **S, X** and **S, Y**. The rectangle has to be larger than the water on every side, because the shore must close inside it. Deleting the rectangle removes the lake.
+
+A river is a Bézier curve in the **Ríos** collection, inside **Agua**. It runs from the first point of the curve to the last, and the height of the curve is the level of the water. The bed and the banks are dug out of the relief without touching its mesh, and Blender shows both.
+
+- **Move a point** with **G**, and with **G, Z** to change the level. The water can only go down along the curve, by 30 % at most. The steeper it falls, the faster and whiter it runs.
+- **Pools:** select a point and press **Alt S** to change its radius. The width follows the radius and the depth its cube. A radius of 1.5 is wide and deep enough for a car to float.
+- **Ancho** and **Fondo** in the **Río** modifier are the width and the depth where the radius is 1. Cars wade through up to half a metre.
+- **Roads:** a river goes under a bridge, which needs half a metre of air over the water. Any road that meets it without one goes through a ford, 30 cm deep with gentle ramps. Blender still draws that road at its old height. Cross head on, because a river cannot run along a road.
+- **Lakes:** a river that passes through the rectangle of a lake takes its level there. Bring it in at that height or above. Where it goes in or out, the shore of the lake may stay open.
+
+To make another, duplicate **Río Senda** with **Shift D**. Deleting the curve fills in its bed.
 
 A car can drive through half a metre of water, which slows it down and throws a jet to each side. Any deeper and it floats for two seconds, then returns to the road. The game rolls small waves onto the shore, turns it into wet earth and clears the trees, boulders and grass from it.
 

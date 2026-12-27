@@ -56,7 +56,7 @@ test('moving east preloads ahead, retains near the threshold and releases GPU re
 
 test('free exploration crosses all four interior seams at speed and finds the nearest recovery sample',async()=>{
   const world = await loadWorld(new Scene(),'valley')
-  const {start,step,circuit} = world.simulation
+  const {start,step,circuit} = world.simulation, {grade} = circuit
   assert.ok(circuit.freeRoam)
   let farthest = 0
   function cross(edge:number,z:number) {
@@ -64,13 +64,13 @@ test('free exploration crosses all four interior seams at speed and finds the ne
     world.draw!(car,eye,1)
     for(let i=0;i<24;i++) {
       step(car,idle)
-      if(car.airborne) return
+      if(car.airborne || car.depth) return
       assert.equal(car.y,grade(car.x,car.z))
     }
     if(car.x>edge+5 && car.vx>50) return car
   }
   for(const edge of [-450,-150,150,450]) {
-    // Editing a road reseeds the pines in its tile. Use a lane without trunks or crests.
+    // Editing a road reseeds the pines in its tile. Use a lane without trunks, crests or water.
     let car:ReturnType<typeof cross>
     for(const z of [0,-50,50,-100,100,-150,150,-200,200]) if(car = cross(edge,z)) break
     assert.ok(car,'No clear lane at '+edge)

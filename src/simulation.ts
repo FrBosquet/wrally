@@ -24,6 +24,8 @@ export type Circuit = {
   raised?:readonly boolean[]
   // The level of the water at a point, or -Infinity where there is none.
   water?(x:number,z:number):number
+  // Its current in metres per second, or undefined where it is still.
+  flow?(x:number,z:number):{x:number,z:number}|undefined
   // Is the ground off the road bare earth here, with no grass on it?
   bare?(x:number,z:number):boolean
   grade(x:number,z:number):number
@@ -126,7 +128,7 @@ export function createSimulation(circuit:Circuit) {
   function step(c:Car, input:Input, setup=gravel, contact?:Contact) {
     if(c.afloat) {
       const level = circuit.water!(c.x,c.z)
-      drift(c,input,setup,dt,level)
+      drift(c,input,setup,dt,level,circuit.flow?.(c.x,c.z))
       resolve(c,contact)
       // The bank may be near enough to drive out.
       const floor = drivingHeight(c.x,c.z,0)
@@ -156,7 +158,7 @@ export function createSimulation(circuit:Circuit) {
     const boards = bridge?.boards, moving = Math.min(1,speed(c))
     rock(c,setup,dt,boards && underWheels(c,setup,(_,x,z)=>moving*(boards(x,z) ?? 0)))
 
-    if(!c.airborne) wade(c,dt)
+    if(!c.airborne && c.depth) wade(c,dt,circuit.flow?.(c.x,c.z))
 
     resolve(c,contact)
 

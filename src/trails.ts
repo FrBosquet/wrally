@@ -2,6 +2,7 @@ import * as T from 'three'
 import { type Car, speed, type Simulation } from './simulation.ts'
 import { dt, gravel } from './vehicle.ts'
 import { createSplash } from './splash.ts'
+import { dip, wading } from './water.ts'
 
 // Four wheels on grass at 30 m/s keep about 950 puffs and 80 clods alive, so
 // the pool holds that without recycling live puffs. Faster still, the oldest
@@ -120,8 +121,35 @@ export function createTrails(scene:T.Scene,{wheelGrass,circuit}:Simulation) {
     }
   }
 
+  // A current breaks against a car that it carries away or pushes along: mostly on
+  // the side it comes from, and wherever a floating car comes down on the water.
+  function lash(car:Car,velocity:number,setup:typeof gravel) {
+    const flow = car.depth && !car.airborne ? circuit.flow?.(car.x,car.z) : undefined
+    const current = flow ? Math.hypot(flow.x,flow.z) : 0
+    // The wheels of a car under way throw jets of their own.
+    const force = Math.min(1,.3+current/4)*Math.min(1,car.depth/wading)*(car.afloat ? 1 : 1-clamp(velocity/8))
+    if(!flow || current<.3 || !force) return
+    const s = Math.sin(car.yaw), k = Math.cos(car.yaw), half = setup.track/2+.1
+    for(const wheel of wheels) {
+      const arm = setup.wheelbase*(setup.frontWeight-Number(wheel.front)), tail = arm+(wheel.front ? -.65 : .65)
+      const beat = car.afloat ? .15+1.6*dip(car,wheel.contact)**2 : .7
+      const wanted = budget*dt*700*force*beat
+      for(let n=Math.floor(wanted+Math.random());n>0;n--) {
+        // Anywhere on this quarter of the outline, along the flank or across the end.
+        const flank = Math.random()<.7, along = flank ? tail*Math.random() : tail
+        const across = wheel.side*half*(flank ? 1 : Math.random())
+        const ox = flank ? k*wheel.side : -s*Math.sign(tail), oz = flank ? s*wheel.side : k*Math.sign(tail)
+        const against = -(ox*flow.x+oz*flow.z)/current
+        if(Math.random()>.3+.7*against) continue
+        const x = car.x-s*along+k*across, z = car.z+k*along+s*across, level = circuit.water!(x,z)
+        if(level>-Infinity) splash.slap(x,level,z,ox,oz,flow.x,flow.z,force*(.5+.5*Math.min(1,beat)))
+      }
+    }
+  }
+
   function tick(car:Car,defaultPaved:boolean,setup=gravel) {
     const velocity = speed(car)
+    lash(car,velocity,setup)
     const grass = wheelGrass(car,setup)
     const s = Math.sin(car.yaw), k = Math.cos(car.yaw)
     const bridge = circuit.footing?.(car.x,car.z,car.y)

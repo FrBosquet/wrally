@@ -7,6 +7,7 @@ import { planBridge, roadHeadroom } from '../src/bridges.ts'
 import type { BridgeDefinition, Definition, Network } from '../src/road-network.ts'
 import { valleyStage } from '../src/valley-stage.ts'
 import { covers, damp, type Lake } from '../src/water.ts'
+import { createRivers, fordDepth, type River } from '../src/river.ts'
 
 type Position = number[]
 type Height = (x:number,z:number)=>number
@@ -272,9 +273,10 @@ export function checkYards({yards,edges}:Network, houses:readonly {name:string,x
 
 // La Cantera drives fixed roads in their drawn direction.
 // Water fills the ground below its level inside its rectangle, so its shore has
-// to close before the edge.
+// to close before the edge, except where a river comes in or goes out.
 export function checkWater(net:Network, lakes:readonly Lake[],
-  houses:readonly {name:string,x:number,z:number,radius:number}[], terrain:Height = grade) {
+  houses:readonly {name:string,x:number,z:number,radius:number}[], terrain:Height = grade,
+  open = (x:number,z:number)=>false) {
   const works = createEarthworks(net,terrain)
   for(const lake of lakes) {
     const {name,level,angle} = lake, [width,length] = lake.size, c = Math.cos(angle), s = Math.sin(angle)
@@ -290,7 +292,7 @@ export function checkWater(net:Network, lakes:readonly Lake[],
       const p = at((i/across-.5)*width,(j/down-.5)*length)
       if(works.height(p.x,p.z)>=level) continue
       flooded = true
-      if(!i || !j || i===across || j===down) throw Error('El agua de '+name+' llega al borde de su rectángulo en '+place(p)
+      if((!i || !j || i===across || j===down) && !open(p.x,p.z)) throw Error('El agua de '+name+' llega al borde de su rectángulo en '+place(p)
         +'. Agrándalo o baja el nivel')
     }
     if(!flooded) throw Error(name+' queda seco. Sube el nivel o excava el terreno')
@@ -315,6 +317,74 @@ export function checkWater(net:Network, lakes:readonly Lake[],
         if(yardDistance(yard,p.x,p.z)<0 && works.height(p.x,p.z)<level+damp) throw Error(name+' inunda el Aparcamiento '+yard.building)
       }
     }
+  }
+}
+
+const steepestRiver = .3, overWater = .5, narrowest = 3, widest = 30
+
+// A river runs downhill between its banks, and every road crosses it on a bridge
+// or through a ford.
+export function checkRivers(net:Network, drawn:readonly River[], lakes:readonly Lake[],
+  houses:readonly {name:string,x:number,z:number,radius:number}[], relief:Height = grade) {
+  const rivers = createRivers(drawn,relief,net,lakes), works = createEarthworks(net,rivers.height)
+  for(const {river:{name,depth},samples} of rivers.courses) {
+    if(!(depth>=.1 && depth<=2)) throw Error(name+': el Fondo debe estar entre 0,1 y 2 m')
+    samples.forEach((p,i)=>{
+      const at = place(p)
+      if(p.half*2<narrowest || p.half*2>widest) throw Error(name+' mide '+(2*p.half).toFixed(1)+' m de ancho en '+at+'. Debe estar entre '+narrowest+' y '+widest)
+      if(Math.max(Math.abs(p.x),Math.abs(p.z))+p.half>edgeOfMap) throw Error(name+' se sale del valle en '+at)
+      const a = samples[Math.max(0,i-5)], b = samples[Math.min(samples.length-1,i+5)]
+      if(b.drawn>a.drawn+.1) throw Error(name+' sube en '+at+'. El agua solo puede bajar desde el primer punto de la curva hasta el último')
+      if((a.level-b.level)/10>steepestRiver) throw Error(name+' cae demasiado deprisa en '+at+'. El máximo es '+100*steepestRiver+' %')
+      const turn = Math.abs(Math.atan2(a.dx*b.dz-a.dz*b.dx,a.dx*b.dx+a.dz*b.dz))
+      if(turn*(p.half+2)>10) throw Error(name+': curva demasiado cerrada en '+at)
+      const lake = lakes.find(l=>covers(l,p.x,p.z))
+      if(lake && Math.abs(p.level-lake.level)>.03) throw Error(name+' llega a '+lake.name+' por debajo de su nivel. Súbelo a Z '+lake.level+' o más antes de '+at)
+      for(let j=i+60;j<samples.length;j++) {
+        const q = samples[j]
+        if(Math.hypot(p.x-q.x,p.z-q.z)<p.half+q.half+4) throw Error(name+' se pisa a sí mismo en '+at)
+      }
+      if(!lake && works.height(p.x,p.z)>p.level-.05) throw Error('Un terraplén corta '+name+' en '+at+'. Alarga el puente o baja la carretera')
+    })
+  }
+  for(const edge of net.edges) {
+    // A ford crosses the river. It does not follow it.
+    let wet = 0
+    edge.points.forEach((p,i)=>{
+      const near = !edge.bridges.some(b=>i>=b.a && i<=b.b) && rivers.at(p.x,p.z,0)
+      wet = near ? wet+1 : 0
+      if(near && wet>5*near.half) throw Error('El río corre a lo largo de '+edge.id+' en '+place(p)+'. Aparta uno del otro o crúzalos de frente')
+    })
+  }
+  for(const edge of net.edges) edge.points.forEach((p,i)=>{
+    if(edge.bridges.some(b=>i>=b.a && i<=b.b)) return
+    const heading = net.heading(edge.offset+i)
+    for(const side of [-1,0,1]) {
+      const d = side*edge.width/2, x = p.x+d*Math.cos(heading), z = p.z+d*Math.sin(heading)
+      const near = rivers.at(x,z,1.5)
+      if(near && near.level-works.height(x,z)>fordDepth+.1)
+        throw Error('El río inunda '+edge.id+' en '+place(p)+'. Aparta uno del otro, crúzalos de frente o pon un puente')
+    }
+  })
+  for(const bridge of works.bridges) {
+    const plan = planBridge(bridge,works,net)
+    // Pillars may stand in the water, but one opening has to clear it.
+    let free = -Infinity, over:{x:number,z:number}|undefined
+    for(let s=bridge.a;s<=bridge.b;s+=.5) {
+      const q = plan.place(s,0), near = rivers.at(q.x,q.z,0)
+      if(!near || plan.under(s)-near.level<=free) continue
+      free = plan.under(s)-near.level
+      over = q
+    }
+    if(over && free<overWater) throw Error(bridge.edge.id+': el puente en '+place(over)+' queda a '+free.toFixed(1)+' m del agua y necesita '+overWater+'. Sube la carretera')
+  }
+  const dug = (x:number,z:number)=>Math.abs(rivers.height(x,z)-relief(x,z))>.3
+  for(const {name,x,z,radius} of houses) for(let dx=-radius;dx<=radius;dx++) for(let dz=-radius;dz<=radius;dz++)
+    if(Math.hypot(dx,dz)<=radius && dug(x+dx,z+dz)) throw Error('Un río invade '+name)
+  for(const yard of net.yards) {
+    const reach = Math.hypot(...yard.size)/2
+    for(let dx=-reach;dx<=reach;dx++) for(let dz=-reach;dz<=reach;dz++)
+      if(yardDistance(yard,yard.x+dx,yard.z+dz)<=0 && dug(yard.x+dx,yard.z+dz)) throw Error('Un río invade el Aparcamiento '+yard.building)
   }
 }
 

@@ -13,7 +13,8 @@ import { arms, hit, push, type Contact, type Obstacle } from './contact.ts'
 import { dt, type Car } from './simulation.ts'
 import { yardLogs } from './yards.ts'
 import { grade } from './valley-relief.ts'
-import { damp, waterLevel, lakes as valleyLakes, type Lake } from './water.ts'
+import { damp, waterLevel, lakes as valleyLakes, rivers as valleyRivers, type Lake } from './water.ts'
+import { createRivers, type River } from './river.ts'
 import { waterView, wetGround } from './water-view.ts'
 
 export const size = 300, radius = 2, limit = (radius+.5)*size
@@ -69,10 +70,13 @@ function scatter(tile:Tile,works:Earthworks,wet:(x:number,z:number)=>boolean,net
 }
 
 export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets(),
-  lap?:{road:readonly {x:number,z:number}[],heading(i:number):number},terrain=grade,
-  lakes:readonly Lake[] = network ? valleyLakes : []) {
+  lap?:{road:readonly {x:number,z:number}[],heading(i:number):number},relief=grade,
+  lakes:readonly Lake[] = network ? valleyLakes : [],courses:readonly River[] = network && relief===grade ? valleyRivers : []) {
+  // The rivers shape the relief first, and the roads are laid on the result.
+  const rivers = createRivers(courses,relief,network,lakes), terrain = rivers.height
   const works = createEarthworks(network,terrain), {height} = works
-  const water = waterLevel(lakes), view = waterView(scene,lakes,height)
+  const still = waterLevel(lakes), water = (x:number,z:number)=>Math.max(still(x,z),rivers.level(x,z))
+  const view = waterView(scene,lakes,height,rivers)
   // Nothing grows in the water or on its shore.
   const wet = (x:number,z:number)=>height(x,z)<water(x,z)+damp
   const forest = valleyForest(assets,height,size,network,lap,
@@ -82,7 +86,7 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
   const grass = speckledTexture('hills')
   grass.repeat.set(size/30,size/30)
   const land = new T.MeshLambertMaterial({map:grass,vertexColors:true,flatShading:true})
-  const verge = wetGround(vergeMaterial(land),lakes)
+  const verge = wetGround(vergeMaterial(land),lakes,true)
   wetGround(land,lakes)
   const stone = new T.MeshLambertMaterial({color:0x857867,flatShading:true})
   const boulder = new T.DodecahedronGeometry(1)
@@ -128,7 +132,7 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
   function build(tile:Tile) {
     const group = new T.Group()
     group.name = 'Valley '+tile.i+','+tile.j
-    const surface = groundMeshes(tile,size,terrain,works,!!network,network && ((x,z)=>network.at(x,z).clearance))
+    const surface = groundMeshes(tile,size,terrain,works,!!network,network && ((x,z)=>network.at(x,z).clearance),rivers)
     const grounds = [surface.land,surface.bank].flatMap(geometry=>geometry ? new T.Mesh(geometry,surface.bank ? verge : land) : [])
     for(const ground of grounds) {
       ground.name = ground===grounds[0] ? 'Terrain' : 'Slopes'
@@ -250,5 +254,5 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
       }
     }
   }
-  return {active,update,resolve,forest,works,bridges,water,flow:view.update}
+  return {active,update,resolve,forest,works,rivers,bridges,water,flow:view.update}
 }
