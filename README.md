@@ -15,8 +15,8 @@ Open the URL Vite prints. In **Partida rápida**, select the scenario and use **
 
 | Scenario | URL preset | Driving |
 | --- | --- | --- |
-| Costa · Circuito | `?world=coast` (default) | Timed laps, session ghost and saved records |
-| Valle · Exploración libre | `?world=valley` | Explore connected roads, visit the Posada or stop at the service tent to run La Cantera. B cycles the map and tile boundaries. |
+| Costa · Circuito | `?world=coast` | Timed laps, session ghost and saved records |
+| Valle · Exploración libre | `?world=valley` (default) | Explore connected roads, visit the Posada or stop at the service tent to run La Cantera. B cycles the map and tile boundaries. |
 | Valle · Circuito | `?world=valley&mode=lap` | Timed laps with a session ghost |
 
 Both circuits offer gravel and asphalt. In free exploration each wheel follows the surface under it. The surface and ghost settings are hidden in that mode.

@@ -2,10 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { scenarioFrom, scenarios, setScenario } from '../src/scenarios.ts'
 
-test('Costa is the default and existing Valley links preselect the right mode',()=>{
+test('Valley is the default, and links preselect the scenario and its mode',()=>{
   const read = (search:string)=>scenarioFrom(new URLSearchParams(search)).id
-  assert.equal(read(''),'coast')
-  assert.equal(read('world=unknown'),'coast')
+  assert.equal(read(''),'valley')
+  assert.equal(read('world=unknown'),'valley')
+  assert.equal(read('world=coast'),'coast')
   assert.equal(read('world=valley'),'valley')
   assert.equal(read('world=valley&mode=lap'),'valley-lap')
 })

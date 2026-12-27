@@ -6,8 +6,9 @@ export const scenarios = [
 export type Scenario = typeof scenarios[number]
 
 export function scenarioFrom(params:URLSearchParams):Scenario {
-  if(params.get('world')!=='valley') return scenarios[0]
-  return params.get('mode')==='lap' ? scenarios[2] : scenarios[1]
+  const world = params.get('world')
+  if(world==='coast') return scenarios[0]
+  return world==='valley' && params.get('mode')==='lap' ? scenarios[2] : scenarios[1]
 }
 
 export function setScenario(params:URLSearchParams,scenario:Scenario) {
