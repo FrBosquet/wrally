@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {dt,integrate,setupFor,stationary,type Input,type Setup} from '../src/vehicle.ts'
 import {modelById,models,parseModel} from '../src/models.ts'
 import {createLever,createStick,pull,selection,selector,selectorTime} from '../src/shifter.ts'
+import {gearFace,segmentsOf} from '../src/gear-display.ts'
 import {defined,shiftKey} from './helpers.ts'
 
 type Vehicle = ReturnType<typeof stationary>
@@ -137,20 +138,93 @@ test('the automatic selector slides straight from D through N to R and ignores f
   assert.deepEqual(lever('R',0,selectorTime,3),{...selector.R,engaged:true})
 })
 
-test('the sequential lever is pulled back to shift up, pushed to shift down and springs back',()=>{
-  const stick = createStick()
-  assert.deepEqual(stick('N',.08,0),{y:0,gripped:false})
-  stick('1',.08,1)
-  assert.equal(stick('1',.08,1.09).y,pull)
-  assert.deepEqual(stick('1',.08,2),{y:0,gripped:false})
-  stick('2',.08,3)
-  assert.deepEqual(stick('2',.08,3.09),{y:pull,gripped:true})
-  // A second shift takes the lever from where it is.
-  const back = stick('2',.08,3.2).y
-  assert.ok(back>0 && back<pull)
-  assert.equal(stick('1',.08,3.2).y,back)
-  assert.equal(stick('1',.08,3.29).y,-pull)
-  assert.deepEqual(stick('1',.08,4),{y:0,gripped:false})
-  stick('R',.08,5)
-  assert.equal(stick('R',.08,5.09).y,-pull)
+test('the sequential lever goes up to shift up, down to shift down and springs back, unless its car inverts it',()=>{
+  for(const [upshift,up] of [['push',-pull],['pull',pull]] as const) {
+    const stick = createStick(upshift)
+    assert.deepEqual(stick('N',.08,0),{y:0,gripped:false})
+    stick('1',.08,1)
+    assert.equal(stick('1',.08,1.09).y,up)
+    assert.deepEqual(stick('1',.08,2),{y:0,gripped:false})
+    stick('2',.08,3)
+    assert.deepEqual(stick('2',.08,3.09),{y:up,gripped:true})
+    // A second shift takes the lever from where it is.
+    const back = stick('2',.08,3.2).y
+    assert.ok(back/up>0 && back/up<1)
+    assert.equal(stick('1',.08,3.2).y,back)
+    assert.equal(stick('1',.08,3.29).y,-up)
+    assert.deepEqual(stick('1',.08,4),{y:0,gripped:false})
+    stick('R',.08,5)
+    assert.equal(stick('R',.08,5.09).y,-up)
+  }
+})
+
+// Third gear at a speed that asks for no change.
+function cruising(p:Setup) {
+  const c = stationary()
+  for(let i=0;i<20/dt && c.gear<2;i++) run(c,dt,p,{throttle:1,holdGear:shiftKey(c)})
+  run(c,.4,p,{throttle:.5})
+  assert.deepEqual([c.gear,c.shiftCue,c.shift],[2,0,0])
+  return c
+}
+const tap = (c:Vehicle,p:Setup,on=.08,off=.1)=>{
+  run(c,on,p,{throttle:.3,holdGear:true})
+  run(c,off,p,{throttle:.3})
+}
+
+test('out of the range of the lamps, holding shifts down once and a quick double press shifts up once',()=>{
+  for(const model of sequentials) {
+    const p = setupFor(model,true), at = cruising(p)
+    const once = {...at}
+    tap(once,p)
+    run(once,.5,p,{throttle:.3})
+    assert.equal(once.gear,2,model.id)
+    const slow = {...at}
+    tap(slow,p,.08,.4)
+    tap(slow,p)
+    assert.equal(slow.gear,2,model.id)
+    const held = {...at}
+    run(held,p.shiftHold-2*dt,p,{throttle:.3,holdGear:true})
+    assert.equal(held.gear,2,model.id)
+    run(held,1,p,{throttle:.3,holdGear:true})
+    assert.equal(held.gear,1,model.id)
+    const twice = {...at}
+    tap(twice,p)
+    // The second press may be held: it has been spent.
+    run(twice,1,p,{throttle:.3,holdGear:true})
+    assert.equal(twice.gear,3,model.id)
+  }
+})
+
+test('holding in first and a double press in top gear do nothing',()=>{
+  const p = setup('shrike-5.0'), first = run(stationary(),1,p,{holdGear:true})
+  assert.equal(first.gear,0)
+  // Top gear at full speed, where no lamp is lit.
+  const top = stationary()
+  for(let i=0;i<60/dt;i++) run(top,dt,p,{throttle:1,holdGear:shiftKey(top)})
+  assert.deepEqual([top.gear,top.shiftCue],[p.gears.length-1,0])
+  tap(top,p,.05,.05)
+  run(top,.05,p,{throttle:1,holdGear:true})
+  assert.equal(top.gear,p.gears.length-1)
+})
+
+test('only a sequential has a gear indicator and may choose its typeface and the way of its lever',()=>{
+  for(const model of models) {
+    assert.equal(model.gearDisplay,model.gearbox==='sequential' ? 'lcd' : undefined,model.id)
+    assert.equal(model.upshift,'push',model.id)
+  }
+  const raw = {id:'x',name:'X',description:'X',engine:'i4',exhaust:{layout:'dual',diameter:80},dashboard:'digital',tyres:'road',
+    chassis:{mass:1000,frontWeight:.5,cgHeight:.5,stiffness:1,damping:1},look:{paint:'rojo',rims:'#ffffff',kit:[]}}
+  assert.equal(parseModel({...raw,gearbox:'sequential',upshift:'pull'},'x').upshift,'pull')
+  assert.throws(()=>parseModel({...raw,gearbox:'sequential',upshift:'left'},'x'),/"upshift" must be one of/)
+  assert.throws(()=>parseModel({...raw,gearbox:'sequential',gearDisplay:'serif'},'x'),/"gearDisplay" must be one of/)
+  assert.throws(()=>parseModel({...raw,upshift:'pull'},'x'),/only a sequential "gearbox" can set "upshift"/)
+  assert.throws(()=>parseModel({...raw,gearDisplay:'lcd'},'x'),/only a sequential "gearbox" can set "gearDisplay"/)
+})
+
+test('the watch display lights different segments for every gear',()=>{
+  const gears = ['N','R','1','2','3','4','5','6','7','8']
+  assert.equal(new Set(gears.map(segmentsOf)).size,gears.length)
+  assert.equal(segmentsOf('1'),'bc')
+  assert.equal(gearFace('8').match(/class="lit"/g)?.length,7)
+  assert.equal(gearFace('1').match(/<path/g)?.length,7)
 })

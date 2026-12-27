@@ -93,10 +93,10 @@ test('a pad with fewer buttons or axes reads as released',()=>{
   assert.deepEqual(readControls(keys(),bare),{throttle:0,analogBrake:false,steer:0,slide:false,holdGear:false})
 })
 
-test('Q and the left bumper hold the gear only while pressed, including during launch',()=>{
+test('Q, the left face button and the left bumper hold the gear only while pressed, including during launch',()=>{
   const keyboard = readControls(keys('KeyQ','KeyW','Space'))
-  const pad = readControls(keys(),fakeGamepad({buttons:{4:1,[GAS]:1,[HANDBRAKE]:1}}))
-  for(const input of [keyboard,pad]) {
+  const [face,bumper] = [2,4].map(button=>readControls(keys(),fakeGamepad({buttons:{[button]:1,[GAS]:1,[HANDBRAKE]:1}})))
+  for(const input of [keyboard,face,bumper]) {
     assert.equal(input.holdGear,true)
     assert.equal(input.throttle,1)
     assert.equal(input.slide,true)

@@ -1,4 +1,5 @@
-- 2026-12-27 Add a river to the valley from a Blender curve, with pools, a ford, two new bridges and a current that carries the car in splashes
+- 2026-12-27 Narrow the sequential lever and push it up to shift up, show its gear on a seven-segment display, and let a hold or a double press of Q or X/square shift outside the cue range
+- 2026-12-27 `d87dff9` Add a river to the valley from a Blender curve, with pools, a ford, two new bridges and a current that carries the car in splashes
 - 2026-12-26 `75e0de7` Give manual, automatic and sequential gearboxes their own shifting, handbrake rules and HUD lever, and make sequentials wait for the driver
 - 2026-12-26 `708203c` Add a lake to the valley from a Blender rectangle, with waves on a wet shore, wading, floating and jets of spray
 - 2026-12-26 `26e8c90` Raise the speed that releases a mouse camera view from 25 to 50 km/h

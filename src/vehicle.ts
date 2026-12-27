@@ -33,6 +33,9 @@ export const gravel = {
   // A sequential asks for the next gear this many rpm before the shift point, and
   // remembers a press that comes a moment early or during a shift (s).
   shiftCueRpm: 350, shiftBuffer: .12,
+  // Out of that range, holding the button this long shifts it down, and a second
+  // press this soon after the first shifts it up (s).
+  shiftHold: .3, doubleTap: .35,
   // Slipping clutch: rpm added above idle per unit of throttle at launch.
   launchRpm: 1350,
   // Free-rev response (s), flywheel inertia (kg m²), clutch slip decay (s).
@@ -178,6 +181,8 @@ export function stationary() {
     driveTorque:0,frontLeftShare:.5,rearLeftShare:.5,rearShare:0,
     // What a sequential asks of the driver: 1 to shift up, -1 to shift down.
     shiftCue:0,shiftPressed:false,shiftRequest:0,
+    // Seconds left for the press under way to count as held, and for a second one to count as double.
+    shiftHold:0,shiftTap:0,
     gearHeld:false,freeRev:false,reverse:false,brakeHeld:false,pressure:0,shift:0,shiftFrom:0,frontLeftOmega:0,frontRightOmega:0,frontLeftSlip:0,frontRightSlip:0,absActive:false,
     leftOmega:0,rightOmega:0,leftSlip:0,rightSlip:0,gas:0,boost:0,rpm:gravel.idleRpm,
     roll:0,rollRate:0,pitch:0,pitchRate:0,frontSlip:0,rearSlip:0,
@@ -223,14 +228,28 @@ function dueShift(c:State, p:Setup, rpm:number, road:number, early=0) {
 }
 
 // A sequential shows which change is due and waits for the driver, who gets one
-// gear per press. Holding the button down does nothing more.
+// gear per press. When none is due the driver can still ask for either: hold the
+// button for the gear below, or press it twice for the one above.
 function sequentialShift(c:State, p:Setup, due:number, pressed:boolean) {
-  c.shiftRequest = pressed && !c.shiftPressed ? p.shiftBuffer : Math.max(0,c.shiftRequest-dt)
+  const press = pressed && !c.shiftPressed, ready = !c.reverse && !c.shift
+  const twice = press && c.shiftTap>0
+  c.shiftRequest = press ? p.shiftBuffer : Math.max(0,c.shiftRequest-dt)
+  c.shiftTap = press ? p.doubleTap : Math.max(0,c.shiftTap-dt)
+  const holding = pressed && (press || c.shiftHold>0)
+  if(press) c.shiftHold = p.shiftHold
+  else if(!pressed) c.shiftHold = 0
+  // A press held through a change waits for it to end.
+  const held = holding && c.shiftHold<=dt
+  if(holding && !held) c.shiftHold -= dt
   c.shiftPressed = pressed
-  c.shiftCue = c.reverse || c.shift>0 ? 0 : due
-  if(!c.shiftCue || !c.shiftRequest) return 0
-  c.shiftCue = c.shiftRequest = 0
-  return due
+  c.shiftCue = ready ? due : 0
+  const move = !ready ? 0
+    : c.shiftCue && c.shiftRequest ? due
+    : twice && c.gear<p.gears.length-1 ? 1
+    : held && c.gear ? -1 : 0
+  // A press is spent on one gear.
+  if(move) c.shiftCue = c.shiftRequest = c.shiftTap = c.shiftHold = 0
+  return move
 }
 
 function engine(c:State, u:number, p:Setup, input:Input, handbrake:boolean) {

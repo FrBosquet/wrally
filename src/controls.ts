@@ -13,7 +13,8 @@ export function readControls(keys:Set<string>, pad?:Gamepad):Input {
     analogBrake: !down && brake>0,
     steer: held('KeyD','ArrowRight')-held('KeyA','ArrowLeft') || stick,
     slide: keys.has('Space') || value(0)>.5,
-    holdGear: keys.has('KeyQ') || value(4)>.5
+    // The left face button, X or square, is easier to reach than the bumper while braking.
+    holdGear: keys.has('KeyQ') || value(2)>.5 || value(4)>.5
   }
 }
 

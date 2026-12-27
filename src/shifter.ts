@@ -62,18 +62,21 @@ export const selector:Gate = {R:{x:0,y:-36}, N:{x:0,y:0}, D:{x:0,y:36}}
 export const selectorTime = .4
 export const selection = (gear:string) => gear==='R' || gear==='N' ? gear : 'D'
 
-// A sequential lever rests in the middle. Pull it back for the next gear, push it
-// forward for the one below, and it springs back by itself.
+// A sequential lever rests in the middle. Push it up for the next gear and pull it
+// down for the one below, or the other way round in some cars. It springs back by itself.
+export const upshifts = ['push','pull'] as const
+export type Upshift = typeof upshifts[number]
 export const pull = 27
 const hold = .05, spring = .17, letGo = .12
 const rung = (gear:string) => gear==='R' ? -1 : gear==='N' ? 0 : Number(gear)
 const ease = (t:number) => t*t*(3-2*t)
 // `time` and `shiftTime` are in seconds. The hand stays on the lever a little longer than it moves.
-export function createStick() {
+export function createStick(upshift:Upshift='push') {
+  const up = upshift==='push' ? -1 : 1
   let gear = 'N', direction = 0, from = 0, y = 0, since = -Infinity
   return (selected:string, shiftTime:number, time:number) => {
     if(selected!==gear) {
-      direction = Math.sign(rung(selected)-rung(gear))
+      direction = up*Math.sign(rung(selected)-rung(gear))
       gear = selected
       from = y
       since = time

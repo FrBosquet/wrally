@@ -2,7 +2,7 @@ import type { Car } from './drive.ts'
 import type { Drive, Gearbox } from './transmissions.ts'
 import { marks, needleAngle, revScale, speedScale, type Dials, type Scale } from './dials.ts'
 import { torquePercentages } from './readout.ts'
-import { createLever, createStick, gateFor, gatePath, selection, selector, selectorTime } from './shifter.ts'
+import { createLever, createStick, gateFor, gatePath, selection, selector, selectorTime, type Upshift } from './shifter.ts'
 
 // SVG faces drawn once per range, with only the two needle transforms updated while driving.
 function gauge(label:string) {
@@ -90,7 +90,7 @@ const gearMarks = new Map(slots.map(([gear])=>{
 }))
 let lever = createLever(), gears = 0
 let engagedMark:Element|undefined
-// Where the straight gate of the other two gearboxes sits, left of its labels.
+// Where the straight gate of an automatic sits, left of its labels.
 const selectorX = -14
 
 // Draw the gate of a manual gearbox with three to six forward gears.
@@ -110,17 +110,21 @@ fitShifter(5)
 
 // Choose the lever that matches the car. The hand and the knob's place are shared.
 let gearbox:Gearbox = 'manual'
-export function fitGearbox(kind:Gearbox, count:number) {
+export function fitGearbox(kind:Gearbox, count:number, upshift:Upshift) {
   gearbox = kind
   shifter.dataset.gearbox = kind
+  // A sequential only needs a narrow plate: one lever between its two lamps.
+  shifter.setAttribute('viewBox',kind==='sequential' ? '-27 -78 54 156' : '-54 -78 108 156')
+  const top = upshift==='push' ? -1 : 1
+  cues.up.setAttribute('transform',`translate(0 ${61*top})`)
+  cues.down.setAttribute('transform',`translate(0 ${-61*top})`)
   if(kind==='manual') fitShifter(count)
   shifter.classList.remove('held','grab')
   slide = createLever(selector)
-  stick = createStick()
+  stick = createStick(upshift)
 }
 let slide = createLever(selector), stick = createStick()
 const positions = new Map(['R','N','D'].map(name=>[name,shifter.querySelector(`[data-position="${name}"]`)!]))
-const stickGear = shifter.querySelector('.stickGear')!
 const cues = {up:shifter.querySelector('.cue.up')!, down:shifter.querySelector('.cue.down')!}
 
 function moveTo(x:number, y:number) {
@@ -151,9 +155,8 @@ export function updateShifter(car:Car, gear:string, shiftTime:number) {
     // The hand reaches for the lever on every press, but it only moves when a gear goes in.
     const {y,gripped} = stick(gear,shiftTime,time)
     shifter.classList.toggle('grab',gripped || car.shiftPressed)
-    moveTo(selectorX,y)
+    moveTo(0,y)
     light(undefined)
-    if(stickGear.textContent!==gear) stickGear.textContent = gear
     cues.up.classList.toggle('due',car.shiftCue>0)
     cues.down.classList.toggle('due',car.shiftCue<0)
   }

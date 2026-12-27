@@ -45,8 +45,13 @@
     b { font-style:italic; font-size:21px; letter-spacing:-1px; margin-right:16px }
     section { bottom:4%; right:3%; font-style:italic; font-size:15px; border:none; border-bottom:5px solid #ff4624 }
     section { width:clamp(152px,16vw,246px); font-variant-numeric:tabular-nums }
-    .cluster { display:flex; align-items:baseline; gap:6px }
-    #gear { background:#ff552b; color:#18191a; font-size:clamp(26px,3vw,48px); text-align:center; width:1.2em; margin-right:auto }
+    .cluster { display:flex; align-items:baseline; justify-content:flex-end; gap:6px }
+    .gear[hidden] { display:none }
+    .gear svg { display:block; width:100% }
+    .gear[data-display=lcd] { box-sizing:border-box; padding:2px; background:linear-gradient(#a9bd8e,#94aa7a); border:2px solid #18191a; border-radius:4px; box-shadow:inset 0 2px 3px #0005 }
+    .gear[data-display=lcd] path { fill:#1b211614 }
+    .gear[data-display=lcd] .lit { fill:#161b13 }
+    #gear { width:clamp(28px,3vw,48px); margin-right:auto; align-self:center }
     .dial { margin:9px 0 5px; background:#ffffff32; transform:skewX(-12deg); mask:repeating-linear-gradient(90deg,black 0 calc(5% - 2px),transparent 0 5%) }
     #bar { height:8px; background:#ffce85; transform-origin:left; transform:scaleX(0) }
     small { display:block; font-size:11px; text-align:right; letter-spacing:1px }
@@ -139,9 +144,9 @@
     #shifter .label text { fill:var(--ink) }
     #shifter .engaged rect { fill:#ff552b }
     #shifter .engaged text { fill:#171818 }
-    #shifter:not([data-gearbox=manual]) .manual, #shifter:not([data-gearbox=automatic]) .automatic, #shifter:not([data-gearbox=sequential]) .sequential, #shifter[data-gearbox=manual] .straight { display:none }
+    #shifter:not([data-gearbox=manual]) .manual, #shifter:not([data-gearbox=automatic]) .automatic, #shifter:not([data-gearbox=sequential]) .sequential { display:none }
+    #shifter[data-gearbox=sequential] { width:clamp(36px,4.5vw,57px) }
     #shifter.grab .hand { opacity:1; transform:translateY(14px); transition:transform .1s ease-out,opacity .07s ease-out }
-    #shifter .stickGear { fill:#fff3d8; font-size:21px }
     #shifter .cue circle { fill:#0b0c0c; stroke:var(--ring); stroke-width:2 }
     #shifter .cue path { fill:none; stroke:#fff3d8; stroke-width:3.5; stroke-linecap:round }
     #shifter .cue { --lamp:#ff3b21 }
@@ -154,8 +159,8 @@
     section.analog { width:clamp(210px,30vw,378px); background:none; padding:0; border:none }
     .analog #digital { display:none }
     .analog #gauges { display:flex; position:relative; gap:2px; filter:drop-shadow(0 3px 4px #0006) }
-    #gauges svg { width:calc(50% - 1px); font:700 12px Arial,sans-serif; text-anchor:middle; dominant-baseline:central }
-    #analogGear { position:absolute; bottom:5%; left:50%; transform:translateX(-50%); background:#ff552b; color:#171818; font-size:clamp(22px,3vw,38px); text-align:center; width:1.2em; border:3px solid #18191a }
+    #gauges > svg { width:calc(50% - 1px); font:700 12px Arial,sans-serif; text-anchor:middle; dominant-baseline:central }
+    #analogGear { position:absolute; bottom:5%; left:50%; transform:translateX(-50%); width:clamp(28px,3.2vw,42px) }
     .analog .braking { margin:3px auto 0; width:75%; padding:6px 10px; background:#18191ae8 }
     @media(max-width:620px) {
       section.analog { width:42vw }
@@ -272,7 +277,7 @@
           <dt>WASD / Flechas</dt><dd>Conducir</dd>
           <dt>S / ↓</dt><dd>Frenar. Pulsa de nuevo en parado para retroceder.</dd>
           <dt>Espacio</dt><dd id="handbrakeHelp"></dd>
-          <dt>Q / L1 / LB</dt><dd id="gearHelp"></dd>
+          <dt>Q / X / □</dt><dd id="gearHelp"></dd>
           <dt>R</dt><dd>Volver a pista</dd>
           <dt class="lapOnly">Intro</dt><dd class="lapOnly">Reiniciar</dd>
           <dt class="exploreOnly">Intro / X / □</dt><dd class="exploreOnly">Ver el rally en la carpa o entrar en un edificio, con el coche parado</dd>
@@ -283,7 +288,7 @@
           <dt>Arrastrar</dt><dd>Girar la cámara</dd>
         </dl>
         <div id="pad" hidden>
-          <p><span>Mando</span> Stick izq. para girar · Stick der. para la cámara · RT acelerar · LT frenar · A / ✕ freno de mano · L1 / LB marcha · Start pausa</p>
+          <p><span>Mando</span> Stick izq. para girar · Stick der. para la cámara · RT acelerar · LT frenar · A / ✕ freno de mano · X / □ marcha · Start pausa</p>
           <p id="audioHint">Haz clic para activar el sonido</p>
         </div>
       </div>
@@ -350,12 +355,12 @@
       <defs>
         <radialGradient id="knobShade" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#a3a8a8"/><stop offset=".35" stop-color="#5d6363"/><stop offset="1" stop-color="#2b2f30"/></radialGradient>
       </defs>
-      <rect class="straight" x="-53" y="-77" width="106" height="154" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
       <g class="manual"><rect class="fifth" x="-53" y="-77" width="106" height="154" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
       <rect class="sixth" x="-81" y="-77" width="134" height="154" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
       <path class="gate" stroke="var(--ring)" stroke-width="9"/>
       <path class="gate" stroke="#0b0c0c" stroke-width="6"/></g>
       <g class="automatic">
+        <rect x="-53" y="-77" width="106" height="154" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
         <path d="M-14 -36V36" fill="none" stroke="var(--ring)" stroke-width="13" stroke-linecap="round"/>
         <path d="M-14 -36V36" fill="none" stroke="#0b0c0c" stroke-width="10" stroke-linecap="round"/>
         <g class="label" data-position="R" transform="translate(28 -36)"><rect x="-13" y="-12" width="26" height="24" rx="5"/><text font-size="18">R</text></g>
@@ -363,15 +368,16 @@
         <g class="label" data-position="D" transform="translate(28 36)"><rect x="-13" y="-12" width="26" height="24" rx="5"/><text font-size="18">D</text></g>
       </g>
       <g class="sequential">
-        <path d="M-14 -30V30" fill="none" stroke="var(--ring)" stroke-width="13" stroke-linecap="round"/>
-        <path d="M-14 -30V30" fill="none" stroke="#0b0c0c" stroke-width="10" stroke-linecap="round"/>
-        <g class="cue down" transform="translate(30 -36)"><circle r="14"/><path d="M-6 0H6"/></g>
-        <g class="cue up" transform="translate(30 36)"><circle r="14"/><path d="M-6 0H6M0 -6V6"/></g>
+        <rect x="-26" y="-77" width="52" height="154" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
+        <path d="M0 -30V30" fill="none" stroke="var(--ring)" stroke-width="13" stroke-linecap="round"/>
+        <path d="M0 -30V30" fill="none" stroke="#0b0c0c" stroke-width="10" stroke-linecap="round"/>
+        <g class="cue down"><circle r="12"/><path d="M-6 0H6"/></g>
+        <g class="cue up"><circle r="12"/><path d="M-6 0H6M0 -6V6"/></g>
       </g>
       <g class="knob">
         <g class="manual"><circle r="17" fill="url(#knobShade)"/><circle class="rim" r="17" fill="none" stroke="var(--ink)" stroke-width="2.5"/></g>
         <g class="automatic"><rect x="-21" y="-10" width="42" height="20" rx="9" fill="url(#knobShade)" stroke="var(--ink)" stroke-width="2.5"/><rect x="-16" y="-4" width="5" height="8" rx="2" fill="#0b0c0c"/></g>
-        <g class="sequential"><circle r="18" fill="#1b1d1e" stroke="var(--ink)" stroke-width="2.5"/><text class="stickGear">1</text></g>
+        <g class="sequential"><circle r="18" fill="url(#knobShade)" stroke="var(--ink)" stroke-width="2.5"/></g>
       </g>
       <g class="grip"><g class="hand">
         <g class="outline">
@@ -390,9 +396,9 @@
         <g transform="translate(-10 -13)"><path class="finger" style="--open:-46deg" d="M0 0V-25"/></g>
       </g></g>
     </svg>
-    <div id="gauges"><output id="analogGear" aria-label="Marcha">1</output></div>
+    <div id="gauges"><output id="analogGear" class="gear" hidden></output></div>
     <div id="digital">
-    <div class="cluster"><output id="gear" aria-label="Marcha">1</output><strong id="speed">0</strong> km/h</div>
+    <div class="cluster"><output id="gear" class="gear" hidden></output><strong id="speed">0</strong> km/h</div>
     <div class="dial"><div id="bar"></div></div>
     <small><span id="rpm">950</span> RPM</small>
     </div>

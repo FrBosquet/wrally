@@ -33,6 +33,8 @@ import st158Paints from '../cars/superturismo/1958 158/specs/paints.json' with {
 import alpesPaints from '../cars/superturismo/1959 158 Tour des Alpes/specs/paints.json' with { type: 'json' }
 import { baseDials, type Dials } from './dials.ts'
 import { finishes, type Paint } from './paint.ts'
+import { gearDisplays, type GearDisplay } from './gear-display.ts'
+import { upshifts, type Upshift } from './shifter.ts'
 
 const dashboards = ['analog','digital','analog-white'] as const
 export type Dashboard = typeof dashboards[number]
@@ -74,6 +76,10 @@ export type ModelSpec = Equipment & {
   torqueMeter?:boolean
   // How the driver works the gears, and the lever in the HUD. transmissions.ts explains each kind.
   gearbox?:Gearbox
+  // Which way the lever of a sequential goes for the next gear. Without it, `push`, up in the HUD.
+  upshift?:Upshift
+  // Typeface of the gear indicator, which only a sequential has. Without it, `lcd`.
+  gearDisplay?:GearDisplay
   // Compound for both surfaces.
   tyres:TyreId
   // Weight and suspension.
@@ -85,9 +91,9 @@ export type ModelSpec = Equipment & {
 }
 
 // A model with its engine resolved.
-export type CarModel = Omit<ModelSpec,'engine'|'gearbox'> & {engine:Engine, gearbox:Gearbox}
+export type CarModel = Omit<ModelSpec,'engine'|'gearbox'|'upshift'> & {engine:Engine, gearbox:Gearbox, upshift:Upshift}
 
-const fields = ['id','name','description','engine','exhaust','dashboard','dials','torqueMeter','gearbox','tyres','chassis','look','drive','handling','brakeBias','brakeForce','balance','shiftTime','handbrake','gears','aero','assists'] as const
+const fields = ['id','name','description','engine','exhaust','dashboard','dials','torqueMeter','gearbox','upshift','gearDisplay','tyres','chassis','look','drive','handling','brakeBias','brakeForce','balance','shiftTime','handbrake','gears','aero','assists'] as const
 // Accepted ranges, wide enough for any road car but not for a slipped decimal point.
 const chassisRanges:Record<keyof Chassis,readonly [min:number,max:number]> = {
   mass:[600,2000], frontWeight:[.35,.65], cgHeight:[.3,.8], stiffness:[.4,2.5], damping:[.4,2.5]
@@ -255,6 +261,11 @@ export function parseModel(raw:unknown, source:string):CarModel {
   if(!gearbox) return fail(`"gearbox" must be one of ${Object.keys(gearboxes).join(', ')}`)
   if(spec.handbrake!==undefined && gearbox!=='sequential') fail('only a sequential "gearbox" can set "handbrake"')
   if(spec.handbrake!==undefined && typeof spec.handbrake!=='boolean') fail('"handbrake" must be a boolean')
+  for(const key of ['upshift','gearDisplay'] as const) if(spec[key]!==undefined && gearbox!=='sequential') fail(`only a sequential "gearbox" can set "${key}"`)
+  const upshift = spec.upshift===undefined ? 'push' : upshifts.find(name => name===spec.upshift)
+  if(!upshift) return fail(`"upshift" must be one of ${upshifts.join(', ')}`)
+  const gearDisplay = spec.gearDisplay===undefined ? 'lcd' : gearDisplays.find(name => name===spec.gearDisplay)
+  if(!gearDisplay) return fail(`"gearDisplay" must be one of ${gearDisplays.join(', ')}`)
   if(gearbox==='manual' && Array.isArray(spec.gears) && spec.gears.length>6) fail('a manual "gearbox" has at most 6 gears')
   const compound = spec.tyres
   if(typeof compound!=='string' || !Object.hasOwn(tyres,compound)) {
@@ -271,6 +282,8 @@ export function parseModel(raw:unknown, source:string):CarModel {
     dials:parseDials(spec.dials,dashboard,fail),
     torqueMeter:spec.torqueMeter===true,
     gearbox,
+    upshift,
+    gearDisplay:gearbox==='sequential' ? gearDisplay : undefined,
     handbrake:gearbox==='manual' || spec.handbrake===true,
     tyres:compound as TyreId,
     drive:drive as Drive,
