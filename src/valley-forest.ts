@@ -1,3 +1,4 @@
+import { pineTrial } from './pine-trial.ts'
 import * as T from 'three'
 import { bushColors, createSway, type Foliage, type TreeInstance } from './foliage.ts'
 import { hash, trunk, type Pine } from './pine-model.ts'
@@ -18,6 +19,7 @@ type Sector = Point & {trees:Tree[][],grass:Plant[],bushes:Plant[]}
 export function valleyForest(assets:Foliage,grade:Height,size:number,network?:Network,lap?:Road,
   dug:(x:number,z:number,margin:number)=>boolean = ()=>false) {
   const sway = createSway()
+  const trial=typeof document==='undefined'?undefined:pineTrial(assets)
   const trees = new Map<number,Tree>()
   const cell = (x:number)=>Math.floor(x/size+.5)
   const roads = new Map<string,{p:Point,yaw:number,half:number,seed:number}[]>()
@@ -165,6 +167,10 @@ export function valleyForest(assets:Foliage,grade:Height,size:number,network?:Ne
           const d2 = (b.x-car.x)**2+(b.z-car.z)**2
           mesh.visible = d2<(variant===-1 ? 135 : variant===-2 ? 205 : 395)**2
           if(variant<0 || !mesh.visible) continue
+          if(trial){
+            trial.apply(mesh,variant)
+            continue
+          }
           const near = d2<(b.near ? 165 : 145)**2
           if(near===b.near) continue
           b.near = near
@@ -182,6 +188,7 @@ export function valleyForest(assets:Foliage,grade:Height,size:number,network?:Ne
     }
   }
   return {plant,setTuftDensity,tree:(id:number)=>trees.get(id),groundHeight:grade,
+    refreshPines:trial?.refresh,
     swayPine:(id:number,strength:number,dx:number,dz:number)=>sway.swayPine(trees.get(id)?.instance,strength,dx,dz),
     swayPines:sway.swayPines,reset:sway.reset}
 }

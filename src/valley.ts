@@ -114,7 +114,7 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets(),
       outline.show(mesh && inviting.has(mesh.name) ? mesh : undefined)
     },
     note(text) { note = text },
-    setLongShadows:sun.setLongShadows,refreshShadows:sun.refresh,
+    setLongShadows:sun.setLongShadows,refreshShadows:()=>sun.refresh() || !!land.forest.refreshPines?.(),
     reset() {
       stage?.reset()
       needles.reset()
