@@ -153,7 +153,9 @@ captureEnvironment(renderer)
 // The reflection probe gives the car an environment map, which needs new programs.
 await renderer.compileAsync(scene,camera)
 
-let car = start(), chase = car.yaw, laps = lapSession(circuit)
+// Begin the free-roam trial on the wooded stretch of Alameda.
+const initialIndex = circuit.freeRoam ? 110 : 0
+let car = start(initialIndex), chase = car.yaw, laps = lapSession(circuit)
 const ghost = ghostRecorder(), ghostShown = ghostPose()
 const eye = {x:0,z:0,fx:0,fz:0}
 // Draw a blend of the last two physics steps. ?interpolate=0 draws the latest step.
@@ -181,7 +183,7 @@ function place(restart:boolean) {
     ghost.reset()
     world.reset?.()
   }
-  car = start(restart ? 0 : world.stage?.recover() ?? car.index)
+  car = start(restart ? initialIndex : world.stage?.recover() ?? car.index)
   chase = car.yaw
   capture(car,chase,before)
   orbit.reset()

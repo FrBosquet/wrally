@@ -107,6 +107,7 @@ export function chooseSession(renderer:T.WebGLRenderer,settings:ReturnType<typeo
   const car = element('homeModel')
   const preview = showroom(renderer)
   const url = new URL(location.href)
+  if(!url.searchParams.has('world')) url.searchParams.set('world','valley')
   let selected = scenarioFrom(url.searchParams)
   for(const entry of scenarios) scenario.add(new Option(entry.label,entry.id))
   function select(entry:Scenario) {
@@ -152,7 +153,7 @@ export function chooseSession(renderer:T.WebGLRenderer,settings:ReturnType<typeo
     function begin() {
       if(garage.opening) garage.toggle()
       setScenario(url.searchParams,selected)
-      history.replaceState(history.state,'',url)
+      if(location.protocol!=='file:') history.replaceState(history.state,'',url)
       stage('Cargando '+selected.name,.5)
       showLoading(true)
       renderer.setAnimationLoop(null)

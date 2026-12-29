@@ -1,4 +1,5 @@
-- 2026-12-26 List makes and cars alphabetically in the garage and keep the Impero 2.0 as the starting car
+- 2026-12-29 Add switchable Valley pine models with world-space textures and scale-dependent foliage density
+- 2026-12-26 `6816175` List makes and cars alphabetically in the garage and keep the Impero 2.0 as the starting car
 - 2026-12-26 `65f77bc` Sculpt the valley's relief in Blender, give its roads their own height with cuttings and embankments, and redraw Puerto and Barranco
 - 2026-12-26 `c786bf7` Add slim carbon door mirrors to the Orbis Predator and a low-triangle mirror option to the car model tool
 - 2026-12-26 `54c80ba` Make Orbis an English make and Superturismo a Franco-Spanish one, and keep make and country on one line in narrow garage cards
