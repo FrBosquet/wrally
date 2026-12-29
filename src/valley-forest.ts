@@ -4,7 +4,7 @@ import { hash, trunk, type Pine } from './pine-model.ts'
 import type { Obstacle } from './contact.ts'
 import type { Network } from './road-network.ts'
 import { lip } from './earthworks.ts'
-import { nearBuilding } from './valley-scenery.ts'
+import { buildings, nearBuilding } from './valley-scenery.ts'
 
 type Point = {x:number,z:number}
 type Height = (x:number,z:number)=>number
@@ -95,6 +95,20 @@ export function valleyForest(assets:Foliage,grade:Height,size:number,network?:Ne
           if(bush) scrub(x,z,scale,n)
           else sector(x,z).grass.push({x,z,scale,seed:n*8+j})
         }
+      }
+    }
+    // Let the same verge grass and shrubs soften the two front corners.
+    // These are in the regular sector batches so they follow the grass budget.
+    if(network) for(const {entrance} of buildings) {
+      if(!entrance || cell(entrance.x)!==tile.i || cell(entrance.z)!==tile.j) continue
+      const {x,z,angle,width,seed}=entrance, c=Math.cos(angle), s=Math.sin(angle)
+      for(const sign of [-1,1]) for(let j=0;j<20;j++){
+        const id=seed*40+j+(sign>0 ? 20 : 0)
+        const u=sign*(width-.55-2.25*hash(id,33)), v=.18+hash(id,34)**2*1.03
+        const px=x+c*u+s*v, pz=z-s*u+c*v
+        if(Math.abs(u)<1.65 || network.at(px,pz).clearance<1.6) continue
+        if(j===0 && Math.abs(u)>width-1.6) scrub(px,pz,.47,id)
+        else sector(px,pz).grass.push({x:px,z:pz,scale:.52+hash(id,35)*.6,seed:id})
       }
     }
     const pose = new T.Object3D(), color = new T.Color()

@@ -47,7 +47,7 @@ function barkTexture() {
 }
 
 // Project each triangle along its dominant axis to avoid streaks on steep faces.
-function foliageUV(source:T.BufferGeometry,scale:number,tree=false) {
+export function foliageUV(source:T.BufferGeometry,scale:number,tree=false) {
   const geo = source.index ? source.toNonIndexed() : source
   const positions = geo.getAttribute('position'), colors = geo.getAttribute('color')
   const uv = [], woodUV = []

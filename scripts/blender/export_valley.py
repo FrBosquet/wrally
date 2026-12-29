@@ -1,4 +1,4 @@
-"""Export the relief, solid-colour meshes, circular forest markers, road curves, yards and water in metres."""
+"""Export the relief, building meshes, circular forest markers, road curves, yards and water in metres."""
 import json
 import sys
 from pathlib import Path
@@ -10,38 +10,144 @@ from mathutils.bvhtree import BVHTree
 HALF, SPACING = 750, 3  # metres from the centre to the edge, and between heights
 
 
+def extract(mesh, triangles):
+    # Reindex each submesh so garden props cannot enlarge the house collider.
+    layer = mesh.uv_layers.get('AsistenciaUV')
+    atlas = 'asistencia' if layer else 'masia'
+    if not layer:
+        layer = mesh.uv_layers.get('MasiaUV')
+    occlusion = mesh.uv_layers.get('PorchUV')
+    ao = []
+    points, faces, uv, indices = [], [], [], {}
+    for tri in triangles:
+        if layer:
+            for loop in tri.loops:
+                uv.extend(round(c, 6) for c in layer.data[loop].uv)
+        if occlusion:
+            coords = [round(c,6) for loop in tri.loops for c in occlusion.data[loop].uv]
+            if any(coords):
+                ao.append([len(faces), *coords])
+        slot = tri.material_index
+        mat = mesh.materials[slot] if slot < len(mesh.materials) else None
+        rgb = mat.diffuse_color[:3] if mat else (.65, .6, .5)
+        for i in tri.vertices:
+            if i not in indices:
+                indices[i] = len(points)
+                x, y, z = mesh.vertices[i].co
+                points.append([round(x,4), round(z,4), round(-y,4)])
+        faces.append([*(indices[i] for i in tri.vertices), *[round(c,4) for c in rgb]])
+    model = dict(points=points, faces=faces)
+    if uv:
+        model.update(atlas=atlas, uv=uv)
+    if ao:
+        model['porchAO'] = ao
+    return model
+
+
+def metric_uv(mesh, scale):
+    # At export account for both Geometry Nodes dimensions and object scale.
+    # Preserve the orientation (in particular the fall of the roof tiles).
+    layer = mesh.uv_layers.get('MasiaUV')
+    if not layer:
+        return
+    for polygon in mesh.polygons:
+        loops = polygon.loop_indices
+        start = layer.data[loops[0]].uv.copy()
+        if start.y > .5:
+            continue
+        def position(i):
+            return mesh.vertices[mesh.loops[i].vertex_index].co * scale
+        origin = position(loops[0])
+        along = (position(loops[1])-origin).normalized()
+        across = along.cross(position(loops[-1])-origin).cross(along).normalized()
+        direction = layer.data[loops[1]].uv-start
+        roof = start.x > .5
+        corner = Vector(((264 if roof else 8)/512, 8/512))
+        for i in loops:
+            delta = position(i)-origin
+            u,v = delta.dot(along),delta.dot(across)
+            if abs(direction.y)>abs(direction.x):
+                u,v = v,u
+            if max(u,v)>240*30/512:
+                raise ValueError('Cara demasiado grande para el atlas de la masía')
+            layer.data[i].uv = corner+Vector((u,v))/30
+
+
 def buildings():
-    models = []
-    instances = []
+    models, instances, props = [], [], []
     deps = bpy.context.evaluated_depsgraph_get()
-    for obj in bpy.data.collections['Edificios'].all_objects:
-        if obj.type != 'MESH':
-            raise ValueError(f'{obj.name}: se esperaba una malla')
-        evaluated = obj.evaluated_get(deps)
-        mesh = evaluated.to_mesh()
-        mesh.calc_loop_triangles()
-        points = [[round(x, 4), round(z, 4), round(-y, 4)] for x, y, z in
-                  (v.co for v in mesh.vertices)]
-        faces = []
-        for tri in mesh.loop_triangles:
-            slot = tri.material_index
-            mat = mesh.materials[slot] if slot < len(mesh.materials) else None
-            rgb = mat.diffuse_color[:3] if mat else (.65, .6, .5)
-            faces.append([*tri.vertices, *[round(c, 4) for c in rgb]])
-        evaluated.to_mesh_clear()
-        if not faces:
-            raise ValueError(f'{obj.name}: malla vacía')
-        model = dict(points=points, faces=faces)
-        if model not in models:
-            models.append(model)
-        loc, rot, scale = evaluated.matrix_world.decompose()
-        euler = rot.to_euler()
-        if max(abs(euler.x), abs(euler.y)) > .001 or min(scale) <= 0:
-            raise ValueError(f'{obj.name}: usa solo giro Z y escala positiva')
-        instances.append(dict(name=obj.name, model=models.index(model),
-                              x=round(loc.x, 3), z=round(-loc.y, 3), angle=round(euler.z, 6),
-                              scale=[round(s, 4) for s in (scale.x, scale.z, scale.y)]))
-    return models, instances
+    for collection in ('Edificios','Decoración'):
+        if collection not in bpy.data.collections:
+            continue
+        for obj in bpy.data.collections[collection].all_objects:
+            if obj.type != 'MESH':
+                raise ValueError(f'{obj.name}: se esperaba una malla')
+            evaluated = obj.evaluated_get(deps)
+            loc, rot, scale = evaluated.matrix_world.decompose()
+            euler = rot.to_euler()
+            if max(abs(euler.x), abs(euler.y)) > .001 or min(scale) <= 0:
+                raise ValueError(f'{obj.name}: usa solo giro Z y escala positiva')
+            # Keep vertical placement out of the model key so buildings on different
+            # gradients still share vertex and texture buffers.
+            lift = 0
+            ao_map = 'posada'
+            for mod in obj.modifiers:
+                if mod.type=='NODES' and mod.node_group and mod.node_group.name.startswith(('WR · Posada','WR · Pajar')):
+                    if mod.node_group.name.startswith('WR · Pajar'):
+                        ao_map = 'pajar'
+                    socket = mod.node_group.interface.items_tree['Desnivel']
+                    lift = mod.properties.inputs[socket.identifier]['value']
+            mesh = evaluated.to_mesh()
+            mesh.calc_loop_triangles()
+            metric_uv(mesh,scale)
+            tags = mesh.attributes.get('prop_id')
+            groups = {}
+            for tri in mesh.loop_triangles:
+                key = tags.data[tri.polygon_index].value if tags else 0
+                groups.setdefault(key,[]).append(tri)
+            if not groups:
+                raise ValueError(f'{obj.name}: malla vacía')
+            for key, triangles in groups.items():
+                model = extract(mesh,triangles)
+                if 'porchAO' in model:
+                    model['aoMap'] = ao_map
+                if lift:
+                    for p in model['points']:
+                        p[1] = round(p[1]-lift,4)
+                prop = key or collection=='Decoración'
+                anchor = loc
+                if prop:
+                    # Each prop sits on the terrain at its own centre.
+                    pts = model['points']
+                    u,v = [(min(p[i] for p in pts)+max(p[i] for p in pts))/2 for i in (0,2)]
+                    anchor = evaluated.matrix_world @ Vector((u,-v,0))
+                    for p in pts:
+                        p[0],p[2] = round(p[0]-u,4),round(p[2]-v,4)
+                if model not in models:
+                    models.append(model)
+                item = dict(name=obj.name, model=models.index(model),
+                            x=round(anchor.x,3), z=round(-anchor.y,3), angle=round(euler.z,6),
+                            scale=[round(s,4) for s in (scale.x,scale.z,scale.y)])
+                if lift and not prop:
+                    item['lift'] = round(lift*scale.z,4)
+                if prop:
+                    item['kind'] = key
+                    props.append(item)
+                    continue
+                if ao_map=='pajar':
+                    # The gate is centred on the nave, excluding the lean-to.
+                    item['barnGate'] = dict(x=-2.43, z=4.08, seed=round(loc.x*31+loc.y*17))
+                for mod in obj.modifiers:
+                    if mod.type!='NODES' or not mod.node_group or not mod.node_group.name.startswith('WR · Masía'):
+                        continue
+                    def get(name):
+                        socket = mod.node_group.interface.items_tree[name]
+                        return mod.properties.inputs[socket.identifier]['value']
+                    if get('Entorno'):
+                        item['garden'] = dict(seed=get('Semilla'),door=get('Ancho') if get('Modelo')==1 else 0)
+                instances.append(item)
+            evaluated.to_mesh_clear()
+    return models, instances, props
 
 
 def forests():
@@ -201,8 +307,8 @@ def relief():
             yield round(hit.z, 4)
 
 
-models, houses = buildings()
-data = dict(models=models, houses=houses, forests=list(forests()))
+models, houses, props = buildings()
+data = dict(models=models, houses=houses, props=props, forests=list(forests()))
 ground = dict(spacing=SPACING, heights=list(relief()))
 for path, value in zip(sys.argv[-4:], (data, dict(roads=list(roads()), yards=list(yards())), ground, dict(lakes=list(lakes()), rivers=list(rivers())))):
     Path(path).write_text(json.dumps(value, separators=(',', ':'), allow_nan=False)+'\n')

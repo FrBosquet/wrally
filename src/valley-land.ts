@@ -1,6 +1,7 @@
 import { foliageAssets } from './foliage.ts'
 import { valleyForest } from './valley-forest.ts'
-import { buildings, canopy, nearBuilding } from './valley-scenery.ts'
+import { farmPath } from './farm-path.ts'
+import { buildings, canopy, nearBuilding, farmProps } from './valley-scenery.ts'
 import { roadBuilder } from './road-mesh.ts'
 import type { Network } from './road-network.ts'
 import { speckledTexture } from './surfaces.ts'
@@ -117,6 +118,7 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
     group.add(mesh)
     return mesh
   }
+  const paths = network ? buildings.flatMap(b=>b.entrance ? [farmPath(b.entrance,network)] : []) : []
   const buildRoads = network && roadBuilder(network,height,size,works.along)
   // A bridge can span several tiles, so it belongs to none of them.
   const masonry = bridgeMaterials()
@@ -156,6 +158,10 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
     if(network) for(const b of buildings) {
       if(cell(b.x)===tile.i && cell(b.z)===tile.j) b.place(group,height(b.x,b.z))
     }
+    if(network) for(const prop of farmProps) {
+      if(cell(prop.x)===tile.i && cell(prop.z)===tile.j) prop.place(group,height(prop.x,prop.z),assets)
+    }
+    const releasePaths = paths.map(paint=>paint(group,grounds))
     const logs = layLogs(group,yards.filter(y=>cell(y.x)===tile.i && cell(y.z)===tile.j).flatMap(y=>y.logs))
     const releaseRoads = buildRoads?.(group,tile.i,tile.j)
     scene.add(group)
@@ -164,6 +170,7 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
       remove() {
         scene.remove(group)
         for(const ground of grounds) ground.geometry.dispose()
+        for(const release of releasePaths) release?.()
         releaseRoads?.()
         grove.remove()
         stones.dispose()
@@ -221,6 +228,14 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
       if((car.x-b.x)**2+(car.z-b.z)**2>(b.radius+3)**2) continue
       for(const wall of b.walls) for(const arm of arms) {
         if(!push(car,wall,Math.sin(car.yaw)*arm,-Math.cos(car.yaw)*arm) || !contact) continue
+        contact.normal = Math.max(contact.normal,hit.closing)
+        contact.tangent = Math.max(contact.tangent,hit.slide)
+      }
+    }
+    if(network) for(const prop of farmProps) {
+      if(!prop.obstacle || Math.abs(prop.x-car.x)>6 || Math.abs(prop.z-car.z)>6) continue
+      for(const arm of arms) {
+        if(!push(car,prop.obstacle,Math.sin(car.yaw)*arm,-Math.cos(car.yaw)*arm) || !contact) continue
         contact.normal = Math.max(contact.normal,hit.closing)
         contact.tangent = Math.max(contact.tangent,hit.slide)
       }

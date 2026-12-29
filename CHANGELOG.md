@@ -1,4 +1,5 @@
-- 2026-12-27 Break the river in white water against the feet of the bridges, with a wake downstream
+- 2026-12-29 Replace Valle buildings with linked Blender kits and export textured meshes, baked occlusion and farm tracks
+- 2026-12-27 `3fed16e` Break the river in white water against the feet of the bridges, with a wake downstream
 - 2026-12-27 `03f2d1c` Open the menu on Valle · Exploración libre by default instead of Costa
 - 2026-12-27 `4076403` Narrow the sequential lever and push it up to shift up, show its gear on a seven-segment display, and let a hold or a double press of Q or X/square shift outside the cue range
 - 2026-12-27 `d87dff9` Add a river to the valley from a Blender curve, with pools, a ford, two new bridges and a current that carries the car in splashes

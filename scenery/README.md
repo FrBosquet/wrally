@@ -73,7 +73,7 @@ The ground below a bridge is the relief itself. Cars can drive there, between th
 
 ## Buildings
 
-Select an object in **Edificios**. Use **G, Shift Z** to move it horizontally, **R, Z** to turn it and **Shift D** to duplicate it. Copies made with **Alt D** share the mesh. Press **Tab** to model. The exporter reads the triangulated faces, the modifiers and each material's viewport display colour. It ignores textures and shader nodes.
+Select an object in **Edificios**. Use **G, Shift Z** to move it horizontally, **R, Z** to turn it and **Shift D** to duplicate it. Copies made with **Alt D** share the mesh. Press **Tab** to model. The exporter reads the triangulated faces, the modifiers and each material's viewport display colour. Buildings with a MasiaUV layer also export per-corner UVs for the [Masía atlas](architecture/README.md). Other textures and shader nodes are ignored.
 
 Each building must be a single mesh with its origin at ground level and some foundation below. The game places the origin at terrain height and derives a rectangular collider from the extents of the mesh, eaves included. Use a positive scale and rotate only around Z. Keep the names of the buildings with something to do: **Posada**, and **Asistencia** for the service tent where La Cantera is offered.
 

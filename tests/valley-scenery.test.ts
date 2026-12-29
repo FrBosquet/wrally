@@ -4,6 +4,7 @@ import { Scene } from 'three'
 import { createNetwork } from '../src/road-network.ts'
 import { buildings, nearBuilding } from '../src/valley-scenery.ts'
 import { createLand, key, tiles } from '../src/valley-land.ts'
+import scenery from '../src/valley-scenery.json' with {type:'json'}
 import { grade } from '../src/valley-relief.ts'
 import { mount } from '../src/valley.ts'
 
@@ -38,7 +39,9 @@ test('the exported footprint blocks the car at every rotated building',()=>{
       yaw:Math.atan2(-wall.dz,-wall.dx)}
     world.draw!(car,{x,z,fx:0,fz:-1},1)
     const group = scene.children.find(g=>g.children.some(o=>o.position.x===b.x && o.position.z===b.z))
-    assert.ok(group?.children.some(o=>o.position.x===b.x && o.position.z===b.z && o.position.y===grade(b.x,b.z)))
+    const {lift=0} = scenery.houses.find(h=>h.name===b.name)!
+    assert.ok(group?.children.some(o=>o.name===b.name && o.position.x===b.x && o.position.z===b.z
+      && o.position.y===grade(b.x,b.z)+lift),b.name)
     const contact = {normal:0,tangent:0}
     world.simulation.circuit.resolve(car,contact)
     assert.ok(contact.normal>9)
