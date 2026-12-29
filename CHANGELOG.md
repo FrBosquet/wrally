@@ -1,4 +1,5 @@
-- 2026-12-29 Merge origin/main into main
+- 2026-12-29 Tell a tap, a hold and a double press of the gear button apart before a sequential shifts, and narrow the automatic selector
+- 2026-12-29 `05ac539` Merge origin/main into main
 - 2026-12-29 `f70fda4` Add switchable Valley pine models with world-space textures and scale-dependent foliage density
 - 2026-12-29 `f94efb6` Replace Valle buildings with linked Blender kits and export textured meshes, baked occlusion and farm tracks
 - 2026-12-27 `3fed16e` Break the river in white water against the feet of the bridges, with a wake downstream

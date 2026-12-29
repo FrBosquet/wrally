@@ -31,11 +31,11 @@ export const gravel = {
   // fraction of shiftRpm in the lower gear.
   shiftSpinMargin: 1.16, downshiftRpm: .78,
   // A sequential asks for the next gear this many rpm before the shift point, and
-  // remembers a press that comes a moment early or during a shift (s).
+  // remembers for a moment a change asked for during another (s).
   shiftCueRpm: 350, shiftBuffer: .12,
-  // Out of that range, holding the button this long shifts it down, and a second
-  // press this soon after the first shifts it up (s).
-  shiftHold: .3, doubleTap: .35,
+  // Holding the button this long shifts it down, and a second press this soon after
+  // the first shifts it up (s). A tap for a lower gear has to wait for `doubleTap`.
+  shiftHold: .3, doubleTap: .25,
   // Slipping clutch: rpm added above idle per unit of throttle at launch.
   launchRpm: 1350,
   // Free-rev response (s), flywheel inertia (kg m²), clutch slip decay (s).
@@ -180,9 +180,11 @@ export function stationary() {
   return {x:0,z:0,yaw:0,vx:0,vz:0,turn:0,recovery:0,steer:0,gear:0,
     driveTorque:0,frontLeftShare:.5,rearLeftShare:.5,rearShare:0,
     // What a sequential asks of the driver: 1 to shift up, -1 to shift down.
-    shiftCue:0,shiftPressed:false,shiftRequest:0,
-    // Seconds left for the press under way to count as held, and for a second one to count as double.
-    shiftHold:0,shiftTap:0,
+    shiftCue:0,shiftPressed:false,
+    // Seconds since a press whose meaning is not clear yet, or -1, and the change its lamp asked for.
+    shiftAge:-1,shiftAsked:0,
+    // Seconds in which a second tap adds nothing, and the change that waits for another to end.
+    shiftLock:0,shiftRequest:0,shiftWait:0,
     gearHeld:false,freeRev:false,reverse:false,brakeHeld:false,pressure:0,shift:0,shiftFrom:0,frontLeftOmega:0,frontRightOmega:0,frontLeftSlip:0,frontRightSlip:0,absActive:false,
     leftOmega:0,rightOmega:0,leftSlip:0,rightSlip:0,gas:0,boost:0,rpm:gravel.idleRpm,
     roll:0,rollRate:0,pitch:0,pitchRate:0,frontSlip:0,rearSlip:0,
@@ -227,29 +229,53 @@ function dueShift(c:State, p:Setup, rpm:number, road:number, early=0) {
   return c.gear && road*p.gears[c.gear-1]<p.shiftRpm*p.downshiftRpm ? -1 : 0
 }
 
-// A sequential shows which change is due and waits for the driver, who gets one
-// gear per press. When none is due the driver can still ask for either: hold the
-// button for the gear below, or press it twice for the one above.
-function sequentialShift(c:State, p:Setup, due:number, pressed:boolean) {
-  const press = pressed && !c.shiftPressed, ready = !c.reverse && !c.shift
-  const twice = press && c.shiftTap>0
-  c.shiftRequest = press ? p.shiftBuffer : Math.max(0,c.shiftRequest-dt)
-  c.shiftTap = press ? p.doubleTap : Math.max(0,c.shiftTap-dt)
-  const holding = pressed && (press || c.shiftHold>0)
-  if(press) c.shiftHold = p.shiftHold
-  else if(!pressed) c.shiftHold = 0
-  // A press held through a change waits for it to end.
-  const held = holding && c.shiftHold<=dt
-  if(holding && !held) c.shiftHold -= dt
+// Tell what the driver means by the button: a tap does what the lamp asks for, holding
+// it shifts down and a double tap shifts up, whatever the lamp says. So nothing moves
+// until it is clear which one it is. Returns 1 up, -1 down or 0.
+function readGesture(c:State, p:Setup, due:number, pressed:boolean) {
+  const press = pressed && !c.shiftPressed
   c.shiftPressed = pressed
-  c.shiftCue = ready ? due : 0
-  const move = !ready ? 0
-    : c.shiftCue && c.shiftRequest ? due
-    : twice && c.gear<p.gears.length-1 ? 1
-    : held && c.gear ? -1 : 0
-  // A press is spent on one gear.
-  if(move) c.shiftCue = c.shiftRequest = c.shiftTap = c.shiftHold = 0
+  c.shiftLock = Math.max(0,c.shiftLock-dt)
+  if(press) {
+    const twice = c.shiftAge>=0, spent = c.shiftLock>0
+    c.shiftLock = 0
+    c.shiftAge = twice || spent ? -1 : 0
+    c.shiftAsked = 0
+    return twice ? 1 : 0
+  }
+  if(c.shiftAge<0) return 0
+  c.shiftAge += dt
+  c.shiftAsked = due || c.shiftAsked
+  const alone = c.shiftAge>=p.doubleTap
+  let move = 0
+  if(pressed) {
+    // Tapped or held, it goes down, so there is no need to wait for the full hold.
+    if(c.shiftAge<p.shiftHold && !(alone && c.shiftAsked<0)) return 0
+    move = -1
+  } else if(c.shiftAsked>0) {
+    // Tapped once or twice, it goes up, so shift on release and let the second tap pass.
+    move = 1
+    c.shiftLock = Math.max(0,p.doubleTap-c.shiftAge)
+  } else if(!alone) return 0
+  else move = c.shiftAsked
+  c.shiftAge = -1
   return move
+}
+
+// A sequential shows which change is due and waits for the driver, who gets one
+// gear per gesture.
+function sequentialShift(c:State, p:Setup, due:number, pressed:boolean) {
+  const ready = !c.reverse && !c.shift
+  c.shiftCue = ready ? due : 0
+  const move = readGesture(c,p,c.shiftCue,pressed)
+  c.shiftWait = move ? p.shiftBuffer : Math.max(0,c.shiftWait-dt)
+  if(move) c.shiftRequest = move
+  if(!ready || !c.shiftWait) return 0
+  c.shiftWait = 0
+  const gear = c.gear+c.shiftRequest
+  if(gear<0 || gear>=p.gears.length) return 0
+  c.shiftCue = 0
+  return c.shiftRequest
 }
 
 function engine(c:State, u:number, p:Setup, input:Input, handbrake:boolean) {

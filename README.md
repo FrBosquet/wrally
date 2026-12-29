@@ -29,7 +29,7 @@ On Costa the car starts at the checkered line. The first bend turns left after t
 | S or ↓ | Brake. Once stopped, release and press again to reverse. |
 | A / D or ← / → | Steer |
 | Space | Handbrake. Hold with throttle to rev, then release Space to launch. In automatics and sequentials it only works at a standstill. |
-| Q, X / □ or L1 / LB | Manual: hold the current gear until released. The rev limiter stays active. Sequential: shift when the + or − lamp flashes. At any other time, hold it to shift down or press it twice quickly to shift up. Automatic: no effect. |
+| Q, X / □ or L1 / LB | Manual: hold the current gear until released. The rev limiter stays active. Sequential: shift when the + or − lamp flashes. At any time, hold it to shift down or press it twice quickly to shift up. Automatic: no effect. |
 | R | Return to the road at the current position |
 | Enter | Restart at lap one. In Valley exploration, Enter or X / □ talks to the marshal at the service tent or enters a building, with the car stopped in its yard. |
 | Esc (Start / Options on a gamepad) | Pause and open the options |
@@ -226,7 +226,7 @@ Two more optional fields set how a car stops and turns. `brakeForce` is the tota
 
 - **manual** shifts by itself, and the gear button (Q, X/square or L1/LB) holds the gear.
 - **automatic** always decides alone, so the gear button does nothing. The handbrake works below 5 km/h (`holdSpeed`), to stay on a slope or launch, and is ignored on the move.
-- **sequential** never shifts by itself. The + lamp flashes from 350 rpm before the shift point (`shiftCueRpm`) and the − lamp once the lower gear fits. Each press while a lamp flashes moves one gear; without it the engine stays on the limiter. A press up to 120 ms early, or during a shift, still counts (`shiftBuffer`). With no lamp lit, holding the button for 300 ms (`shiftHold`) shifts down and a second press within 350 ms (`doubleTap`) shifts up, whatever the revs. Either way a press moves one gear at most. Reverse brings back first.
+- **sequential** never shifts by itself. The + lamp flashes from 350 rpm before the shift point (`shiftCueRpm`) and the − lamp once the lower gear fits. A tap while a lamp flashes does what it asks for; without it the engine stays on the limiter. Holding the button for 300 ms (`shiftHold`) always shifts down and a second press within 250 ms (`doubleTap`) always shifts up, whatever the revs and the lamps. The gear moves once it is clear which one it is: a tap for the next gear counts on release, and one for a lower gear after 250 ms. Each gesture moves one gear. One made up to 120 ms before another shift ends still counts (`shiftBuffer`). Reverse brings back first.
 
 A sequential has no handbrake on the move either, unless its spec sets `handbrake` to `true`. That is meant for a rally car, and none of the current sequentials does.
 

@@ -145,6 +145,7 @@
     #shifter .engaged rect { fill:#ff552b }
     #shifter .engaged text { fill:#171818 }
     #shifter:not([data-gearbox=manual]) .manual, #shifter:not([data-gearbox=automatic]) .automatic, #shifter:not([data-gearbox=sequential]) .sequential { display:none }
+    #shifter[data-gearbox=automatic] { width:clamp(49px,6.2vw,78px) }
     #shifter[data-gearbox=sequential] { width:clamp(36px,4.5vw,57px) }
     #shifter.grab .hand { opacity:1; transform:translateY(14px); transition:transform .1s ease-out,opacity .07s ease-out }
     #shifter .cue circle { fill:#0b0c0c; stroke:var(--ring); stroke-width:2 }
@@ -360,12 +361,12 @@
       <path class="gate" stroke="var(--ring)" stroke-width="9"/>
       <path class="gate" stroke="#0b0c0c" stroke-width="6"/></g>
       <g class="automatic">
-        <rect x="-53" y="-77" width="106" height="154" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
-        <path d="M-14 -36V36" fill="none" stroke="var(--ring)" stroke-width="13" stroke-linecap="round"/>
-        <path d="M-14 -36V36" fill="none" stroke="#0b0c0c" stroke-width="10" stroke-linecap="round"/>
-        <g class="label" data-position="R" transform="translate(28 -36)"><rect x="-13" y="-12" width="26" height="24" rx="5"/><text font-size="18">R</text></g>
-        <g class="label" data-position="N" transform="translate(28 0)"><rect x="-13" y="-12" width="26" height="24" rx="5"/><text font-size="18">N</text></g>
-        <g class="label" data-position="D" transform="translate(28 36)"><rect x="-13" y="-12" width="26" height="24" rx="5"/><text font-size="18">D</text></g>
+        <rect x="-36" y="-77" width="72" height="154" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
+        <path d="M-15 -36V36" fill="none" stroke="var(--ring)" stroke-width="13" stroke-linecap="round"/>
+        <path d="M-15 -36V36" fill="none" stroke="#0b0c0c" stroke-width="10" stroke-linecap="round"/>
+        <g class="label" data-position="R" transform="translate(20 -36)"><rect x="-11" y="-12" width="22" height="24" rx="5"/><text font-size="18">R</text></g>
+        <g class="label" data-position="N" transform="translate(20 0)"><rect x="-11" y="-12" width="22" height="24" rx="5"/><text font-size="18">N</text></g>
+        <g class="label" data-position="D" transform="translate(20 36)"><rect x="-11" y="-12" width="22" height="24" rx="5"/><text font-size="18">D</text></g>
       </g>
       <g class="sequential">
         <rect x="-26" y="-77" width="52" height="154" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
@@ -376,7 +377,7 @@
       </g>
       <g class="knob">
         <g class="manual"><circle r="17" fill="url(#knobShade)"/><circle class="rim" r="17" fill="none" stroke="var(--ink)" stroke-width="2.5"/></g>
-        <g class="automatic"><rect x="-21" y="-10" width="42" height="20" rx="9" fill="url(#knobShade)" stroke="var(--ink)" stroke-width="2.5"/><rect x="-16" y="-4" width="5" height="8" rx="2" fill="#0b0c0c"/></g>
+        <g class="automatic"><rect x="-17" y="-10" width="34" height="20" rx="9" fill="url(#knobShade)" stroke="var(--ink)" stroke-width="2.5"/><rect x="-12" y="-4" width="5" height="8" rx="2" fill="#0b0c0c"/></g>
         <g class="sequential"><circle r="18" fill="url(#knobShade)" stroke="var(--ink)" stroke-width="2.5"/></g>
       </g>
       <g class="grip"><g class="hand">

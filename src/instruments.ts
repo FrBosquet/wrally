@@ -91,7 +91,9 @@ const gearMarks = new Map(slots.map(([gear])=>{
 let lever = createLever(), gears = 0
 let engagedMark:Element|undefined
 // Where the straight gate of an automatic sits, left of its labels.
-const selectorX = -14
+const selectorX = -15
+// Only the H gate of a manual needs the whole width.
+const plates:Record<Gearbox,number> = {manual:108, automatic:74, sequential:54}
 
 // Draw the gate of a manual gearbox with three to six forward gears.
 function fitShifter(count:number) {
@@ -113,8 +115,7 @@ let gearbox:Gearbox = 'manual'
 export function fitGearbox(kind:Gearbox, count:number, upshift:Upshift) {
   gearbox = kind
   shifter.dataset.gearbox = kind
-  // A sequential only needs a narrow plate: one lever between its two lamps.
-  shifter.setAttribute('viewBox',kind==='sequential' ? '-27 -78 54 156' : '-54 -78 108 156')
+  shifter.setAttribute('viewBox',`${-plates[kind]/2} -78 ${plates[kind]} 156`)
   const top = upshift==='push' ? -1 : 1
   cues.up.setAttribute('transform',`translate(0 ${61*top})`)
   cues.down.setAttribute('transform',`translate(0 ${-61*top})`)

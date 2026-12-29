@@ -28,17 +28,13 @@ test('a sequential asks for the next gear and stays on the limiter until the dri
     run(c,2,p,{throttle:1})
     assert.deepEqual([c.gear,c.shiftCue],[0,1],model.id)
     assert.ok(c.rpm>p.shiftRpm && c.rpm<=p.redline,model.id)
-    run(c,dt,p,{throttle:1,holdGear:true})
+    run(c,.08,p,{throttle:1,holdGear:true})
+    assert.equal(c.gear,0)
+    // It moves as the button is released, once it is clear that it is not held.
+    run(c,dt,p,{throttle:1})
     assert.deepEqual([c.gear,c.shiftCue,c.gearHeld],[1,0,false],model.id)
     assert.ok(c.shift>0,model.id)
   }
-})
-
-test('one press is one gear, however long the button is held',()=>{
-  const p = setup('shrike-5.0'), c = untilCue(p)
-  run(c,6,p,{throttle:1,holdGear:true})
-  assert.equal(c.gear,1)
-  assert.equal(c.shiftCue,1)
 })
 
 test('a press a moment early still counts, and one long before is forgotten',()=>{
@@ -192,6 +188,34 @@ test('out of the range of the lamps, holding shifts down once and a quick double
     // The second press may be held: it has been spent.
     run(twice,1,p,{throttle:.3,holdGear:true})
     assert.equal(twice.gear,3,model.id)
+  }
+})
+
+test('the lamps never blur a tap, a hold and a double press',()=>{
+  for(const model of sequentials) {
+    const p = setupFor(model,true)
+    // Third gear with each lamp lit: at the shift point, or slowed down below it.
+    const up = cruising(p)
+    for(let i=0;i<20/dt && up.shiftCue<1;i++) run(up,dt,p,{throttle:1})
+    const down = cruising(p)
+    for(let i=0;i<20/dt && down.shiftCue>-1;i++) run(down,dt,p,{throttle:-.3})
+    for(const [lamp,at] of [[1,up],[-1,down]] as const) {
+      assert.deepEqual([at.gear,at.shiftCue],[2,lamp],model.id)
+      const gesture = (...steps:[held:boolean,seconds:number][])=>{
+        const c = {...at}, gears = [c.gear]
+        for(const [holdGear,seconds] of steps) for(let i=0;i<seconds/dt;i++) {
+          run(c,dt,p,{throttle:0,holdGear})
+          if(c.gear!==gears.at(-1)) gears.push(c.gear)
+        }
+        return gears
+      }
+      const context = `${model.id} ${lamp}`
+      assert.deepEqual(gesture([true,.08],[false,.5]),[2,2+lamp],context)
+      assert.deepEqual(gesture([true,1]),[2,1],context)
+      assert.deepEqual(gesture([true,.08],[false,.08],[true,.08],[false,.5]),[2,3],context)
+      // The second press may be a long one.
+      assert.deepEqual(gesture([true,.08],[false,.08],[true,.8]),[2,3],context)
+    }
   }
 })
 
