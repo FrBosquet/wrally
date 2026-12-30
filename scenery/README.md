@@ -39,7 +39,7 @@ The paint has a value every 3 m, like the relief, and the game breaks up the edg
 Each object in **Carreteras** is one road between two junctions. Its name is the road's ID in the game. The ribbon shows the real width and height. It is only a preview: the game builds its own mesh. Unless **Altura propia** is on, the road follows the terrain and the height of the curve does not matter.
 
 - **Reshape.** Select a road and press **Tab**. Move points and handles with **G, Shift Z**. To add a point, select two neighbours and use **Segments › Subdivide**.
-- **Width and surface.** Set **Ancho** (3 to 16 m) and **Asfalto** in the **Carretera** modifier. Without **Asfalto** the road is gravel.
+- **Width and surface.** Set **Ancho** (3 to 16 m) and **Asfalto** in the **Carretera** modifier. Without **Asfalto** the default is dirt. In the curve object’s **Custom Properties**, set the string property `finish` to `asphalt`, `dirt`, `gravel`, `cobblestone` or `concrete` to choose the in-game surface. Set `shoulder` to `dirt`, `gravel` or `cobblestone` on paved roads. Set `pattern` to `staggered` (the default) or `square` for the cobblestone surface and shoulder. The exporter carries forward the existing custom finishes and shoulders when the curve leaves them unspecified.
 - **Height.** See [Cuttings and embankments](#cuttings-and-embankments).
 - **Bridges.** See [Bridges](#bridges).
 - **Tunnels.** See [Tunnels](#tunnels).
