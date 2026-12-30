@@ -18,7 +18,7 @@ export type World = {
   // Mark the building under the mouse if there is something to do in it.
   point?(ray:Ray|undefined):void
   // A line under the result of the last stage.
-  note?(text:string):void
+  note?(text:()=>string):void
   simulation:Simulation
   // The underside of a bridge above a point on the ground.
   roof?(x:number,z:number):number|undefined

@@ -1,3 +1,4 @@
+import { onLanguageChange, t } from './i18n.ts'
 import { lapDisplay, type lapSession } from './laps.ts'
 import type { CarModel } from './models.ts'
 import { fitGauges, fitGearbox, updateGauges, updateShifter, updateTransmission } from './instruments.ts'
@@ -39,10 +40,21 @@ export function createHud() {
   let shownGear = ''
   let frames = 0, sampleStart = 0
   document.addEventListener('visibilitychange',()=>{ sampleStart = 0 })
+  let updateHelp = ()=>{}
+  onLanguageChange(updateLabels)
+  function updateLabels() {
+    updateHelp()
+    if(shownGear) for(const output of gearOutputs) {
+      output.setAttribute('aria-label',t('Marcha {gear}',{gear:shownGear}))
+    }
+  }
   return {
     dashboard({dashboard,torqueMeter=false,gearbox,upshift,gearDisplay,handbrake,gears,dials}:CarModel) {
-      gearText.textContent = gearHelp[gearbox]
-      handbrakeText.textContent = (handbrake ? 'Freno de mano. ' : 'Sujeta el coche solo en parado. ')+launchHelp
+      updateHelp = ()=>{
+        gearText.textContent = t(gearHelp[gearbox])
+        handbrakeText.textContent = t(handbrake ? 'Freno de mano.' : 'Sujeta el coche solo en parado.')+' '+t(launchHelp)
+      }
+      updateHelp()
       showTorque = torqueMeter
       cluster.classList.toggle('torque-meter',showTorque)
       fitGearbox(gearbox,gears?.length ?? 5,upshift)
@@ -90,7 +102,7 @@ export function createHud() {
         shownGear = selected
         for(const output of gearOutputs) {
           output.innerHTML = gearFace(selected)
-          output.setAttribute('aria-label','Marcha '+selected)
+          output.setAttribute('aria-label',t('Marcha {gear}',{gear:selected}))
         }
       }
       updateShifter(car,selected,setup.shiftTime)

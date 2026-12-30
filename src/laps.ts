@@ -1,3 +1,4 @@
+import { language, t } from './i18n.ts'
 import { dt, speed, type Car, type Circuit } from './simulation.ts'
 
 type Lap = {number:number,ms:number}
@@ -44,20 +45,21 @@ export function lapDisplay() {
   const title = document.querySelector('#lap')!
   const current = document.querySelector('#lapTime')!
   const list = document.querySelector('#lapHistory')!
-  let shown = 0
+  let shown = 0, displayedLanguage = language
   return (session:ReturnType<typeof lapSession>)=>{
     const time = formatTime(session.elapsed)
     if(current.textContent!==time) current.textContent = time
-    if(shown===session.number) return
+    if(shown===session.number && displayedLanguage===language) return
+    displayedLanguage = language
     shown = session.number
-    title.textContent = 'Vuelta '+shown
+    title.textContent = t('Vuelta {number}',{number:shown})
     list.replaceChildren(...session.times.map(lap=>{
       const row = document.createElement('li')
       const label = document.createElement('span')
-      label.textContent = 'V'+lap.number
+      label.textContent = t('V{number}',{number:lap.number})
       if(lap===session.best) {
         row.className = 'best'
-        label.textContent += ' · Mejor'
+        label.textContent += ' · '+t('Mejor')
       }
       row.append(label,formatTime(lap.ms))
       return row

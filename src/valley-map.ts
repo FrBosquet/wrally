@@ -1,3 +1,4 @@
+import { onLanguageChange, t } from './i18n.ts'
 import type { Network } from './road-network.ts'
 import type { ValleyStage } from './valley-stage.ts'
 import type { Car } from './simulation.ts'
@@ -10,7 +11,9 @@ export function valleyMap(network:Network,active:ReadonlyMap<number,unknown>) {
   panel.width = 400
   panel.height = 504
   panel.id = 'valleyMap'
-  panel.setAttribute('aria-label','Valle: posición y zonas cargadas')
+  const label = ()=>panel.setAttribute('aria-label',t('Valle: posición y zonas cargadas'))
+  label()
+  onLanguageChange(label)
   document.body.append(panel)
   const ctx = panel.getContext('2d')!
   ctx.scale(2,2)
@@ -97,11 +100,11 @@ export function valleyMap(network:Network,active:ReadonlyMap<number,unknown>) {
     ctx.fillStyle = '#fff9ed'
     const edge = network.edges.find(e=>car.index>=e.offset && car.index<e.offset+e.points.length)!
     const location = network.at(car.x,car.z,ground)
-    const name = location.yard && location.grass<1 ? location.yard.toUpperCase()+' · Tierra' : location.grass===1 ? 'Campo' : edge.id.toUpperCase()+' · '+(location.paved ? 'Asfalto' : 'Tierra')
+    const name = location.yard && location.grass<1 ? location.yard.toUpperCase()+' · '+t('Tierra') : location.grass===1 ? t('Campo') : edge.id.toUpperCase()+' · '+t(location.paved ? 'Asfalto' : 'Tierra')
     ctx.fillText(name,10,226)
     ctx.font = '10px Arial'
     ctx.fillStyle = '#bbbbaf'
-    ctx.fillText('X '+Math.round(car.x)+'   Z '+Math.round(car.z)+'   ·   B  Límites',10,242)
+    ctx.fillText('X '+Math.round(car.x)+'   Z '+Math.round(car.z)+'   ·   B  '+t('Límites'),10,242)
   }
   return {panel,draw}
 }

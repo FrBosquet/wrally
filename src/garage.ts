@@ -1,3 +1,4 @@
+import { language, t } from './i18n.ts'
 import './garage.css'
 import * as T from 'three'
 import { gearboxes, transmissions } from './transmissions.ts'
@@ -7,7 +8,7 @@ import { brands, familyOf, models, type CarModel, type Family } from './models.t
 import type { Finish, Paint } from './paint.ts'
 
 const element = (id:string)=>document.getElementById(id)!
-const rpm = (n:number)=>n.toLocaleString('es-ES').replace(/^(\d)(\d{3})$/,'$1.$2')+' rpm'
+const rpm = (n:number)=>n.toLocaleString(language,{useGrouping:true})+' rpm'
 const figures = new Map(models.map(model=>[model.engine,curve(model.engine)]))
 
 function emblem(src:string) {
@@ -45,7 +46,7 @@ function plot(engine:Engine) {
   }
   const chart = document.querySelector<SVGSVGElement>('#chart')!
   const caption = document.querySelector('figcaption')!
-  const title = 'Plena carga · RPM × 1000'
+  const title = t('Plena carga · RPM × 1000')
   caption.textContent = title
   chart.innerHTML = svg+'<path id="cursor" stroke="white" opacity=".55" stroke-dasharray="3 3"/>'
   const cursor = element('cursor')
@@ -66,7 +67,7 @@ function plot(engine:Engine) {
 
 const tyreNames = {road:'Neumáticos de asfalto',dirt:'Neumáticos de tierra',sport:'Neumáticos deportivos'}
 const finishNames:Record<Finish,string> = {solid:'Sólido',metallic:'Metalizado',matte:'Mate',carbon:'Carbono'}
-const kilos = (n:number)=>n.toLocaleString('es-ES').replace(/^(\d)(\d{3})$/,'$1.$2')+' kg'
+const kilos = (n:number)=>n.toLocaleString(language,{useGrouping:true})+' kg'
 
 // What the garage reads and changes in the settings.
 type Driver = {
@@ -127,9 +128,9 @@ export function createGarage(cars:Bodies,ground:T.Mesh<T.BufferGeometry,T.Materi
     brand = make
     dialog.classList.add('browsing')
     back.hidden = !make
-    element('catalogMake').textContent = make?.name ?? 'Garaje'
-    element('catalogTitle').textContent = make ? 'Modelo' : 'Marca'
-    element('currentCar').textContent = 'Selección · '+active.name
+    element('catalogMake').textContent = make?.name ?? t('Garaje')
+    element('catalogTitle').textContent = t(make ? 'Modelo' : 'Marca')
+    element('currentCar').textContent = t('Selección · {car}',{car:active.name})
     cards.replaceChildren()
     function card(name:string,detail:string,art:HTMLElement,selected:boolean,choose:()=>void) {
       const button = document.createElement('button')
@@ -144,7 +145,7 @@ export function createGarage(cars:Bodies,ground:T.Mesh<T.BufferGeometry,T.Materi
     const current = familyOf(active)
     if(!make) {
       for(const entry of brands) {
-        card(entry.name,entry.country,emblem(entry.logo),entry.cars.some(car=>car===current),()=>browse(entry))
+        card(entry.name,t(entry.country),emblem(entry.logo),entry.cars.some(car=>car===current),()=>browse(entry))
       }
     } else for(const family of make.cars) {
       const image = displays.find(d=>d.family===family)!.image
@@ -182,33 +183,33 @@ export function createGarage(cars:Bodies,ground:T.Mesh<T.BufferGeometry,T.Materi
       const button = document.createElement('button')
       button.className = paint.finish
       button.style.setProperty('--paint',paint.color)
-      button.title = paint.name+' · '+finishNames[paint.finish]
+      button.title = paint.name+' · '+t(finishNames[paint.finish])
       button.setAttribute('aria-label',button.title)
       button.onclick = ()=>{ if(paint!==driver.paintFor(active)) driver.choosePaint(paint) }
       return button
     }))
   }
-  function select(model:CarModel) {
-    if(active?.engine!==model.engine) plot(model.engine)
+  function select(model:CarModel,refreshLanguage=false) {
+    if(refreshLanguage || active?.engine!==model.engine) plot(model.engine)
     const family = familyOf(model)
     if(!active || familyOf(active)!==family) versions(family)
     // A purchase adds a paint to the model on show.
     const paints = driver.paintsFor(model)
-    if(active!==model || swatches.childElementCount!==paints.length) range(model)
+    if(refreshLanguage || active!==model || swatches.childElementCount!==paints.length) range(model)
     active = model
     family.versions.forEach((version,i)=>choices.children[i].setAttribute('aria-pressed',String(model===version)))
     const paint = driver.paintFor(model)
     paints.forEach((entry,i)=>swatches.children[i].setAttribute('aria-pressed',String(entry===paint)))
     element('paintName').textContent = paint.name
-    element('paintFinish').textContent = finishNames[paint.finish]
+    element('paintFinish').textContent = t(finishNames[paint.finish])
     const make = brands.find(entry=>entry.cars.some(car=>car===family))!
     element('modelMake').textContent = make.name+' · '+family.year
-    element('modelEngine').textContent = `${model.engine.name} · ${model.engine.cylinders} cilindros`
-    element('modelChassis').textContent = `${kilos(model.chassis.mass)} · ${tyreNames[model.tyres]}`
-    element('modelDrive').textContent = transmissions[model.drive ?? 'rwd'].name
-    element('modelGearbox').textContent = `${gearboxes[model.gearbox]} de ${model.gears?.length ?? 5} marchas`
-      +(model.gearbox==='sequential' && !model.handbrake ? ' · Sin freno de mano en marcha' : '')
-    element('modelDescription').textContent = model.description
+    element('modelEngine').textContent = model.engine.name+' · '+t('{count} cilindros',{count:model.engine.cylinders})
+    element('modelChassis').textContent = `${kilos(model.chassis.mass)} · ${t(tyreNames[model.tyres])}`
+    element('modelDrive').textContent = t(transmissions[model.drive ?? 'rwd'].name)
+    element('modelGearbox').textContent = t('{gearbox} de {count} marchas',{gearbox:t(gearboxes[model.gearbox]).toLowerCase(),count:model.gears?.length ?? 5})
+      +(model.gearbox==='sequential' && !model.handbrake ? ' · '+t('Sin freno de mano en marcha') : '')
+    element('modelDescription').textContent = t(model.description)
     element('modelName').textContent = model.name
     for(const display of displays) {
       display.car.visible = display.family===family
@@ -219,9 +220,14 @@ export function createGarage(cars:Bodies,ground:T.Mesh<T.BufferGeometry,T.Materi
   }
   // Closing from here goes straight back to the track. Escape leaves no return
   // value, which goes back to the pause menu.
+  let displayedLanguage = language
   function toggle() {
     if(dialog.open) dialog.close('track')
     else {
+      if(displayedLanguage!==language) {
+        select(active,true)
+        displayedLanguage = language
+      }
       angle = .34
       dialog.returnValue = ''
       browse()
