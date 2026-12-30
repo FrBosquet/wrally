@@ -1,5 +1,6 @@
 import { CubicBezierCurve3, CurvePath, LineCurve3, Vector3 } from 'three'
 import data from './valley-roads.json' with { type:'json' }
+import { cobblePatterns, isPaved, roadFringe, roadGrip, shoulderSurfaces, type RoadSurface, type ShoulderSurface, type CobblePattern } from './road-surfaces.ts'
 import { yardDistance, type Yard } from './yards.ts'
 
 // `via` holds the cubic Bézier control points between both nodes: two handles
@@ -18,6 +19,7 @@ export type BridgeDefinition = {from:number,to:number,material:string,left:boole
 export type Definition = {
   nodes:Record<string,number[]>
   roads:{id:string,from:string,to:string,width:number,surface:string,via:number[][],heights?:(number|null)[],
+    shoulder?:string, pattern?:string,
     bridges?:BridgeDefinition[],tunnels?:TunnelDefinition[]}[]
   yards?:Yard[]
 }
@@ -29,9 +31,11 @@ export function createNetwork({nodes,roads,yards=[]}:Definition=data) {
   const road:Point[] = [], headings:number[] = []
   const links = new Map<string,string[]>()
   const ids = new Set<string>()
-  const edges = roads.map(({id,from,to,width,surface,via,heights,bridges:drawn=[],tunnels:bored=[]})=>{
+  const edges = roads.map(({id,from,to,width,surface,via,heights,shoulder,pattern,bridges:drawn=[],tunnels:bored=[]})=>{
     if(ids.has(id) || !nodes[from] || !nodes[to] || from===to || !(width>0 && width<=16)
-      || !['gravel','asphalt'].includes(surface)) throw Error('Invalid road: '+id)
+      || !Object.hasOwn(roadGrip,surface)
+      || (shoulder!==undefined && !shoulderSurfaces.includes(shoulder as ShoulderSurface))
+      || (pattern!==undefined && !cobblePatterns.includes(pattern as CobblePattern))) throw Error('Invalid road: '+id)
     ids.add(id)
     for(const node of [from,to]) {
       if(!links.has(node)) links.set(node,[])
@@ -76,7 +80,8 @@ export function createNetwork({nodes,roads,yards=[]}:Definition=data) {
       if(!finish || !(a>=0 && b>a && b<points.length)) throw Error('Invalid tunnel: '+id)
       return {finish,a,b}
     })
-    return {id,from,to,width,paved:surface==='asphalt',length,points,offset,rise,bridges,tunnels}
+    return {id,from,to,width,surface:surface as RoadSurface,paved:isPaved(surface as RoadSurface),
+      shoulder:(shoulder ?? 'dirt') as ShoulderSurface,pattern:(pattern ?? 'staggered') as CobblePattern,length,points,offset,rise,bridges,tunnels}
   })
   // Each segment belongs to every search bin touched by its verge and clearance.
   // Never connect the last sample of one edge to the first of the next.
@@ -111,17 +116,30 @@ export function createNetwork({nodes,roads,yards=[]}:Definition=data) {
   // `road` is the clearance to the nearest road alone.
   // On the ground, the roads that pass overhead on a bridge do not count.
   function at(x:number,z:number,ground = false) {
-    let asphalt = Infinity, dirt = Infinity
+    let asphalt = Infinity, sealed = Infinity, dirt = Infinity
+    let asphaltEdge:typeof edges[number]|undefined, sealedEdge:typeof edges[number]|undefined
+    let looseEdge:typeof edges[number]|undefined
     const list = bins.get(bucket(x,z))
     if(list) for(const {a,dx,dz,inv,edge,raised} of list) {
       if(raised && ground) continue
       const u = x-a.x, v = z-a.z
       const t = Math.max(0,Math.min(1,(u*dx+v*dz)*inv))
       const distance = Math.sqrt((u-t*dx)**2+(v-t*dz)**2)-edge.width/2
-      if(edge.paved) asphalt = Math.min(asphalt,distance)
-      else dirt = Math.min(dirt,distance)
+      if(edge.surface==='asphalt' && distance<asphalt) {
+        asphalt = distance
+        asphaltEdge = edge
+      }
+      if(edge.paved && edge.surface!=='asphalt' && distance<sealed) {
+        sealed = distance
+        sealedEdge = edge
+      }
+      if(!edge.paved && distance<dirt) {
+        dirt = distance
+        looseEdge = edge
+      }
     }
-    const road = Math.min(asphalt,dirt)
+    const pavement = Math.min(asphalt,sealed), loose = dirt
+    const road = Math.min(pavement,loose)
     let yard:string|undefined
     const nearby = yardBins.get(bucket(x,z))
     if(nearby) for(const entry of nearby) {
@@ -129,8 +147,15 @@ export function createNetwork({nodes,roads,yards=[]}:Definition=data) {
       if(distance<1 && road>0) yard = entry.building
       dirt = Math.min(dirt,distance)
     }
-    const clearance = Math.min(asphalt,dirt)
-    return {clearance,asphalt,grass:Math.max(0,Math.min(1,clearance/.5)),paved:asphalt<=0 || asphalt<dirt,road,yard}
+    const clearance = Math.min(pavement,dirt)
+    const paved = pavement<=0 || pavement<dirt
+    const edge = paved ? (asphalt<=0 || asphalt<sealed ? asphaltEdge : sealedEdge) : looseEdge
+    const onYard = clearance<road
+    const surface = onYard ? 'dirt'
+      : edge && road>0 && road<roadFringe && edge.paved ? edge.shoulder
+      : edge?.surface ?? 'dirt'
+    return {clearance,asphalt,grass:Math.max(0,Math.min(1,clearance/(onYard ? .5 : roadFringe))),
+      paved,surface,road,yard,sealed,loose,sealedEdge,looseEdge}
   }
   return {edges,links,yards,road,at,heading:(i:number)=>headings[i],sample:(i:number)=>road[i]}
 }

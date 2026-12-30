@@ -242,13 +242,44 @@ const dust = `
     float dusty = (1.-smoothstep(.1,.62,side+.55*patches(q*.8)+.35*patches(q*3.1)))*lane.w;
     return mix(step(.05+.9*speck(floor(p/g.size)+4.5),dusty),dusty,1.-g.fine);
   }`
-const asphalt = `
+const potholes = `
+  float pothole(vec2 p) {
+    vec2 cell = floor(p/2.5);
+    float seed = speck(cell+17.1);
+    vec2 centre = .3+.4*vec2(speck(cell+8.1),speck(cell+29.7));
+    vec2 d = (fract(p/2.5)-centre)*vec2(1.,1.5);
+    float edge = length(d)+.045*patches(p*12.);
+    return step(.945,seed)*(1.-smoothstep(.055,.122,edge));
+  }`
+const asphalt = potholes+`
+  varying vec3 vJunctionDust;
+  vec3 trackedDust(vec2 p,Grid g,vec3 colour) {
+    float cover = vJunctionDust.x;
+    float gravel = clamp(vJunctionDust.y/max(.01,cover),0.,1.);
+    vec2 q = g.place;
+    float clumps = patches(q*1.35)+.55*patches(q*3.8);
+    float grains = patches(q*9.5+7.);
+    // The ruts bias where material builds up. Dust also settles between them
+    // and drifts sideways, especially close to the loose surface.
+    float across = vJunctionDust.z+.37*patches(p*.85)+.21*patches(p*2.7+3.);
+    float fromTyre = abs(abs(across)-.8);
+    float width = mix(.20,.49,smoothstep(.15,.95,cover))*(1.+.45*clumps);
+    width = max(width,.7*fwidth(across));
+    float track = exp(-pow(fromTyre/width,2.));
+    float haze = smoothstep(.10,.82,cover+.52*clumps+.23*grains);
+    float settled = smoothstep(.08,.84,cover+.46*clumps+.29*grains);
+    float stain = cover*(.35*haze+.65*track*settled);
+    vec3 dustTint = mix(vec3(.29,.194,.103),vec3(.25,.222,.172),gravel);
+    vec3 dustyAsphalt = colour*vec3(1.11,1.02,.91)+dustTint*.61;
+    vec2 grit = pebble(p,g,stain*(.17+.38*gravel));
+    return mix(mix(colour,dustyAsphalt,stain),dustTint*grit.y,grit.x*.75);
+  }
   vec3 surface(vec2 p,Grid g,vec4 lane,vec3 tint) {
     vec2 q = g.place;
     float off = abs(lane.x), side = lane.z-off, on = lane.w;
     float large = patches(q*.07)+.6*patches(q*.31+3.);
     // Tyres polish two tracks in each direction, and oil darkens the middle.
-    float near = off-.5*lane.z, track = on*exp(-pow((abs(near)-.78)/.34,2.)), oil = on*exp(-pow(near/.3,2.));
+    float near = off-.5*lane.z, track = on*exp(-pow(abs(abs(near)-.78)/.34,2.)), oil = on*exp(-pow(abs(near)/.3,2.));
     float tone = .86+grain(p,g,vec3(.17,.12,.09)*(1.-.45*track))+.12*large+.09*track-.1*oil*(.6+patches(q*.5));
     // Pale and dark chips in the tar.
     float chip = speck(floor(p/${speck})+31.5);
@@ -264,11 +295,15 @@ const asphalt = `
       if(out_<0. && side>.25) colour = tint*(.74+.6*(tone-.86));
       if(abs(out_)<.55*max(g.size,${(1.5*speck).toFixed(4)}) && side>.25) colour = mix(colour,tint*.42,.85*g.fine+.15);
     }
+    // Skids follow the tyre paths for a few metres at a time.
+    float skid = smoothstep(.20,.43,patches(vec2(lane.x*1.1,lane.y*.23)+19.));
+    colour *= 1.-.33*track*skid;
+    colour *= 1.-.55*pothole(p)*g.fine;
     // Cracks wander where the road is older.
     float crack = abs(patches(q*.62+11.)+.42*patches(q*1.9)+.2*patches(q*5.1));
     float old = smoothstep(.02,.22,patches(q*.052+21.)+.12*patches(q*.4));
     if(crack<.017*old) colour = mix(colour,tint*.38,.8*g.fine);
-    return mix(colour,vec3(.42,.33,.22)*tone,.6*dust(p,g,lane,0.));
+    return trackedDust(p,g,mix(colour,vec3(.42,.33,.22)*tone,.6*dust(p,g,lane,0.)));
   }`
 // The white lines wear off in squares, more in some stretches, and the tar shows through.
 const markings = `
@@ -281,13 +316,20 @@ const markings = `
     // it still shows the way through a bend.
     return mix(colour,vec3(.42,.33,.22)*tone,.8*dust(p,g,lane,.12));
   }`
-const dirt = `
+const ruts = `
+  float ruts(vec2 p,vec4 lane) {
+    float sway = .22*patches(vec2(lane.y*.09,lane.z));
+    float off = abs(lane.x-sway);
+    float rut = exp(-pow(abs(off-.8+.1*patches(p*.7))/.3,2.));
+    return lane.w*rut;
+  }`
+const dirt = ruts+`
   vec3 surface(vec2 p,Grid g,vec4 lane,vec3 tint) {
     vec2 q = g.place;
     float on = lane.w, sway = .22*patches(vec2(lane.y*.09,lane.z)), off = abs(lane.x-sway);
     float side = lane.z-abs(lane.x);
     // Wheels press two ruts and push the stones to the crown and to the edges.
-    float rut = on*exp(-pow((off-.8+.1*patches(q*.7))/.3,2.));
+    float rut = ruts(q,lane);
     float crown = on*(1.-smoothstep(.28,.6,off)), loose = mix(.6,clamp(crown+smoothstep(1.3,2.,off),0.,1.),on);
     float damp = smoothstep(.1,.42,patches(q*.11+7.)+.5*patches(q*.45));
     float sandy = smoothstep(.12,.45,patches(q*.17+40.)+.45*patches(q*.8+2.));
@@ -300,23 +342,87 @@ const dirt = `
     // Grass holds on along the crown, in places.
     float green = crown*smoothstep(.02,.3,patches(q*.13+60.)+.5*patches(q*.9+8.));
     if(speck(floor(p/g.size)+12.5)<.75*green) colour = mix(colour,vec3(.27,.255,.11)*(.8+.7*(tone-.6)),.85);
-    vec2 stone = pebble(p,g,.05+.4*loose+.12*smoothstep(.8,0.,side));
+    vec2 stone = pebble(p,g,.05+.4*loose+.12*(1.-smoothstep(0.,.8,side)));
     return mix(colour,mix(tint,vec3(.36,.32,.27),.45)*stone.y,stone.x);
   }`
 
-const surfaces = {asphalt:dust+asphalt,dirt,markings:dust+markings}
-export function roadMaterial(kind:keyof typeof surfaces,color:number) {
-  const material = new T.MeshLambertMaterial({color})
+const gravel = ruts+`
+  vec3 surface(vec2 p,Grid g,vec4 lane,vec3 tint) {
+    float rut = ruts(p,lane);
+    float tone = .88+grain(p,g,vec3(.38,.28,.18))+.18*patches(p*.6)-.12*rut;
+    vec2 stone = pebble(p,g,.73-.36*rut);
+    return mix(tint*tone,tint*stone.y,stone.x);
+  }`
+const concrete = `
+  float joint(vec4 lane) {
+    return lane.w*(1.-smoothstep(.012,.036,abs(fract(lane.y/4.+.5)-.5)*4.));
+  }
+  vec3 surface(vec2 p,Grid g,vec4 lane,vec3 tint) {
+    float panel = mix(.5,speck(vec2(floor(lane.y/4.),8.7)),lane.w);
+    float tone = .86+.16*panel+grain(p,g,vec3(.14,.08,.04))+.23*patches(p*.5);
+    return tint*tone*(1.-.65*joint(lane)*g.fine);
+  }`
+function cobbles(staggered:boolean) {
+  return `
+    vec2 sett(vec2 p) {
+      vec2 at = p/vec2(${staggered ? '.29,.17' : '.22,.22'});
+      at.x += ${staggered ? '.5*mod(floor(at.y),2.)' : '0.'};
+      return at;
+    }
+    float crownOf(vec2 at) {
+      vec2 from = abs(fract(at)-.5);
+      float distance = max(from.x,from.y)+.3*min(from.x,from.y)*min(from.x,from.y);
+      return 1.-smoothstep(.31,.50,distance);
+    }
+    float settDetail(vec2 at) {
+      return 1.-smoothstep(.18,.57,length(fwidth(at)));
+    }
+    vec3 surface(vec2 p,Grid g,vec4 lane,vec3 tint) {
+      vec2 at = sett(p);
+      float detail = settDetail(at);
+      float stone = .72+.48*speck(floor(at)+23.1)+grain(p,g,vec3(.15,.09,.04));
+      return tint*mix(.83,mix(.32,stone,crownOf(at)),detail);
+    }`
+}
+const surfaces = {asphalt:dust+asphalt,dirt,gravel,concrete,cobblestone:cobbles(true),square:cobbles(false),
+  markings:dust+markings}
+const relief = {
+  asphalt:'.004*patches(vPlace*20.)-.035*pothole(vPlace)',
+  dirt:'.009*patches(vPlace*14.)-.034*ruts(vPlace,vLane)',
+  gravel:'.018*patches(vPlace*20.)-.016*ruts(vPlace,vLane)',
+  concrete:'.003*patches(vPlace*19.)-.013*joint(vLane)',
+  cobblestone:'.023*crownOf(sett(vPlace))',
+  square:'.023*crownOf(sett(vPlace))',
+  markings:'0.'
+}
+export function roadMaterial(kind:keyof typeof surfaces,color:number,fade = false) {
+  const material = new T.MeshLambertMaterial({color,transparent:fade,depthWrite:!fade})
   material.onBeforeCompile = shader=>{
-    paint(shader,'varying vec4 vLane;'+surfaces[kind],'diffuseColor.rgb = surface(vPlace,g,vLane,diffuseColor.rgb);')
+    paint(shader,'varying vec4 vLane;'+(fade ? 'varying float vEdgeFade;' : '')+surfaces[kind],
+      `diffuseColor.rgb = surface(vPlace,g,vLane,diffuseColor.rgb);
+        ${fade ? `float edge = vEdgeFade+(patches(vPlace*2.7)+.5*patches(vPlace*10.))*sin(PI*vEdgeFade)*.75;
+          diffuseColor.a *= 1.-smoothstep(.02,.99,edge);` : ''}`)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>',`#include <common>
         attribute vec4 lane;
-        varying vec4 vLane;`)
+        varying vec4 vLane;
+        ${fade ? 'attribute float edgeFade; varying float vEdgeFade;' : ''}
+        ${kind==='asphalt' ? 'attribute vec3 junctionDust; varying vec3 vJunctionDust;' : ''}`)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
-        vLane = lane;`)
+        vLane = lane;
+        ${fade ? 'vEdgeFade = edgeFade;' : ''}
+        ${kind==='asphalt' ? 'vJunctionDust = junctionDust;' : ''}`)
+    if(kind!=='markings') shader.fragmentShader = shader.fragmentShader
+      .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+        float reliefHeight = ${relief[kind]};
+        vec3 roadX = dFdx(-vViewPosition), roadY = dFdy(-vViewPosition);
+        vec3 roadR = cross(roadY,normal), roadS = cross(normal,roadX);
+        float roadDet = dot(roadX,roadR);
+        vec3 roadGradient = sign(roadDet)*(dFdx(reliefHeight)*roadR+dFdy(reliefHeight)*roadS);
+        normal = normalize(max(abs(roadDet),1e-8)*normal-g.fine*roadGradient
+          ${kind==='cobblestone' || kind==='square' ? '*settDetail(sett(vPlace))' : ''});`)
   }
-  material.customProgramCacheKey = ()=>'road '+kind
+  material.customProgramCacheKey = ()=>'road '+kind+(fade ? ' verge' : '')
   return material
 }
 
