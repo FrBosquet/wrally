@@ -52,10 +52,10 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets(),
   const inviting = new Set(network?.yards.map(yard=>yard.building))
   const simulation = createSimulation({
     road:network?.road ?? road, sample:network?.sample ?? sample, heading:network?.heading ?? heading,
-    roadAt:network && ((x,z)=>network.at(x,z,true)),footing,water:network && land.water,flow:network && land.rivers.flow,
+    roadAt:network && ((x,z)=>network.at(x,z,true)),footing,water:network && land.water,flow:network && land.flow,
     raised:network?.edges.some(e=>e.bridges.length || e.tunnels.length)
       ? network.edges.flatMap(e=>e.points.map((_,i)=>[...e.bridges,...e.tunnels].some(s=>i>=s.a && i<=s.b))) : undefined,
-    bare:(x,z)=>land.works.touches(x,z,-lip) || (land.rivers.mud(x,z,height(x,z))?.bare ?? -1)>0,halfWidth,shoulder,grade:height,groundHeight:height,drivingHeight:height,
+    bare:(x,z)=>land.works.touches(x,z,-lip) || land.barren(x,z) || (land.rivers.mud(x,z,height(x,z))?.bare ?? -1)>0,halfWidth,shoulder,grade:height,groundHeight:height,drivingHeight:height,
     freeRoam,recoveryDistance:freeRoam ? Infinity : 18,resolve(car,contact) {
       land.resolve(car,contact)
       stage?.resolve(car,contact)
@@ -103,7 +103,7 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets(),
   const start = simulation.start()
   return {
     simulation, probe:new T.Vector3(start.x,start.y+1.5,start.z), coastRecords:false,
-    stage,focus:assets.focus,roof:land.bridges.roof,bore:land.tunnels.bore,depth:land.tunnels.depth,setTuftDensity:land.forest.setTuftDensity,
+    stage,focus:assets.focus,roof:land.bridges.roof,bore:land.tunnels.bore,depth:land.tunnels.depth,breakers:land.breakers,setTuftDensity:land.forest.setTuftDensity,
     place:stage && (car=>placeAt(car,stage,network)),
     point(ray) {
       const standing = buildings.flatMap(b=>b.mesh?.parent?.parent===scene ? b.mesh : [])
@@ -120,7 +120,7 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets(),
     effects(contact,car,elapsed,ground) {
       needles.hit(contact,car)
       needles.update(elapsed,ground)
-      land.flow(elapsed)
+      land.ripple(elapsed)
     },
     draw(car,_eye,_alpha,driving) {
       drawStage?.(car,driving ? placeAt(car,stage!,network!) : undefined,note)

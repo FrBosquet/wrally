@@ -163,7 +163,11 @@ function outline(net:Network,node:string) {
 // Split mixed triangles on the asphalt boundary used by the tyre queries.
 function junction(net:Network,node:string,b:Batches) {
   const {centre,rim} = outline(net,node)
-  function point(p:Point) { return {...p,d:net.at(p.x,p.z).asphalt} }
+  // A point next to the boundary is on it, or it would leave a triangle without area.
+  function point(p:Point) {
+    const d = net.at(p.x,p.z).asphalt
+    return {...p,d:Math.abs(d)<.002 ? 0 : d}
+  }
   type Vertex = ReturnType<typeof point>
   function triangle(a:Vertex,c:Vertex,d:Vertex) {
     const vertices = [a,c,d]

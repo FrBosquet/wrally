@@ -1,5 +1,5 @@
 import type { Network } from './road-network.ts'
-import { covers, damp, type Lake } from './water.ts'
+import { covers, damp, isSea, type Lake } from './water.ts'
 
 type Height = (x:number,z:number)=>number
 
@@ -10,6 +10,8 @@ export type River = {name:string,width:number,depth:number,points:number[][],hei
 
 // Wheels cross a ford at speed. This is its depth in the middle.
 export const fordDepth = .3
+// Where it comes out into the sea it spreads over the sand, and digs no pool there.
+const mouthDepth = .6
 // Rise per metre of the banks, gentle enough to drive out, and more so at a ford.
 const bankSlope = .5, fordSlope = .16
 // Where the ground is too low, a rim this high keeps the water in.
@@ -69,6 +71,7 @@ export function createRivers(rivers:readonly River[],terrain:Height,network?:Net
         let out = 12
         while(out>0 && covers(lake,p.x,p.z,out-1)) out--
         p.level = mix(lake.level,p.level,ease((out-2)/10))
+        if(isSea(lake)) p.depth = mix(Math.min(p.depth,mouthDepth),p.depth,out/12)
       }
       // Water never climbs, whatever the handles of the curve do.
       level = p.level = Math.min(level,p.level)
@@ -194,10 +197,19 @@ export function createRivers(rivers:readonly River[],terrain:Height,network?:Net
     const {sample:{dx,dz,speed},half,d} = near, v = speed*(1-.5*(d/half)**2)*still(x,z)
     return {x:v*dx,z:v*dz}
   }
+  // How much a point of the sea still looks like the river that runs into it: all of it
+  // between the banks, and less and less as the open water gets deeper.
+  function mouth(x:number,z:number,level:number) {
+    const near = at(x,z,6)
+    if(!near) return
+    const {sample:p,d,out} = near, share = (1-ease((level-terrain(x,z))/.7))*(1-ease((out-1)/5))
+    return {time:p.time+((x-p.x)*p.dx+(z-p.z)*p.dz)/p.speed,d,share}
+  }
   // The current dies away where the river enters a lake: 1 outside, 0 within.
-  function still(x:number,z:number) {
+  // To the eye it goes on into the sea.
+  function still(x:number,z:number,seen = false) {
     let out = 1
-    for(const lake of lakes) if(covers(lake,x,z,8)) {
+    for(const lake of lakes) if(!(seen && isSea(lake)) && covers(lake,x,z,8)) {
       let d = 0
       while(d<8 && !covers(lake,x,z,d)) d++
       out = Math.min(out,d/8)
@@ -211,6 +223,6 @@ export function createRivers(rivers:readonly River[],terrain:Height,network?:Net
     return near && {bare:Math.min(near.level+muddy-y,.5*(3.5-near.out)),wet:Math.min(near.out<1.5 ? 9 : -.5,near.level+damp-y)}
   }
   const near = (x:number,z:number,margin:number)=>!!at(x,z,margin)
-  return {courses,at,height,level,flow,still,mud,near}
+  return {courses,at,height,level,flow,still,mouth,mud,near}
 }
 export type Rivers = ReturnType<typeof createRivers>

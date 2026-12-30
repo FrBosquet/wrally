@@ -6,6 +6,7 @@ import { createNetwork } from '../src/road-network.ts'
 import { buildGraph, checkBridges, checkClimbs, checkRivers, checkRoads, checkSlopes, checkSpans, checkStage, checkTunnels, checkWater, checkYards } from './valley-roads.ts'
 import { packRelief, readRelief } from '../src/valley-relief.ts'
 import { createRivers } from '../src/river.ts'
+import { isSea } from '../src/water.ts'
 import { rooms } from '../src/rooms/index.ts'
 
 const mac = '/Applications/Blender.app/Contents/MacOS/Blender'
@@ -59,9 +60,10 @@ try {
   writeFileSync('src/valley-water.json','{\n  "lakes": [\n'+lines(lakes.map(lake=>JSON.stringify(lake)))
     +'\n  ],\n  "rivers": [\n'+lines(rivers.map(river=>JSON.stringify(river)))+'\n  ]\n}\n')
   const spans = net.edges.reduce((sum,e)=>sum+e.bridges.length,0), bores = net.edges.reduce((sum,e)=>sum+e.tunnels.length,0)
+  const ponds = lakes.filter(lake=>!isSea(lake)).length
   const metres = net.edges.reduce((sum,e)=>sum+e.length,0)
   console.log(houses.length+' edificios, '+forests.length+' bosques, '+net.edges.length+' carreteras, '
-    +net.links.size+' cruces y finales, '+net.yards.length+' aparcamientos, '+(spans===1 ? '1 puente, ' : spans+' puentes, ')+(bores===1 ? '1 túnel, ' : bores+' túneles, ')+(lakes.length===1 ? '1 lago, ' : lakes.length+' lagos, ')+(rivers.length===1 ? '1 río, ' : rivers.length+' ríos, ')+(metres/1000).toFixed(1)+' km, relieve de '+Math.round(heights.reduce((a,b)=>Math.min(a,b)))+' a '+Math.round(heights.reduce((a,b)=>Math.max(a,b)))+' m')
+    +net.links.size+' cruces y finales, '+net.yards.length+' aparcamientos, '+(spans===1 ? '1 puente, ' : spans+' puentes, ')+(bores===1 ? '1 túnel, ' : bores+' túneles, ')+(ponds===1 ? '1 lago, ' : ponds+' lagos, ')+(ponds<lakes.length ? 'mar, ' : '')+(rivers.length===1 ? '1 río, ' : rivers.length+' ríos, ')+(metres/1000).toFixed(1)+' km, relieve de '+Math.round(heights.reduce((a,b)=>Math.min(a,b)))+' a '+Math.round(heights.reduce((a,b)=>Math.max(a,b)))+' m')
 } finally {
   rmSync(temp,{recursive:true,force:true})
 }

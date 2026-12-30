@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { speck } from './surfaces.ts'
 import { noise, sink } from './valley-ground.ts'
-import { damp, type Lake } from './water.ts'
+import { covers, damp, inland, isSea, sheer, strand, type Lake } from './water.ts'
+import { breakers, earshot, period, ragged } from './breakers.ts'
+import { seaSheet } from './sea-sheet.ts'
 import type { Course, Rivers } from './river.ts'
 import type { Foot } from './bridges.ts'
 
@@ -9,10 +11,21 @@ type Height = (x:number,z:number)=>number
 const shallow = new T.Color(0x1fe0d0), deep = new T.Color(0x046070), glint = new T.Color(0xa5fff0)
 const foam = new T.Color(0xffffff)
 const mud = new T.Color(0x70492c)
+const sand = new T.Color(0xe6cb9c), soaking = new T.Color(0xa9804f), cliff = new T.Color(0xaa9d88)
 const cell = 1.5 // metres between the depths of the mesh
 // Waves break along the shore every `period` seconds and `gap` metres apart. They
 // show from `reach` metres out and run `run` metres up the bank.
-const period = '3.2', gap = '2.6', reach = '7.', run = '.7'
+const calm = {period:'3.2',gap:'2.6',reach:'7.',run:'.7',ragged:'1.1*patches(place*.09)+.4*patches(place*.31)'}
+// Those of the sea come from further out as ridges in the water, and wash the beach.
+const rough = {period:period.toFixed(1),gap:'11.',reach:'46.',run:'3.2',ragged}
+const float = (value:number)=>value.toFixed(2)
+// How high a ridge stands, from its distance to the shore and how far behind the crest.
+const ridge = `
+  float ridge(vec2 place,float shore,float time) {
+    float beat = time/${rough.period}+${rough.ragged};
+    float crest = .5+.5*cos(6.28318*(beat+shore/${rough.gap}));
+    return .62*crest*crest*crest*smoothstep(1.,11.,shore)*(1.-smoothstep(16.,${rough.reach},shore));
+  }`
 
 // Only the squares with water in them, a flat sheet that the ground cuts at the shore.
 function sheet(lake:Lake,height:Height) {
@@ -61,7 +74,7 @@ function ribbon({samples}:Course,rivers:Rivers,height:Height) {
       positions.push(x-first.x,level-first.level,z-first.z)
       depths.push(near ? level-height(x,z) : -1)
       // Lakes have zero for the seconds, so keep these above it.
-      stream.push(p.time+60,d,run*rivers.still(x,z),Math.min(1,9*slope+.35*p.ford))
+      stream.push(p.time+60,d,run*rivers.still(x,z,true),Math.min(1,9*slope+.35*p.ford))
     }
   })
   for(let j=0;j<down;j++) for(let i=0;i<across;i++) {
@@ -107,10 +120,11 @@ function shoreline(positions:number[],depths:number[],across:number,down:number)
 // Turquoise that darkens with the depth, in the same hard squares as the ground.
 // The bed shows through near the shore, where small waves roll in and break in white.
 // A river is the same water with streaks that run along it, and no waves.
-function surface(time:{value:number},lakes:readonly Lake[],feet:ReturnType<typeof standing>) {
+function surface(time:{value:number},lakes:readonly Lake[],feet:ReturnType<typeof standing>,sea = false) {
+  const {period,gap,reach,run,ragged} = sea ? rough : calm
   const count = Math.max(1,lakes.length)
   const {places,sizes} = rectangles(lakes)
-  const material = new T.MeshLambertMaterial({transparent:true,depthWrite:false})
+  const material = new T.MeshLambertMaterial({transparent:true,depthWrite:false,flatShading:sea})
   material.onBeforeCompile = shader=>{
     Object.assign(shader.uniforms,{time,lakePlaces:{value:places},lakeSizes:{value:sizes},footPlaces:{value:feet.places},footFlows:{value:feet.flows},shallow:{value:shallow},deep:{value:deep},glint:{value:glint},foam:{value:foam}})
     shader.vertexShader = shader.vertexShader
@@ -119,12 +133,14 @@ function surface(time:{value:number},lakes:readonly Lake[],feet:ReturnType<typeo
         attribute vec4 stream;
         varying float vDepth, vShore;
         varying vec4 vStream;
-        varying vec2 vPlace;`)
+        varying vec2 vPlace;
+        ${sea ? 'uniform float time;'+noise+ridge : ''}`)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
         vDepth = depth;
         vShore = shore;
         vStream = stream;
-        vPlace = (modelMatrix*vec4(position,1.)).xz;`)
+        vPlace = (modelMatrix*vec4(position,1.)).xz;
+        ${sea ? 'transformed.y += (1.-stream.z)*ridge(vPlace,shore,time);' : ''}`)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>',`#include <common>
         uniform float time;
@@ -138,8 +154,8 @@ function surface(time:{value:number},lakes:readonly Lake[],feet:ReturnType<typeo
         ${noise}
         ${inLake}`)
       .replace('#include <color_fragment>',`
-        // The sheet of a lake takes over from the river at the edge of its rectangle.
-        if(vStream.x>0.) for(int i=0;i<${count};i++) if(inLake(vPlace,i)) discard;
+        ${sea ? '' : `// The sheet of a lake takes over from the river at the edge of its rectangle.
+        if(vStream.x>0.) for(int i=0;i<${count};i++) if(inLake(vPlace,i)) discard;`}
         // Squares double in size with the distance, so that they stay hard instead
         // of shimmering once they are smaller than a pixel.
         vec2 px = dFdx(vPlace), py = dFdy(vPlace);
@@ -174,22 +190,26 @@ function surface(time:{value:number},lakes:readonly Lake[],feet:ReturnType<typeo
         }
         // A wave leaves ${reach} m out and reaches the shore, sooner in some places
         // than in others. Since is the time from its arrival, from 0 to 1.
-        float beat = time/${period}+1.1*patches(place*.09)+.4*patches(place*.31);
+        float beat = time/${period}+${ragged};
         float since = fract(beat);
         float behind = fract(beat+shore/${gap})*${gap};
         float near = (1.-smoothstep(1.,${reach},shore))*(1.-smoothstep(0.,.5,running));
         // Broken up far out, whole and wider where it breaks.
-        float crest = mix(.1,.42,near)*step(.35-.75*near,patches(place*.8+7.)+.5*grain);
+        ${sea ? `near = (1.-smoothstep(6.,34.,shore))*(1.-smoothstep(0.,.8,running));
+        // The white water behind a crest falls apart until the next one.
+        float spent = behind/${gap};
+        float crest = near>.05 && patches(place*.9+7.)+.55*patches(place*2.7)+.5*grain>.62-1.15*near+1.9*spent ? ${gap} : 0.;`
+        : `float crest = mix(.1,.42,near)*step(.35-.75*near,patches(place*.8+7.)+.5*grain);`}
         if(shore>0. && near>0. && behind+.16*grain<crest) {
           tone = mix(glint,foam,smoothstep(.25,.75,near));
           cover = mix(cover,.95,near);
         }
         // It runs up the shore and drains back, with foam along its edge.
-        float edge = ${run}*(1.-running)*(smoothstep(0.,.75,since)-smoothstep(.88,1.,since))+.12*patches(place*1.7);
+        float edge = ${run}*(1.-running)*(smoothstep(0.,.75,since)-smoothstep(.88,1.,since))+${sea ? '.5*(1.-running)*patches(place*.6)+' : ''}.12*patches(place*1.7);
         float past = shore-edge+.14*grain;
         if(past<0.) cover = 0.;
         // A river only leaves scraps of foam along its bank.
-        else if(running>.5 ? past<.22 && streak+grain>.1 : past<.14+.5*(1.-smoothstep(0.,.6,since))) {
+        else if(running>.5 ? past<.22 && streak+grain>.1 : past<${sea ? '.3+1.4*(1.-smoothstep(0.,.6,since))+.5*patches(place*1.3)' : '.14+.5*(1.-smoothstep(0.,.6,since))'}) {
           tone = foam;
           cover = .95;
         }
@@ -255,9 +275,10 @@ export function wetGround(material:T.MeshLambertMaterial,lakes:readonly Lake[],r
   if(!lakes.length && !river) return material
   const before = material.onBeforeCompile, count = Math.max(1,lakes.length)
   const {places,sizes} = rectangles(lakes)
+  const seas = lakes.map((lake,i)=>isSea(lake) ? i : -1).filter(i=>i>=0)
   material.onBeforeCompile = (shader,renderer)=>{
     before.call(material,shader,renderer)
-    Object.assign(shader.uniforms,{lakePlaces:{value:places},lakeSizes:{value:sizes},mud:{value:mud}})
+    Object.assign(shader.uniforms,{sand:{value:sand},soaking:{value:soaking},cliff:{value:cliff},lakePlaces:{value:places},lakeSizes:{value:sizes},mud:{value:mud}})
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>',`#include <common>
         varying vec3 vGround;
@@ -268,7 +289,7 @@ export function wetGround(material:T.MeshLambertMaterial,lakes:readonly Lake[],r
       .replace('#include <common>',`#include <common>
         uniform vec4 lakePlaces[${count}];
         uniform vec3 lakeSizes[${count}];
-        uniform vec3 mud;
+        uniform vec3 mud, sand, soaking, cliff;
         varying vec3 vGround;
         ${river ? 'varying float vSoaked;' : ''}
         ${known ? '' : noise}
@@ -285,24 +306,55 @@ export function wetGround(material:T.MeshLambertMaterial,lakes:readonly Lake[],r
           wet = mix(step(.04+.92*speck(plot+.5),wet),wet,blur);
           diffuseColor.rgb = mix(diffuseColor.rgb,mud*(.35+.75*sampledDiffuseColor.r),wet);
         }
+        ${seas.map(i=>beach(i,!river)).join('')}
         #include <alphamap_fragment>`)
   }
-  const key = 'wet '+count+river+before.toString()
+  const key = 'wet '+count+river+seas+before.toString()
   material.customProgramCacheKey = ()=>key
   return material
 }
+
+// Sand by the sea, wet where the waves reach, and bare rock in layers on the cliffs.
+// The slopes beside a road are never `rocky`: they stay of earth.
+const beach = (i:number,rocky:boolean)=>`{
+  vec2 d = vGround.xz-lakePlaces[${i}].xy;
+  vec2 q = abs(vec2(d.x*lakePlaces[${i}].z-d.y*lakePlaces[${i}].w,d.x*lakePlaces[${i}].w+d.y*lakePlaces[${i}].z))-lakeSizes[${i}].xy;
+  float away = max(q.x,q.y);
+  if(away<${float(inland)}) {
+    vec2 plot = floor(vGround.xz/${speck});
+    float blur = smoothstep(.35,1.,length(fwidth(vGround.xz))/${speck});
+    vec2 spot = mix((plot+.5)*${speck},vGround.xz,blur);
+    float up = vGround.y-lakeSizes[${i}].z, tone = sampledDiffuseColor.r;
+    float loose = .9*patches(spot*.13)+.7*patches(spot*.6+3.)+.4*patches(spot*2.1+8.);
+    float sandy = smoothstep(-.3,.3,${float(strand)}-up+loose);
+    sandy = mix(step(.04+.92*speck(plot+.5),sandy),sandy,blur);
+    // The slope of each face decides, so that the rock keeps its facets.
+    vec3 face = normalize(cross(dFdx(vGround),dFdy(vGround)));
+    float steep = sqrt(max(0.,1.-face.y*face.y))/max(.05,abs(face.y));
+    ${rocky ? `sandy *= 1.-smoothstep(${float(sheer-.2)},${float(sheer)},steep);` : ''}
+    vec3 ground = mix(sand,soaking,smoothstep(.34,.12,up+.12*patches(spot*.8)))*(.5+.6*tone);
+    diffuseColor.rgb = mix(diffuseColor.rgb,ground,sandy);
+    ${rocky ? `float bare = smoothstep(-.12,.12,steep-${float(sheer)}+.25*patches(spot*.5)+.15*patches(spot*2.2))*(1.-smoothstep(${float(inland-25)},${float(inland)},away));
+    bare = mix(step(.04+.92*speck(plot+.5),bare),bare,blur);
+    float layer = floor(1.3*vGround.y+1.2*patches(spot*.09));
+    vec3 rock = cliff*(.62+.42*speck(vec2(layer,3.))+.5*(tone-.8)-.16*step(.36,patches(vec2(spot.x+spot.y,.35*vGround.y)*1.1)))*mix(.55,1.,smoothstep(-.2,1.1,up+.5*patches(spot*.7)));
+    diffuseColor.rgb = mix(diffuseColor.rgb,rock,bare);` : ''}
+  }
+}`
 
 export function waterView(scene:T.Scene,lakes:readonly Lake[],height:Height,rivers?:Rivers,feet:readonly Foot[] = []) {
   const time = {value:0}
   let clock = 0
   const courses = rivers?.courses ?? []
   const material = lakes.length || courses.length ? surface(time,lakes,standing(feet,rivers)) : undefined
+  const open = lakes.some(isSea) ? surface(time,lakes,standing([]),true) : undefined
   const waters = [
     ...lakes.map(({name,x,z,level})=>({name,x,z,level})),
     ...courses.map(({river:{name},samples:[{x,z,level}]})=>({name,x,z,level}))]
   const sheets = waters.map(({name,x,z,level},k)=>{
-    const shape = k<lakes.length ? sheet(lakes[k],height) : ribbon(courses[k-lakes.length],rivers!,height)
-    const mesh = new T.Mesh(shape,material)
+    const sea = k<lakes.length && isSea(lakes[k])
+    const shape = sea ? seaSheet(lakes[k],height,rivers) : k<lakes.length ? sheet(lakes[k],height) : ribbon(courses[k-lakes.length],rivers!,height)
+    const mesh = new T.Mesh(shape,sea ? open : material)
     mesh.name = 'Water '+name
     mesh.position.set(x,level,z)
     mesh.receiveShadow = true
@@ -313,6 +365,11 @@ export function waterView(scene:T.Scene,lakes:readonly Lake[],height:Height,rive
   })
   return {
     sheets,
+    // The waves of the sea that can be heard from a point.
+    breakers(x:number,y:number,z:number) {
+      const k = lakes.findIndex(lake=>isSea(lake) && covers(lake,x,z,earshot))
+      return k<0 ? [] : breakers(sheets[k].geometry.userData.shore,x,z,y-lakes[k].level,time.value)
+    },
     // The squares change eight times a second, like a hand-drawn loop.
     update(elapsed:number) {
       clock += elapsed

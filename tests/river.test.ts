@@ -10,7 +10,8 @@ import { grade } from '../src/valley-relief.ts'
 import { mount } from '../src/valley.ts'
 import { createLand } from '../src/valley-land.ts'
 import { createTrails } from '../src/trails.ts'
-import { lakes, rivers, wading } from '../src/water.ts'
+import { isSea, lakes, rivers, wading } from '../src/water.ts'
+import { seaSheet } from '../src/sea-sheet.ts'
 
 // A plain that falls to the west in an empty corner of the valley, and a river
 // that runs straight down it, a metre and a half below the grass.
@@ -158,8 +159,24 @@ test('the water of the river is drawn over its bed, without broken points',()=>{
 test('the feet of the bridges stand where the river can break against them',()=>{
   const {rivers,bridges} = createLand(new Scene(),createNetwork())
   for(const id of ['barranco','pinar']) {
-    const feet = bridges.plans.filter(p=>p.bridge.edge.id===id).flatMap(p=>p.feet)
+    const feet = bridges.plans.filter(p=>p.bridge.edge.id.startsWith(id)).flatMap(p=>p.feet)
     assert.ok(feet.some(f=>(rivers.at(f.x,f.z,10)?.out ?? 10)<Math.min(f.along,f.across)),id)
     for(const f of feet) assert.ok(Math.abs(Math.hypot(f.dx,f.dz)-1)<1e-9 && f.along>0 && f.across>0)
   }
+})
+
+test('the river runs on into the sea without a break, and the waves take over from it',()=>{
+  const network = createNetwork(), made = createRivers(rivers,grade,network,lakes), sea = lakes.find(isSea)!
+  const edge = sea.x+sea.size[0]/2, samples = made.courses[0].samples.filter(p=>p.x<edge+15)
+  let last = made.mouth(samples[0].x,samples[0].z,sea.level)!
+  for(const p of samples.slice(1)) {
+    const now = made.mouth(p.x,p.z,sea.level)!
+    assert.ok(now.time>last.time && now.share<=last.share+1e-9 && last.share-now.share<.15,'Break at '+p.x)
+    assert.ok(sea.level-made.height(p.x,p.z)<.75,'Pool at '+p.x)
+    if(p.x>edge-10) assert.ok(now.share>.95 && made.still(p.x,p.z,true)===1)
+    last = now
+  }
+  assert.ok(last.share<.1)
+  const shore = seaSheet(sea,made.height,made).userData.shore as Float32Array
+  for(let k=0;k<shore.length;k+=2) assert.ok(shore[k]<edge-8,'Waves in the river at '+shore[k])
 })

@@ -17,12 +17,52 @@ export const wading = .5, patience = 2
 export const ride = 6
 // The ground is wet and bare up to this height above the water.
 export const damp = .22
-const calm = {x:0,z:0}
+
+// A rectangle that goes past the edge of the map is the sea. It has waves, a beach
+// wherever the ground is low beside it, and cliffs of bare rock where it is steep.
+export const rim = 750
+export const isSea = ({x,z,angle,size:[width,length]}:Lake)=>{
+  const c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle))
+  return Math.max(Math.abs(x)+(width*c+length*s)/2,Math.abs(z)+(width*s+length*c)/2)>rim
+}
+// Sand up to this height above the sea, and as far as this from its rectangle.
+export const strand = 2.6, inland = 70
+// Ground steeper than this next to the sea is a cliff.
+export const sheer = .55
+
+type Height = (x:number,z:number)=>number
+// Where the sea has left no grass: `sand` tells how far below the top of the beach.
+export function shoreline(lakes:readonly Lake[],height:Height) {
+  const seas = lakes.filter(isSea)
+  return (x:number,z:number)=>{
+    const sea = seas.find(l=>covers(l,x,z,inland))
+    if(!sea) return
+    const slope = Math.hypot(height(x+1.5,z)-height(x-1.5,z),height(x,z+1.5)-height(x,z-1.5))/3
+    return {sand:sea.level+strand-height(x,z),cliff:slope>sheer}
+  }
+}
+// Waves carry whatever floats towards the beach, in metres per second. Under a cliff
+// there is no way out, and nothing to be carried to.
+export function surf(lakes:readonly Lake[],height:Height) {
+  const seas = lakes.filter(isSea), reach = 8
+  return (x:number,z:number)=>{
+    const sea = seas.find(l=>covers(l,x,z)), depth = sea ? sea.level-height(x,z) : 0
+    if(depth<=0) return
+    const dx = (height(x+reach,z)-height(x-reach,z))/(2*reach), dz = (height(x,z+reach)-height(x,z-reach))/(2*reach)
+    const slope = Math.hypot(dx,dz)
+    if(slope<.005 || slope>.25) return
+    // The last of a wave barely moves a car that stands on its wheels.
+    const speed = 2.6*Math.min(1,Math.max(0,(depth-.12)/.45))
+    return {x:speed*dx/slope,z:speed*dz/slope,swell:2.2}
+  }
+}
+export type Flow = {x:number,z:number,swell?:number}
+const calm:Flow = {x:0,z:0}
 // The waves under a car adrift reach each wheel at a different moment.
 const phases = {frontLeft:0,frontRight:1.3,rearLeft:2.2,rearRight:3.5}
-const swell = (c:Car,wheel:keyof typeof phases,later = 0)=>Math.sin(3.4*c.afloat+phases[wheel]+later)
+const bob = (c:Car,wheel:keyof typeof phases,later = 0)=>Math.sin(3.4*c.afloat+phases[wheel]+later)
 // How fast that corner of the car comes down on the water, from 0 to 1.
-export const dip = (c:Car,wheel:keyof typeof phases)=>Math.max(0,swell(c,wheel,-Math.PI/2))
+export const dip = (c:Car,wheel:keyof typeof phases)=>Math.max(0,bob(c,wheel,-Math.PI/2))
 
 export function covers(lake:Lake,x:number,z:number,margin = 0) {
   const {u,v} = inYard(lake,{x,z})
@@ -56,9 +96,11 @@ export function wade(c:Car,dt:number,flow = calm) {
 export function drift(c:Car,input:Input,setup:Setup,dt:number,level:number,flow = calm) {
   revUnloaded(c,input.throttle,setup)
   c.afloat += dt
+  // The sea pushes with every wave, and lifts the car higher.
+  const swell = flow.swell ?? 1, push = flow.swell ? 1+.6*Math.sin(2.4*c.afloat) : 1
   const keep = 1-1.1*dt
-  c.vx = flow.x+(c.vx-flow.x)*keep
-  c.vz = flow.z+(c.vz-flow.z)*keep
+  c.vx = push*flow.x+(c.vx-push*flow.x)*keep
+  c.vz = push*flow.z+(c.vz-push*flow.z)*keep
   c.turn *= keep
   c.x += dt*c.vx
   c.z += dt*c.vz
@@ -72,6 +114,6 @@ export function drift(c:Car,input:Input,setup:Setup,dt:number,level:number,flow 
   c.roll *= settle
   c.pitchRate = c.rollRate = 0
   for(const wheel of ['frontLeftOmega','frontRightOmega','leftOmega','rightOmega'] as const) c[wheel] *= 1-1.5*dt
-  const wave = (wheel:keyof typeof phases)=>.09*swell(c,wheel)
+  const wave = (wheel:keyof typeof phases)=>.09*swell*bob(c,wheel)
   rock(c,setup,dt,{frontLeft:wave('frontLeft'),frontRight:wave('frontRight'),rearLeft:wave('rearLeft'),rearRight:wave('rearRight')})
 }

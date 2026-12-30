@@ -1,4 +1,5 @@
-- 2026-12-30 Add a gravel road over the Puerto tunnel between Cumbre and Vado, and give the road tests a fixed map
+- 2026-12-30 Open the west of the valley to the sea, with a beach, cliffs, waves that are seen and heard, and the coast road Cornisa over the river mouth
+- 2026-12-30 `82a4929` Add a gravel road over the Puerto tunnel between Cumbre and Vado, and give the road tests a fixed map
 - 2026-12-30 `02e2d78` Add tunnels to the valley roads from a Blender modifier, in three finishes, with headlights and tail lights, a lower camera, an echo and the forest above, and wire the brake lamps of the 158s
 - 2026-12-29 `75aa653` Tell a tap, a hold and a double press of the gear button apart before a sequential shifts, and narrow the automatic selector
 - 2026-12-29 `05ac539` Merge origin/main into main

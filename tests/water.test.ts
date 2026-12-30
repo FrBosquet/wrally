@@ -7,7 +7,7 @@ import { dt, type Car } from '../src/simulation.ts'
 import { mount } from '../src/valley.ts'
 import { createTrails } from '../src/trails.ts'
 import { tyreSound } from '../src/sound.ts'
-import { covers, damp, lakes, patience, wading, type Lake } from '../src/water.ts'
+import { covers, damp, isSea, lakes, patience, ride, strand, wading, type Lake } from '../src/water.ts'
 import { createLand } from '../src/valley-land.ts'
 import { sink } from '../src/valley-ground.ts'
 
@@ -127,7 +127,8 @@ test('the lakes of the valley close their shore, and nothing grows in them',()=>
   checkWater(network,lakes,[])
   const scene = new Scene(), land = createLand(scene,network), {height} = land.works
   for(const lake of lakes) {
-    land.update({x:lake.x,z:lake.z,vx:0,vz:0})
+    if(isSea(lake)) land.update({x:-600,z:180,vx:0,vz:0})
+    else land.update({x:lake.x,z:lake.z,vx:0,vz:0})
     const sheet = scene.getObjectByName('Water '+lake.name)
     assert.ok(sheet instanceof Mesh && sheet.position.y===lake.level && sheet.geometry.index!.count>300)
     // The waves need the distance to the edge: zero there, negative on land.
@@ -144,6 +145,42 @@ test('the lakes of the valley close their shore, and nothing grows in them',()=>
     for(const o of near) assert.ok(height(o.x,o.z)>=lake.level+damp,'Tree or rock in '+lake.name)
   }
   assert.equal(land.water(700,-700),-Infinity)
+})
+
+// A beach that comes down to the west, and past z = 0 a cliff.
+const beach = (x:number,z:number)=>z<0 ? .06*(x+600) : x>-600 ? 9 : Math.max(-9,9+3*(x+600))
+const sea:Lake = {name:'Mar',x:-850,z:0,angle:0,size:[600,2400],level:0}
+const coast = ()=>mount(new Scene(),true,undefined,createNetwork(),beach,[sea],[]).simulation
+const float = (simulation:ReturnType<typeof coast>,x:number,z:number):Car=>
+  Object.assign(simulation.start(),{x,z,y:-wading,yaw:0,vx:0,vz:0,afloat:dt,depth:-beach(x,z)})
+
+test('only water that goes past the edge of the map is a sea',()=>{
+  assert.ok(isSea(sea) && !isSea(pond))
+  assert.ok(isSea({...sea,size:[2400,600],angle:Math.PI/2}))
+})
+
+test('the waves carry a floating car to the beach, which drives on from there',()=>{
+  const simulation = coast(), car = float(simulation,-613,-300)
+  let time = 0
+  for(;car.afloat && time<ride;time+=dt) simulation.step(car,idle)
+  assert.ok(!car.afloat && time>1,'Floats for '+time)
+  assert.ok(car.x>-609)
+  for(let i=0;i<4/dt;i++) simulation.step(car,{...idle,throttle:1,steer:.4})
+  assert.ok(Math.hypot(car.vx,car.vz)>1)
+})
+
+test('there is no way out under a cliff, and the car goes back to the road at once',()=>{
+  const {circuit} = coast()
+  assert.equal(circuit.flow!(-605,300),undefined)
+  const push = circuit.flow!(-620,-300)!
+  assert.ok(push.x>1 && Math.abs(push.z)<.01)
+  assert.equal(circuit.flow!(-590,-300),undefined)
+})
+
+test('the sand raises dust like a road, and nothing grows on it',()=>{
+  const land = createLand(new Scene(),createNetwork(),undefined,undefined,beach,[sea],[])
+  assert.ok(land.barren(-590,-300) && land.barren(-601,300))
+  assert.ok(!land.barren(-600+(strand+1)/.06,-300) && !land.barren(-560,300) && !land.barren(0,0))
 })
 
 test('water that does not fit is rejected with its name',()=>{

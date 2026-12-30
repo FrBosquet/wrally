@@ -376,7 +376,11 @@ renderer.setAnimationLoop(time => {
   if(phase!=='waiting') audio.update(car,isPaved,contact,setup.engine,{
     behind:-forwardOf(ox,oz,car.yaw)/reach,
     side:lateralOf(ox,oz,car.yaw)/reach,
-    tunnel:world.depth?.(car.x,car.z,car.y)
+    tunnel:world.depth?.(car.x,car.z,car.y),
+    surf:world.breakers?.(car.x,car.y,car.z).map(({x,z,distance,beat})=>{
+      const u = x-camera.position.x, v = z-camera.position.z, {elements:right} = camera.matrixWorld
+      return {distance,beat,side:(u*right[0]+v*right[2])/Math.max(1,Math.hypot(u,v))}
+    })
   })
   audio.knock(knock)
   if(pop) audio.pop(pop)

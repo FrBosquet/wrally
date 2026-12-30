@@ -3,6 +3,7 @@ import { speed, type Simulation, type Car } from './simulation.ts'
 import { engines, redlineOf, type Engine, type Pipes } from './engines.ts'
 import { engineVoice } from './engine-voice.ts'
 import { tyreVoice } from './tyre-voice.ts'
+import { surfVoice, type Surf } from './surf-voice.ts'
 import { catchAt, controlAt, crankAt, doorAt, doorSlam, ignitionGas, ignitionRpm, starterCrank } from './ignition.ts'
 import { jukebox, menuSong, shopSong } from './jukebox.ts'
 
@@ -25,7 +26,7 @@ const OPEN = 10, THIN = 700
 // Camera direction from the car: behind is 1 from the rear, -1 from the
 // front. Side is 1 when the camera is off the car's right flank.
 // Tunnel is the metres to its nearest mouth, when the car is in one.
-export type View = {behind:number,side:number,tunnel?:number}
+export type View = {behind:number,side:number,tunnel?:number,surf?:readonly Surf[]}
 
 export function tyreSound(car:Car,paved:boolean,wheelGrass:Simulation['wheelGrass']) {
   const velocity = speed(car)
@@ -568,6 +569,7 @@ export function createMix(ctx:BaseAudioContext,wheelGrass:Simulation['wheelGrass
   const wind = band(tyres,480,.7), gust = band(tyres,1700,2.5)
   flutter(wind.hz,.27,90)
   flutter(gust.hz,.41,260)
+  const surf = surfVoice(ctx,tyres,buffer)
   // Shut the door, crank the starter and let the engine voice in as it catches.
   // Returns when the sequence starts on the audio clock.
   const starting = new Set<AudioBufferSourceNode>()
@@ -605,6 +607,7 @@ export function createMix(ctx:BaseAudioContext,wheelGrass:Simulation['wheelGrass
   }
   function update(car:Car,paved:boolean,contact?:Contact,spec:Engine=engines.i4,view?:View) {
     collision(contact)
+    surf(view?.surf)
     const behind = view?.behind ?? 1, rear = (behind+1)/2
     set(send.gain,view?.tunnel===undefined ? 0 : 1-Math.exp(-(view.tunnel+2)/8),.05)
     const redline = redlineOf(spec), rpm = Math.min(redline,car.rpm)

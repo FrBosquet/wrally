@@ -7,7 +7,7 @@ import { planBridge, roadHeadroom } from '../src/bridges.ts'
 import { planTunnel } from '../src/tunnels.ts'
 import type { BridgeDefinition, Definition, Network, TunnelDefinition } from '../src/road-network.ts'
 import { valleyStage } from '../src/valley-stage.ts'
-import { covers, damp, type Lake } from '../src/water.ts'
+import { covers, damp, isSea, type Lake } from '../src/water.ts'
 import { createRivers, fordDepth, type River } from '../src/river.ts'
 
 type Position = number[]
@@ -18,7 +18,7 @@ type End = {id:string,side:'from'|'to',at:Position,was?:string}
 const snap = 3 // metres between road ends that count as the same junction
 const apron = 10 // samples that the junction mesh takes from each road
 const shoulder = .5
-const edgeOfMap = 740
+const edgeOfMap = 740, mapSize = 750, horizon = 1100
 const loose = 1 // metres off the terrain where a point starts to set the height
 const rampEnd = 30 // samples that a road needs to leave the level of its junction
 const deepest = 15, highestBridge = 40, betweenBridges = 16, steepest = .25, steepestGround = .35
@@ -315,15 +315,21 @@ export function checkWater(net:Network, lakes:readonly Lake[],
     const {name,level,angle} = lake, [width,length] = lake.size, c = Math.cos(angle), s = Math.sin(angle)
     const at = (u:number,v:number)=>({x:lake.x+u*c+v*s,z:lake.z-u*s+v*c})
     if(Math.min(width,length)<6) throw Error(name+' debe medir al menos 6 m de ancho y de largo')
-    if([[1,1],[1,-1],[-1,1],[-1,-1]].some(([i,j])=>{
+    // The sea goes on past the map, so far that the haze hides its end.
+    const sea = isSea(lake), outside = (p:{x:number,z:number})=>Math.max(Math.abs(p.x),Math.abs(p.z))
+    if(!sea && [[1,1],[1,-1],[-1,1],[-1,-1]].some(([i,j])=>{
       const p = at(i*width/2,j*length/2)
-      return Math.max(Math.abs(p.x),Math.abs(p.z))>edgeOfMap
+      return outside(p)>edgeOfMap
     })) throw Error(name+' se sale del valle')
+    if(sea) for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const p = at(i*width/2,j*length/2)
+      if(outside(p)>edgeOfMap && outside(p)<horizon) throw Error(name+' se sale del valle. Un lago debe caber entero, y el mar salir al menos '+(horizon-mapSize)+' m para que no se vea dónde acaba')
+    }
     const across = Math.ceil(width/2), down = Math.ceil(length/2)
     let flooded = false
     for(let j=0;j<=down;j++) for(let i=0;i<=across;i++) {
       const p = at((i/across-.5)*width,(j/down-.5)*length)
-      if(works.height(p.x,p.z)>=level) continue
+      if(outside(p)>mapSize || works.height(p.x,p.z)>=level) continue
       flooded = true
       if((!i || !j || i===across || j===down) && !open(p.x,p.z)) throw Error('El agua de '+name+' llega al borde de su rectángulo en '+place(p)
         +'. Agrándalo o baja el nivel')

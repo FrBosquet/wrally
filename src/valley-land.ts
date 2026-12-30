@@ -17,7 +17,7 @@ import { arms, hit, push, type Contact, type Obstacle } from './contact.ts'
 import { dt, type Car } from './simulation.ts'
 import { yardLogs } from './yards.ts'
 import { grade } from './valley-relief.ts'
-import { damp, waterLevel, lakes as valleyLakes, rivers as valleyRivers, type Lake } from './water.ts'
+import { covers, damp, shoreline, surf, waterLevel, lakes as valleyLakes, rivers as valleyRivers, type Lake } from './water.ts'
 import { createRivers, type River } from './river.ts'
 import { waterView, wetGround } from './water-view.ts'
 
@@ -88,7 +88,7 @@ function scatter(tile:Tile,works:Earthworks,wet:(x:number,z:number)=>boolean,net
 
 export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets(),
   lap?:{road:readonly {x:number,z:number}[],heading(i:number):number},relief=grade,
-  lakes:readonly Lake[] = network ? valleyLakes : [],courses:readonly River[] = network && relief===grade ? valleyRivers : []) {
+  lakes:readonly Lake[] = network && relief===grade ? valleyLakes : [],courses:readonly River[] = network && relief===grade ? valleyRivers : []) {
   // The rivers shape the relief first, and the roads are laid on the result.
   const rivers = createRivers(courses,relief,network,lakes), terrain = rivers.height
   const works = createEarthworks(network,terrain), {height} = works
@@ -96,8 +96,11 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
   const bridges = createBridges(works,network)
   const tunnels = createTunnels(works,network)
   const view = waterView(scene,lakes,height,rivers,bridges.plans.flatMap(p=>p.feet))
-  // Nothing grows in the water or on its shore.
-  const wet = (x:number,z:number)=>height(x,z)<water(x,z)+damp
+  // Nothing grows in the water or on its shore, nor on the sand and the cliffs of the sea.
+  const coast = shoreline(lakes,height), waves = surf(lakes,height)
+  const barren = (x:number,z:number)=>{ const at = coast(x,z); return !!at && (at.sand>-.3 || at.cliff) }
+  const wet = (x:number,z:number)=>height(x,z)<water(x,z)+damp || barren(x,z)
+  const flow = (x:number,z:number)=>waves(x,z) ?? rivers.flow(x,z)
   const forest = valleyForest(assets,height,size,network,lap,
     (x,z,margin)=>works.touches(x,z,margin) || wet(x,z))
   // Shared resources live for the entire world. Each tile owns its terrain
@@ -240,6 +243,8 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
     // Budget one speculative build per frame, even when moving diagonally.
     if(next) active.set(next.id,build(next))
     for(const tile of active.values()) tile.grove.update(car)
+    // The haze hides the sea from the rest of the valley.
+    view.sheets.forEach((sheet,k)=>{ sheet.visible = k>=lakes.length || covers(lakes[k],car.x,car.z,345) })
     for(const mesh of spans) {
       const {center,radius} = mesh.geometry.boundingSphere!
       mesh.visible = Math.hypot(center.x-car.x,center.z-car.z)<radius+345
@@ -309,5 +314,5 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
       }
     }
   }
-  return {active,update,resolve,forest,works,rivers,bridges,tunnels,water,flow:view.update}
+  return {active,update,resolve,forest,works,rivers,bridges,tunnels,water,flow,barren,ripple:view.update,breakers:view.breakers}
 }

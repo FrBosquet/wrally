@@ -1,6 +1,6 @@
 # Editing Valley in Blender
 
-Open [Valle.blend](Valle.blend) in Blender 5.3. The scene uses metres and north is +Y. Top view (numpad 7) is the easiest place to work. Everything editable lives in six collections, whose names the exporter relies on: **Relieve** (the ground), **Carreteras** (roads), **Edificios** (buildings), **Aparcamientos** (yards), **Agua** (lakes, with the rivers in **Ríos** inside it) and **Bosques** (woodland).
+Open [Valle.blend](Valle.blend) in Blender 5.3. The scene uses metres and north is +Y. Top view (numpad 7) is the easiest place to work. Everything editable lives in six collections, whose names the exporter relies on: **Relieve** (the ground), **Carreteras** (roads), **Edificios** (buildings), **Aparcamientos** (yards), **Agua** (lakes and the sea, with the rivers in **Ríos** inside it) and **Bosques** (woodland).
 
 ## Relief
 
@@ -99,6 +99,11 @@ A car stops in front of a building to act there. Each rectangle in **Aparcamient
 A lake is a flat rectangle in the **Agua** collection. Its height is the level of the water, and it floods the ground that lies lower inside the rectangle. The shore is where both surfaces cross, so what you see in Blender is what the game draws.
 
 To make one, sculpt a hollow in **Relieve** or find a natural one. Duplicate **Lago Senda** with **Shift D**, name the copy and raise or lower it with **G, Z** until the water has the shape you want. Move it with **G, Shift Z**, turn it with **R, Z** and resize it with **S, X** and **S, Y**. The rectangle has to be larger than the water on every side, because the shore must close inside it. Deleting the rectangle removes the lake.
+
+The sea is **Mar**, another rectangle in **Agua**. A rectangle that goes past the edge of the map is a sea, and has to go on for at least 350 m, so that the haze hides its end. Only its side inside the map has to close on dry ground, or where a river comes in. Raise or lower it to change the tide.
+
+- **Coast:** sculpt it in **Relieve**. Up to 2.6 m above the water and 70 m from the rectangle the game covers the ground with sand, and slopes over 55 % with bare rock. Nothing grows on either.
+- **Waves** break wherever the shore is. On a gentle slope they carry a floating car back to the beach. Under a cliff nothing does, and the car goes back to the road after two seconds.
 
 A river is a Bézier curve in the **Ríos** collection, inside **Agua**. It runs from the first point of the curve to the last, and the height of the curve is the level of the water. The bed and the banks are dug out of the relief without touching its mesh, and Blender shows both.
 

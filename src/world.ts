@@ -2,6 +2,7 @@ import type { Ray, Scene, Vector3 } from 'three'
 import type { Simulation, Car } from './simulation.ts'
 import type { Contact } from './roadside.ts'
 import type { Place } from './places.ts'
+import type { Breaker } from './breakers.ts'
 
 export type World = {
   stage?:{
@@ -24,6 +25,8 @@ export type World = {
   roof?(x:number,z:number):number|undefined
   bore?(x:number,z:number):{floor:number,roof:number,wall:number}|undefined
   depth?(x:number,z:number,y:number):number|undefined
+  // The waves that break near a point.
+  breakers?(x:number,y:number,z:number):Breaker[]
   probe:Vector3
   focus?:Vector3
   showAsphalt(paved:boolean):void
