@@ -9,6 +9,7 @@ import { paints } from './road-mesh.ts'
 import { lip } from './earthworks.ts'
 import type { Lake } from './water.ts'
 import type { River } from './river.ts'
+import type { Soils } from './valley-soils.ts'
 import { createLand, key, limit, size } from './valley-land.ts'
 import { grade } from './valley-relief.ts'
 import { valleyMap } from './valley-map.ts'
@@ -39,8 +40,8 @@ export async function loadValley(scene:T.Scene,freeRoam:boolean) {
 }
 
 export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets(),
-  network=freeRoam ? createNetwork() : undefined,terrain=grade,lakes?:readonly Lake[],rivers?:readonly River[]):World {
-  const land = createLand(scene,network,assets,network ? undefined : {road,heading},terrain,lakes,rivers)
+  network=freeRoam ? createNetwork() : undefined,terrain=grade,lakes?:readonly Lake[],rivers?:readonly River[],soils?:Soils):World {
+  const land = createLand(scene,network,assets,network ? undefined : {road,heading},terrain,lakes,rivers,soils)
   const {height} = land.works
   const needles = needleEffects(scene,land.forest)
   const stage = network && valleyStage(network)
@@ -53,10 +54,10 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets(),
   const inviting = new Set(network?.yards.map(yard=>yard.building))
   const simulation = createSimulation({
     road:network?.road ?? road, sample:network?.sample ?? sample, heading:network?.heading ?? heading,
-    roadAt:network && ((x,z)=>network.at(x,z,true)),footing,water:network && land.water,flow:network && land.flow,
+    roadAt:network && ((x,z)=>network.at(x,z,true)),footing,water:network && land.water,flow:network && land.flow,soil:network && land.soil,
     raised:network?.edges.some(e=>e.bridges.length || e.tunnels.length)
       ? network.edges.flatMap(e=>e.points.map((_,i)=>[...e.bridges,...e.tunnels].some(s=>i>=s.a && i<=s.b))) : undefined,
-    bare:(x,z)=>land.works.touches(x,z,-lip) || land.barren(x,z) || (land.rivers.mud(x,z,height(x,z))?.bare ?? -1)>0,halfWidth,shoulder,grade:height,groundHeight:height,drivingHeight:height,
+    bare:(x,z)=>land.works.touches(x,z,-lip) || !!network && land.soil(x,z)!=='grass' || (land.rivers.mud(x,z,height(x,z))?.bare ?? -1)>0,halfWidth,shoulder,grade:height,groundHeight:height,drivingHeight:height,
     freeRoam,recoveryDistance:freeRoam ? Infinity : 18,resolve(car,contact) {
       land.resolve(car,contact)
       stage?.resolve(car,contact)

@@ -2,6 +2,7 @@ import { integrate, stationary, gravel, gravity, dt, type Input, type Ground, ty
 import type { Contact } from './contact.ts'
 import { rock, type Lifts } from './sway.ts'
 import { drift, wade, wading } from './water.ts'
+import type { Soil } from './valley-soils.ts'
 export { dt, type Input } from './vehicle.ts'
 
 export type Footing = {height(x:number,z:number):number,paved:boolean
@@ -29,6 +30,8 @@ export type Circuit = {
   flow?(x:number,z:number):{x:number,z:number}|undefined
   // Is the ground off the road bare earth here, with no grass on it?
   bare?(x:number,z:number):boolean
+  // What covers the ground there. Every circuit without it has grass.
+  soil?(x:number,z:number):Soil
   grade(x:number,z:number):number
   groundHeight(x:number,z:number):number
   drivingHeight(x:number,z:number,offset:number):number
@@ -85,6 +88,7 @@ export function createSimulation(circuit:Circuit) {
     const bridge = circuit.footing?.(c.x,c.z,c.y)
     const paved = circuit.roadAt ? {frontLeft:false,frontRight:false,rearLeft:false,rearRight:false} : undefined
     const planks = bridge?.boards ? {frontLeft:false,frontRight:false,rearLeft:false,rearRight:false} : undefined
+    let soils:WheelGrass['soils']
     const result:WheelGrass = underWheels(c,setup,(wheel,x,z)=>{
       if(bridge && paved) {
         paved[wheel] = bridge.paved
@@ -92,14 +96,21 @@ export function createSimulation(circuit:Circuit) {
         return 0
       }
       if(circuit.roadAt && paved) {
-        const surface = circuit.roadAt(x,z)
+        const surface = circuit.roadAt(x,z), soil = surface.grass>0 && circuit.soil?.(x,z)
         paved[wheel] = surface.paved
+        // Bare earth drives like a gravel road from the edge of the shoulder on.
+        if(soil==='earth' && (surface.grass===1 || !surface.paved)) {
+          paved[wheel] = false
+          return 0
+        }
+        if(soil && soil!=='grass' && soil!=='earth') (soils ??= {})[wheel] = soil
         return surface.grass
       }
       return Math.max(0,Math.min(1,(centreDistance(c.index,x,z)-halfWidth)/shoulder))
     })
     if(paved) result.paved = paved
     if(planks) result.planks = planks
+    if(soils) result.soils = soils
     return result
   }
 

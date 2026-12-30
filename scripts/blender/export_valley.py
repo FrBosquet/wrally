@@ -1,5 +1,6 @@
-"""Export the relief, building meshes, circular forest markers, road curves, yards and water in metres."""
+"""Export the relief and its painted ground, building meshes, circular forest markers, road curves, yards and water in metres."""
 import json
+import runpy
 import sys
 from pathlib import Path
 
@@ -297,19 +298,38 @@ def lakes():
                    level=round(loc.z, 3))
 
 
+# In the order of src/valley-soils.ts, with the colours of ground_tools.py.
+GROUNDS = list(runpy.run_path(str(Path(__file__).with_name('ground_tools.py')))['GROUNDS'].values())
+
+
+def grounds(mesh):
+    # The nearest colour of the palette, so that a soft brush does no harm.
+    layer = mesh.color_attributes.get('Suelo')
+    if not layer or layer.domain != 'POINT':
+        raise ValueError('Relieve: falta el atributo de color Suelo, por vértices')
+    known = {}
+    for item in layer.data:
+        color = tuple(item.color[:3])
+        if color not in known:
+            known[color] = min(range(len(GROUNDS)), key=lambda k: sum((a - b) ** 2 for a, b in zip(color, GROUNDS[k])))
+        yield known[color]
+
+
 def relief():
     obj = bpy.data.objects.get('Relieve')
     if not obj or obj.type != 'MESH':
         raise ValueError('Falta la malla Relieve')
-    # The preview takes out the cuttings. The game does that itself.
+    # The preview takes out the cuttings and colours the ground. The game does that itself.
     for mod in obj.modifiers:
-        if mod.type == 'NODES' and mod.node_group and mod.node_group.name == 'Desmontes':
+        if mod.type == 'NODES' and mod.node_group and mod.node_group.name in ('Desmontes', 'Suelos'):
             mod.show_viewport = False
     deps = bpy.context.evaluated_depsgraph_get()
     evaluated = obj.evaluated_get(deps)
     mesh = evaluated.to_mesh()
     points = [evaluated.matrix_world @ v.co for v in mesh.vertices]
-    tree = BVHTree.FromPolygons(points, [p.vertices[:] for p in mesh.polygons])
+    corners = [p.vertices[:] for p in mesh.polygons]
+    tree = BVHTree.FromPolygons(points, corners)
+    kinds = list(grounds(mesh))
     evaluated.to_mesh_clear()
     # Look from above, so that the result does not depend on how the mesh is built.
     count = 2 * HALF // SPACING + 1
@@ -317,14 +337,15 @@ def relief():
     for j in range(count):
         for i in range(count):
             x, y = (max(-edge, min(edge, c)) for c in (SPACING * i - HALF, HALF - SPACING * j))
-            hit = tree.ray_cast(Vector((x, y, 5000)), Vector((0, 0, -1)))[0]
+            hit, _, face, _ = tree.ray_cast(Vector((x, y, 5000)), Vector((0, 0, -1)))
             if not hit:
                 raise ValueError(f'Relieve: no hay suelo en X {x:.0f}, Y {y:.0f}')
-            yield round(hit.z, 4)
+            yield round(hit.z, 4), kinds[min(corners[face], key=lambda k: (points[k].xy - hit.xy).length_squared)]
 
 
 models, houses, props = buildings()
 data = dict(models=models, houses=houses, props=props, forests=list(forests()))
-ground = dict(spacing=SPACING, heights=list(relief()))
+heights, kinds = zip(*relief())
+ground = dict(spacing=SPACING, heights=heights, kinds=kinds)
 for path, value in zip(sys.argv[-4:], (data, dict(roads=list(roads()), yards=list(yards())), ground, dict(lakes=list(lakes()), rivers=list(rivers())))):
     Path(path).write_text(json.dumps(value, separators=(',', ':'), allow_nan=False)+'\n')

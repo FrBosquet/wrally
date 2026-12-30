@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { speck } from './surfaces.ts'
 import { sink } from './valley-ground.ts'
-import { noise } from './ground-paint.ts'
+import { noise, sand } from './ground-paint.ts'
 import { covers, damp, inland, isSea, sheer, strand, type Lake } from './water.ts'
 import { breakers, earshot, period, ragged } from './breakers.ts'
 import { seaSheet } from './sea-sheet.ts'
@@ -12,7 +12,7 @@ type Height = (x:number,z:number)=>number
 const shallow = new T.Color(0x1fe0d0), deep = new T.Color(0x046070), glint = new T.Color(0xa5fff0)
 const foam = new T.Color(0xffffff)
 const mud = new T.Color(0x70492c)
-const sand = new T.Color(0xe6cb9c), soaking = new T.Color(0xa9804f), cliff = new T.Color(0xaa9d88)
+const soaking = new T.Color(0xa9804f)
 const cell = 1.5 // metres between the depths of the mesh
 // Waves break along the shore every `period` seconds and `gap` metres apart. They
 // show from `reach` metres out and run `run` metres up the bank.
@@ -271,7 +271,8 @@ const inLake = `
 
 // Bare wet earth along the shore and on the bed, decided for each square by its
 // height above the water.
-// Next to a river it is known for each vertex, as `soaked`.
+// Next to a river it is known for each vertex, as `soaked`. The material is one of the
+// grounds of ground-paint, which knows the `kind` that is painted there.
 export function wetGround(material:T.MeshLambertMaterial,lakes:readonly Lake[],river = false) {
   if(!lakes.length && !river) return material
   const before = material.onBeforeCompile, count = Math.max(1,lakes.length)
@@ -279,21 +280,19 @@ export function wetGround(material:T.MeshLambertMaterial,lakes:readonly Lake[],r
   const seas = lakes.map((lake,i)=>isSea(lake) ? i : -1).filter(i=>i>=0)
   material.onBeforeCompile = (shader,renderer)=>{
     before.call(material,shader,renderer)
-    Object.assign(shader.uniforms,{sand:{value:sand},soaking:{value:soaking},cliff:{value:cliff},lakePlaces:{value:places},lakeSizes:{value:sizes},mud:{value:mud}})
+    Object.assign(shader.uniforms,{soaking:{value:soaking},lakePlaces:{value:places},lakeSizes:{value:sizes},mud:{value:mud}})
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>',`#include <common>
         varying vec3 vGround;
         ${river ? 'attribute float soaked; varying float vSoaked;' : ''}`)
       .replace('#include <project_vertex>',(river ? 'vSoaked = soaked;\n' : '')+'vGround = (modelMatrix*vec4(transformed,1.)).xyz;\n#include <project_vertex>')
-    const known = shader.fragmentShader.includes('float patches(')
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>',`#include <common>
         uniform vec4 lakePlaces[${count}];
         uniform vec3 lakeSizes[${count}];
-        uniform vec3 mud, sand, soaking, cliff;
+        uniform vec3 mud, soaking;
         varying vec3 vGround;
         ${river ? 'varying float vSoaked;' : ''}
-        ${known ? '' : noise}
         ${inLake}`)
       .replace('#include <alphamap_fragment>',`
         float soaked = ${river ? 'vSoaked' : '-9.'};
@@ -305,12 +304,15 @@ export function wetGround(material:T.MeshLambertMaterial,lakes:readonly Lake[],r
           vec2 spot = mix((plot+.5)*${speck},vGround.xz,blur);
           float wet = smoothstep(-.09,.09,soaked+.16*patches(spot*.7)+.1*patches(spot*2.3+5.));
           wet = mix(step(.04+.92*speck(plot+.5),wet),wet,blur);
-          diffuseColor.rgb = mix(diffuseColor.rgb,mud*(.35+.75*sampledDiffuseColor.r),wet);
+          // Painted ground gets wet instead of turning into mud.
+          vec3 dark = kind<1.5 ? mud*(.35+.75*sampledDiffuseColor.r) : kind<2.5 ? soaking*(.5+.6*sampledDiffuseColor.r)
+            : diffuseColor.rgb*vec3(.62,.58,.54);
+          diffuseColor.rgb = mix(diffuseColor.rgb,dark,wet);
         }
         ${seas.map(i=>beach(i,!river)).join('')}
         #include <alphamap_fragment>`)
   }
-  const key = 'wet '+count+river+seas+before.toString()
+  const key = 'wet '+count+river+seas+material.customProgramCacheKey()
   material.customProgramCacheKey = ()=>key
   return material
 }
@@ -321,7 +323,7 @@ const beach = (i:number,rocky:boolean)=>`{
   vec2 d = vGround.xz-lakePlaces[${i}].xy;
   vec2 q = abs(vec2(d.x*lakePlaces[${i}].z-d.y*lakePlaces[${i}].w,d.x*lakePlaces[${i}].w+d.y*lakePlaces[${i}].z))-lakeSizes[${i}].xy;
   float away = max(q.x,q.y);
-  if(away<${float(inland)}) {
+  if(kind<.5 && away<${float(inland)}) {
     vec2 plot = floor(vGround.xz/${speck});
     float blur = smoothstep(.35,1.,length(fwidth(vGround.xz))/${speck});
     vec2 spot = mix((plot+.5)*${speck},vGround.xz,blur);
@@ -333,12 +335,11 @@ const beach = (i:number,rocky:boolean)=>`{
     vec3 face = normalize(cross(dFdx(vGround),dFdy(vGround)));
     float steep = sqrt(max(0.,1.-face.y*face.y))/max(.05,abs(face.y));
     ${rocky ? `sandy *= 1.-smoothstep(${float(sheer-.2)},${float(sheer)},steep);` : ''}
-    vec3 ground = mix(sand,soaking,smoothstep(.34,.12,up+.12*patches(spot*.8)))*(.5+.6*tone);
+    vec3 ground = mix(${sand},soaking,smoothstep(.34,.12,up+.12*patches(spot*.8)))*(.5+.6*tone);
     diffuseColor.rgb = mix(diffuseColor.rgb,ground,sandy);
     ${rocky ? `float bare = smoothstep(-.12,.12,steep-${float(sheer)}+.25*patches(spot*.5)+.15*patches(spot*2.2))*(1.-smoothstep(${float(inland-25)},${float(inland)},away));
     bare = mix(step(.04+.92*speck(plot+.5),bare),bare,blur);
-    float layer = floor(1.3*vGround.y+1.2*patches(spot*.09));
-    vec3 rock = cliff*(.62+.42*speck(vec2(layer,3.))+.5*(tone-.8)-.16*step(.36,patches(vec2(spot.x+spot.y,.35*vGround.y)*1.1)))*mix(.55,1.,smoothstep(-.2,1.1,up+.5*patches(spot*.7)));
+    vec3 rock = strata(spot,vGround.y,tone)*mix(.55,1.,smoothstep(-.2,1.1,up+.5*patches(spot*.7)));
     diffuseColor.rgb = mix(diffuseColor.rgb,rock,bare);` : ''}
   }
 }`

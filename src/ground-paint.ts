@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { hash } from './pine-model.ts'
 import { speck } from './surfaces.ts'
+import type { Soils } from './valley-soils.ts'
 
 // The grounds of the valley are painted where they lie, square by square, so nothing
 // repeats and no picture is stored. A square is as large as those of the pine crowns.
@@ -98,6 +99,70 @@ const earth = `
     return mix(tint*tone,tint*vec3(.8,.92,1.05)*stone.y,stone.x);
   }`
 
+// Bare rock in layers, for the cliffs of the sea and wherever it is painted.
+const literal = (color:number)=>'vec3('+new T.Color(color).toArray().map(v=>v.toFixed(4)).join()+')'
+export const strata = `
+  vec3 strata(vec2 spot,float y,float tone) {
+    float layer = floor(1.3*y+1.2*patches(spot*.09));
+    return ${literal(0xaa9d88)}*(.62+.42*speck(vec2(layer,3.))+.5*(tone-.8)-.16*step(.36,patches(vec2(spot.x+spot.y,.35*y)*1.1)));
+  }`
+export const sand = literal(0xe6cb9c)
+// The grounds painted in Blender. `kind` is the place of one in the list of valley-soils.
+const covering = `
+  vec3 scree(vec2 p,Grid g) {
+    vec2 q = g.place;
+    float tone = .8+grain(p,g,vec3(.3,.3,.26))+.2*patches(q*.5);
+    vec3 colour = mix(vec3(.3,.225,.15),vec3(.37,.3,.22),step(0.,patches(q*.9+3.)+.4*patches(q*3.1)))*tone;
+    // Stones of two sizes lie over the gravel, the large ones on top.
+    vec2 small = pebble(p,g,.62), large = pebble(p*.5+17.,g,.34);
+    colour = mix(colour,vec3(.43,.36,.275)*small.y,small.x);
+    return mix(colour,vec3(.46,.4,.32)*large.y,large.x);
+  }
+  vec3 covering(float kind,vec2 p,Grid g,float y,float tone) {
+    if(kind<2.5) return ${sand}*(.5+.6*tone);
+    if(kind<3.5) {
+      // Layers show on a slope. Level rock is a worn slab, with moss and earth in its cracks.
+      vec2 q = g.place;
+      vec3 face = normalize(cross(dFdx(vec3(p.x,y,p.y)),dFdy(vec3(p.x,y,p.y))));
+      float level = smoothstep(.9,.97,abs(face.y));
+      float crack = abs(patches(q*.45+3.)+.45*patches(q*1.3)+.2*patches(q*4.1));
+      vec3 slab = ${literal(0xaa9d88)}*(.8+.6*(tone-.86)+.34*patches(q*.16+5.)+.3*patches(q*.8+9.)+.2*patches(q*2.9));
+      float lichen = patches(q*.7+20.)+.5*patches(q*3.1);
+      if(lichen>.36) slab = mix(slab,vec3(.4,.37,.2)*tone,.5);
+      slab = mix(slab,vec3(.19,.16,.08)*tone,smoothstep(.05,.0,crack)*mix(.35,.8,g.fine));
+      return mix(strata(q,y,tone),slab,level);
+    }
+    return kind<4.5 ? soil(p,g,${literal(0xb98a58)}) : scree(p,g);
+  }`
+// Where two grounds meet, each square takes one of them at random, in ragged patches.
+// Only there does it take more than one look at the map.
+const lookup = (side:number,spacing:number)=>`
+  float kindAt(vec2 p,Grid g) {
+    vec2 q = p/${spacing.toFixed(2)}+${(side/2).toFixed(1)};
+    vec2 found = texture2D(soilMap,q/${side.toFixed(1)}).rg;
+    if(found.g>.5) {
+      vec2 r = g.place;
+      q += .9*vec2(patches(r*.4+7.),patches(r*.4+27.))+.5*vec2(patches(r*1.7+2.),patches(r*1.7+12.))
+        +.3*(vec2(speck(floor(p/g.size)+1.5),speck(floor(p/g.size)+6.5))-.5);
+      found = texture2D(soilMap,q/${side.toFixed(1)}).rg;
+    }
+    return floor(found.r*255.+.5);
+  }`
+// Beside each kind the map says whether there is another one within two values.
+function soilMap({side,kinds}:Soils) {
+  const texels = new Uint8Array(2*side*side)
+  for(let j=0;j<side;j++) for(let i=0;i<side;i++) {
+    const n = j*side+i
+    texels[2*n] = kinds[n]
+    for(let b=Math.max(0,j-2);b<=Math.min(side-1,j+2) && !texels[2*n+1];b++) for(let a=Math.max(0,i-2);a<=Math.min(side-1,i+2);a++)
+      if(kinds[b*side+a]!==kinds[n]) texels[2*n+1] = 255
+  }
+  const map = new T.DataTexture(texels,side,side,T.RGFormat)
+  map.unpackAlignment = 1
+  map.needsUpdate = true
+  return map
+}
+
 type Shader = T.WebGLProgramParametersWithUniforms
 // `sampledDiffuseColor` is what the sand and the mud of the shore lie over.
 function paint(shader:Shader,functions:string,colour:string) {
@@ -118,38 +183,51 @@ function paint(shader:Shader,functions:string,colour:string) {
       ${colour}`)
 }
 
-export function meadowMaterial() {
+// A ground looks like `natural` where nothing is painted. The shore needs the `kind`.
+function ground(shader:Shader,functions:string,natural:string,soils?:Soils) {
+  paint(shader,meadow+earth+strata+(soils ? covering+'uniform sampler2D soilMap; varying float vUp;'+lookup(soils.side,soils.spacing) : '')+functions,
+    `float kind = ${soils ? 'kindAt(vPlace,g)' : '0.'};`)
+  if(soils) {
+    shader.uniforms.soilMap = {value:soilMap(soils)}
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>','#include <common>\nvarying float vUp;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvUp = (modelMatrix*vec4(position,1.)).y;')
+  }
+  shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>',soils
+    ? `if(kind>1.5) diffuseColor.rgb = covering(kind,vPlace,g,vUp,sampledDiffuseColor.r);
+      else {${natural}}` : natural)
+}
+
+export function meadowMaterial(soils?:Soils) {
   const material = new T.MeshLambertMaterial({vertexColors:true,flatShading:true})
   material.onBeforeCompile = shader=>{
-    paint(shader,meadow,'')
-    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb = meadow(vPlace,g,vColor.rgb);')
+    ground(shader,'','diffuseColor.rgb = meadow(vPlace,g,vColor.rgb);',soils)
   }
-  material.customProgramCacheKey = ()=>'meadow'
+  material.customProgramCacheKey = ()=>'meadow'+!!soils
   return material
 }
 
 // Grass gives way to bare earth in ragged patches, decided for each square. The
 // `soil` of a vertex is the colour of its earth and how far inside the slope it is.
-export function vergeMaterial(lip:number) {
+export function vergeMaterial(lip:number,soils?:Soils) {
   const material = new T.MeshLambertMaterial({vertexColors:true})
   material.onBeforeCompile = shader=>{
-    paint(shader,meadow+earth+'varying vec4 vSoil;','')
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>',`#include <common>
         attribute vec4 soil;
         varying vec4 vSoil;`)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
         vSoil = soil;`)
-    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>',`
+    ground(shader,'varying vec4 vSoil;',`
       float far = smoothstep(.35,1.,length(fwidth(vPlace))/${speck});
       vec2 square = floor(vPlace/${speck}), place = mix((square+.5)*${speck},vPlace,far);
       float ragged = 1.1*patches(place*.55)+.8*patches(place*1.7+9.)+.45*patches(place*5.3+4.);
       float barren = smoothstep(-.22,.22,vSoil.w-${lip.toFixed(2)}+ragged);
       barren = mix(step(.04+.92*speck(square+.5),barren),barren,far);
       diffuseColor.rgb = barren<=0. ? meadow(vPlace,g,vColor.rgb) : barren>=1. ? soil(vPlace,g,vSoil.rgb)
-        : mix(meadow(vPlace,g,vColor.rgb),soil(vPlace,g,vSoil.rgb),barren);`)
+        : mix(meadow(vPlace,g,vColor.rgb),soil(vPlace,g,vSoil.rgb),barren);`,soils)
   }
-  material.customProgramCacheKey = ()=>'verge'
+  material.customProgramCacheKey = ()=>'verge'+!!soils
   return material
 }
 

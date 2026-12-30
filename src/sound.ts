@@ -35,14 +35,16 @@ export function tyreSound(car:Car,paved:boolean,wheelGrass:Simulation['wheelGras
   function tyre(wheel:keyof NonNullable<typeof grass.paved>,angle:number,slip:number) {
     // There are no stones on the boards of a bridge, whatever its road is made of.
     const planks = grass.planks?.[wheel] && !car.airborne
-    const fraction = planks || (grass.paved?.[wheel] ?? paved) ? grass[wheel] : 1
+    const soil = grass.soils?.[wheel]
+    // Bare rock has only a few loose stones on it.
+    const fraction = (planks || (grass.paved?.[wheel] ?? paved) ? grass[wheel] : 1)*(soil==='rock' ? .35 : 1)
     const lateral = unit((Math.abs(angle)-.075)*4)*unit(velocity/6)
     const spin = unit((Math.abs(slip)-.16)*2)*unit(Math.max(velocity,3*Math.abs(slip))/6)
     const scrub = Math.max(lateral,spin)
     dirt += fraction*scrub
     squeal += (1-fraction)*scrub
     loose += fraction
-    turf += grass[wheel]
+    if(!soil) turf += grass[wheel]
     if(planks) boards++
   }
   tyre('frontLeft',car.frontSlip,car.frontLeftSlip)

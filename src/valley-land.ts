@@ -17,6 +17,7 @@ import { arms, hit, push, type Contact, type Obstacle } from './contact.ts'
 import { dt, type Car } from './simulation.ts'
 import { yardLogs } from './yards.ts'
 import { grade } from './valley-relief.ts'
+import { painted, type Soil, type Soils } from './valley-soils.ts'
 import { covers, damp, shoreline, surf, waterLevel, lakes as valleyLakes, rivers as valleyRivers, type Lake } from './water.ts'
 import { createRivers, type River } from './river.ts'
 import { grassField } from './grass-field.ts'
@@ -89,7 +90,8 @@ function scatter(tile:Tile,works:Earthworks,wet:(x:number,z:number)=>boolean,net
 
 export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets(),
   lap?:{road:readonly {x:number,z:number}[],heading(i:number):number},relief=grade,
-  lakes:readonly Lake[] = network && relief===grade ? valleyLakes : [],courses:readonly River[] = network && relief===grade ? valleyRivers : []) {
+  lakes:readonly Lake[] = network && relief===grade ? valleyLakes : [],courses:readonly River[] = network && relief===grade ? valleyRivers : [],
+  soils:Soils|undefined = network && relief===grade ? painted : undefined) {
   // The rivers shape the relief first, and the roads are laid on the result.
   const rivers = createRivers(courses,relief,network,lakes), terrain = rivers.height
   const works = createEarthworks(network,terrain), {height} = works
@@ -97,17 +99,22 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
   const bridges = createBridges(works,network)
   const tunnels = createTunnels(works,network)
   const view = waterView(scene,lakes,height,rivers,bridges.plans.flatMap(p=>p.feet))
-  // Nothing grows in the water or on its shore, nor on the sand and the cliffs of the sea.
+  // Nothing grows in the water or on its shore, nor on sand and rock.
   const coast = shoreline(lakes,height), waves = surf(lakes,height)
-  const barren = (x:number,z:number)=>{ const at = coast(x,z); return !!at && (at.sand>-.3 || at.cliff) }
+  // What is painted in Blender comes before what the sea would leave there.
+  function soil(x:number,z:number):Soil {
+    const own = soils?.at(x,z), at = own ? undefined : coast(x,z)
+    return own ?? (!at ? 'grass' : at.cliff ? 'rock' : at.sand>-.3 ? 'sand' : 'grass')
+  }
+  const barren = (x:number,z:number)=>{ const kind = soil(x,z); return kind==='sand' || kind==='rock' }
   const wet = (x:number,z:number)=>height(x,z)<water(x,z)+damp || barren(x,z)
   const flow = (x:number,z:number)=>waves(x,z) ?? rivers.flow(x,z)
   const forest = valleyForest(assets,height,size,network,lap,
     (x,z,margin)=>works.touches(x,z,margin) || wet(x,z))
   // Shared resources live for the entire world. Each tile owns its terrain
   // buffers, instance attributes and collision list.
-  const land = meadowMaterial()
-  const verge = wetGround(vergeMaterial(lip),lakes,true)
+  const land = meadowMaterial(soils)
+  const verge = wetGround(vergeMaterial(lip,soils),lakes,true)
   wetGround(land,lakes)
   const stone = rockMaterial()
   const boulder = new T.DodecahedronGeometry(1)
@@ -142,12 +149,12 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
   const field = grassField(scene,{
     height,
     shade:(x,z,tint)=>groundShade(x,z,terrain(x,z),!!network,tint),
-    // Neither on the slopes beside a road, nor in the water, the mud or the sand.
+    // Neither on the slopes beside a road, nor in the water or the mud, nor on bare ground.
     room(x,z) {
       if(Math.max(Math.abs(x),Math.abs(z))>limit-3) return -1
       let room = network ? network.at(x,z).clearance : Math.min(9,...(lap?.road ?? []).map(p=>Math.hypot(p.x-x,p.z-z)-4.5))
       if(room<=-1.5) return room
-      if(network && (nearBuilding(x,z) || works.touches(x,z,-.6*lip)) || wet(x,z)) return -1.5
+      if(network && (nearBuilding(x,z) || works.touches(x,z,-.6*lip)) || soil(x,z)!=='grass' || wet(x,z)) return -1.5
       if(rivers.courses.length && (rivers.mud(x,z,height(x,z))?.bare ?? -1)>0) return -1.5
       for(const {path,x:px,z:pz} of nearPaths) if(Math.abs(px-x)<60 && Math.abs(pz-z)<60) room = Math.min(room,path.room(x,z))
       return Math.min(room,2)
@@ -334,5 +341,5 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
       }
     }
   }
-  return {active,update,resolve,forest,field,works,rivers,bridges,tunnels,water,flow,barren,ripple:view.update,breakers:view.breakers}
+  return {active,update,resolve,forest,field,works,rivers,bridges,tunnels,water,flow,barren,soil,ripple:view.update,breakers:view.breakers}
 }

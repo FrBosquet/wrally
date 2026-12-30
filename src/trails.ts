@@ -13,7 +13,8 @@ const clamp = (x:number) => Math.min(1,Math.max(0,x))
 // Linear colours. The dust shader converts them to the output colour space.
 export const dustColors = {
   smoke:[.71,.74,.77], gravel:[.93,.585,.285], grass:[.325,.246,.093],
-  clod:[.069,.042,.018], blade:[.102,.144,.023]
+  clod:[.069,.042,.018], blade:[.102,.144,.023],
+  sand:[.9,.72,.44], rock:[.56,.51,.43], scree:[.6,.54,.45]
 } as const
 
 // Asphalt smoke turns into gravel dust with the loose fraction, and both turn
@@ -168,7 +169,7 @@ export function createTrails(scene:T.Scene,{wheelGrass,circuit}:Simulation) {
       const loose = paved ? outside : 1
       // The verge is never paved, so a wheel on the grass throws earth in either mode.
       // The slopes of a cutting or embankment have no grass and raise road dust.
-      const turf = outside && circuit.bare?.(x,z) ? 0 : outside
+      const turf = outside && circuit.bare?.(x,z) ? 0 : outside, soil = grass.soils?.[wheel.contact]
       const slip = Math.abs(car[wheel.slip])
       // Slip uses a 3 m/s denominator near rest. Spinning tyres can smoke in place.
       const activity = Math.max(velocity,Math.min(18,3*slip))
@@ -190,7 +191,7 @@ export function createTrails(scene:T.Scene,{wheelGrass,circuit}:Simulation) {
       const smoke = clamp((skid-.28)/.72)
       // Grass gives way at lower slip: rolling through it already churns earth.
       const churn = clamp(skid+turf*(.25+skid))
-      const emission = loose*(.26+.26*churn)+turf*(.12+.1*churn)+(1-loose)*smoke*.19
+      const emission = loose*(.26+.26*churn)*(soil==='rock' ? .3 : 1)+turf*(.12+.1*churn)+(1-loose)*smoke*.19
       const spacing = (.58-.15*loose-.2*turf)/budget
       wheel.travel = emission>.005 ? wheel.travel+activity*dt : 0
       if(wheel.travel>spacing) {
@@ -206,6 +207,7 @@ export function createTrails(scene:T.Scene,{wheelGrass,circuit}:Simulation) {
         cloud.loose = loose
         cloud.turf = turf
         dustTint(loose,turf,tint)
+        if(soil) for(let i=0;i<3;i++) tint[i] += (dustColors[soil][i]-tint[i])*outside
         tints.setXYZW(n,tint[0],tint[1],tint[2],0)
         tints.needsUpdate = true
         // Clods of earth and torn grass arc up off the tread and drop back.

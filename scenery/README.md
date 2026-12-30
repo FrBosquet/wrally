@@ -17,6 +17,23 @@ The mesh has a vertex every 3 m, the same as the game. The game rounds off anyth
 
 A road without its own height climbs whatever the ground climbs, up to 35 %. If the export rejects it, smooth the ground there, move the road or give it its own height. A road with its own height stays where it was when the ground changes, so check its cuttings and embankments. Cars cannot rush up a hillside steeper than about 30°.
 
+### Painting the ground
+
+Press **N** to open the sidebar and choose the **Suelo** tab. Each button selects **Relieve**, enters **Sculpt Mode** and picks a brush that paints one kind of ground. **F** changes its size in metres. **Terminar** goes back to **Object Mode**, which shows the same colours. Paint with the brush at full strength.
+
+| Ground | In the game | Plants | Driving |
+| --- | --- | --- | --- |
+| **Automático** | Grass, and the sand and rock of the [coast](#water). It is the ground before painting, so use it to erase. | As now | As now |
+| **Hierba** | Grass, also where the coast would have sand or rock. | Grass, pines and boulders | As on any meadow |
+| **Arena** | The sand of the beach. | None | It slows the car down and has little grip |
+| **Roca** | Bare rock, in layers on a slope and as a cracked slab where it is level. | None | More grip than grass |
+| **Tierra** | Bare earth. | Pines and boulders | Like a gravel road |
+| **Pedregal** | Loose stones. | Pines and boulders | A little less grip than grass, and it slows the car down |
+
+The paint also covers the beds and banks of the rivers and the slopes beside a road, where **Automático** and **Hierba** leave the earth as it is. It never covers a road or a yard. Near the water every ground looks wet. Woods still decide where the pines are: **Arena** and **Roca** clear them.
+
+The paint has a value every 3 m, like the relief, and the game breaks up the edges in ragged patches. Strokes narrower than about 6 m may get lost. The colours are in the attribute **Suelo** of the mesh. The export takes the nearest colour of the panel, so any other brush works too. The panel is a script inside `Valle.blend`, like the road commands below. Its source is [ground_tools.py](../scripts/blender/ground_tools.py).
+
 ## Roads
 
 Each object in **Carreteras** is one road between two junctions. Its name is the road's ID in the game. The ribbon shows the real width and height. It is only a preview: the game builds its own mesh. Unless **Altura propia** is on, the road follows the terrain and the height of the curve does not matter.
@@ -102,7 +119,7 @@ To make one, sculpt a hollow in **Relieve** or find a natural one. Duplicate **L
 
 The sea is **Mar**, another rectangle in **Agua**. A rectangle that goes past the edge of the map is a sea, and has to go on for at least 350 m, so that the haze hides its end. Only its side inside the map has to close on dry ground, or where a river comes in. Raise or lower it to change the tide.
 
-- **Coast:** sculpt it in **Relieve**. Up to 2.6 m above the water and 70 m from the rectangle the game covers the ground with sand, and slopes over 55 % with bare rock. Nothing grows on either.
+- **Coast:** sculpt it in **Relieve**. Up to 2.6 m above the water and 70 m from the rectangle the game covers the ground with sand, and slopes over 55 % with bare rock. Nothing grows on either. [Paint](#painting-the-ground) another ground over them to change that.
 - **Waves** break wherever the shore is. On a gentle slope they carry a floating car back to the beach. Under a cliff nothing does, and the car goes back to the road after two seconds.
 
 A river is a Bézier curve in the **Ríos** collection, inside **Agua**. It runs from the first point of the curve to the last, and the height of the curve is the level of the water. The bed and the banks are dug out of the relief without touching its mesh, and Blender shows both.
@@ -148,6 +165,6 @@ npm run export:valley
 npm run dev
 ```
 
-If Vite is already running, exporting is enough. Open the Vite address with `?world=valley`. On macOS the script looks for Blender in Applications. Set the `BLENDER` environment variable to use another executable. Run `npm test` after changing roads: it drives every road and checks that the meshes have no gaps. Commit the Blender file together with the generated [valley-relief.json](../src/valley-relief.json), [valley-roads.json](../src/valley-roads.json) and [valley-scenery.json](../src/valley-scenery.json). Do not edit them by hand, because the next export overwrites them.
+If Vite is already running, exporting is enough. Open the Vite address with `?world=valley`. On macOS the script looks for Blender in Applications. Set the `BLENDER` environment variable to use another executable. Run `npm test` after changing roads: it drives every road and checks that the meshes have no gaps. Commit the Blender file together with the generated [valley-relief.json](../src/valley-relief.json), [valley-soils.json](../src/valley-soils.json), [valley-roads.json](../src/valley-roads.json) and [valley-scenery.json](../src/valley-scenery.json). Do not edit them by hand, because the next export overwrites them.
 
 **Relieve** also holds a hidden second object, **Relieve base**. It shares its mesh with the visible one, without the cuttings, and the roads and buildings use it to find the ground. Do not delete it.

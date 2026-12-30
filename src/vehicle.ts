@@ -195,8 +195,12 @@ export function stationary() {
 // Grass fraction under each contact patch: 0 on the gravel road, 1 fully on
 // the grass beyond the shoulder.
 type Wheel = 'frontLeft'|'frontRight'|'rearLeft'|'rearRight'
-// `planks` are the wheels on the boards of a wooden bridge.
-export type WheelGrass = Record<Wheel,number> & {paved?:Record<Wheel,boolean>,planks?:Record<Wheel,boolean>}
+// `planks` are the wheels on the boards of a wooden bridge, and `soils` those that
+// have something else than grass under them beyond the shoulder.
+export type WheelGrass = Record<Wheel,number> & {paved?:Record<Wheel,boolean>,planks?:Record<Wheel,boolean>
+  soils?:Partial<Record<Wheel,keyof typeof offRoad>>}
+// The grip and the drag of each ground, against those of grass. Wheels sink into sand.
+export const offRoad = {sand:{grip:.8,drag:6}, rock:{grip:1.25,drag:.4}, scree:{grip:.9,drag:2.5}}
 const noGrass:WheelGrass = {frontLeft:0,frontRight:0,rearLeft:0,rearRight:0}
 type State = ReturnType<typeof stationary>
 const clamp = (x:number,max:number) => Math.max(-max,Math.min(max,x))
@@ -471,7 +475,9 @@ export function integrate(c:State, input:Input, wheelGrass=noGrass, p:Setup=grav
     : p.pitchStiffness*c.pitch+p.pitchDamping*c.pitchRate
   const frontLoad = support*(p.frontWeight-climb*p.cgHeight/p.wheelbase)
     -clamp(pitchMoment/p.wheelbase,support*p.pitchTransferLimit)
-  const grass = (frontGrass+rearGrass)/2
+  const grass = (frontGrass+rearGrass)/2, {soils} = wheelGrass
+  let sinking = grass
+  if(soils) for(const wheel of Object.keys(soils) as Wheel[]) sinking += wheelGrass[wheel]*(offRoad[soils[wheel]!].drag-1)/4
   // The two fixed circuits keep their tuned axle responses. On the network
   // select the fitted compound for each contact, independent of menu settings.
   const mixed = wheelGrass.paved
@@ -486,7 +492,8 @@ export function integrate(c:State, input:Input, wheelGrass=noGrass, p:Setup=grav
   function grip(wheel:Wheel) {
     const fit = fitAt(wheel)
     const road = fit.surfaceGrip*tune(wheel,wheel.startsWith('front') ? 'frontGrip' : 'rearGrip')
-    return road-(road-fit.grassGrip)*wheelGrass[wheel]
+    const soil = soils?.[wheel]
+    return road-(road-fit.grassGrip*(soil ? offRoad[soil].grip : 1))*wheelGrass[wheel]
   }
   const power = engine(c,u,p,input,handbrake)
   c.absActive = false
@@ -575,7 +582,7 @@ export function integrate(c:State, input:Input, wheelGrass=noGrass, p:Setup=grav
   front.y *= 1+lateralBonus('frontLeft','frontRight',frontGrass)
   rear.y *= 1+lateralBonus('rearLeft','rearRight',rearGrass)
   const side = front.y*b+front.x*a
-  const drag = u*(p.linearDrag+p.grassDrag*grass)+p.aeroDrag*u*speed+clamp(u*4,p.rollingDrag)
+  const drag = u*(p.linearDrag+p.grassDrag*sinking)+p.aeroDrag*u*speed+clamp(u*4,p.rollingDrag)
   const ax = (front.x*b-front.y*a+rear.x)/p.mass-drag
   const ay = (side+rear.y)/p.mass
   // Slow the spin first, then damp the rebound as the car lines up.

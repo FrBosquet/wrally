@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { createNetwork } from '../src/road-network.ts'
 import { buildGraph, checkBridges, checkClimbs, checkRivers, checkRoads, checkSlopes, checkSpans, checkStage, checkTunnels, checkWater, checkYards } from './valley-roads.ts'
 import { packRelief, readRelief } from '../src/valley-relief.ts'
+import { packSoils } from '../src/valley-soils.ts'
 import { createRivers } from '../src/river.ts'
 import { isSea } from '../src/water.ts'
 import { rooms } from '../src/rooms/index.ts'
@@ -20,7 +21,7 @@ try {
   if(result.status) throw Error('Error al exportar Valle')
   const {models,houses,forests} = JSON.parse(readFileSync(file,'utf8'))
   const drawn = JSON.parse(readFileSync(roads,'utf8'))
-  const {heights,spacing} = JSON.parse(readFileSync(ground,'utf8'))
+  const {heights,spacing,kinds} = JSON.parse(readFileSync(ground,'utf8'))
   const {lakes,rivers} = JSON.parse(readFileSync(water,'utf8'))
   const relief = packRelief(heights,spacing), grade = readRelief(relief)
   const graph = {...buildGraph(drawn.roads,JSON.parse(readFileSync('src/valley-roads.json','utf8')),grade),yards:drawn.yards}
@@ -57,13 +58,15 @@ try {
     +'\n  ],\n  "yards": [\n'+lines(graph.yards.map(yard=>JSON.stringify(yard)))+'\n  ]\n}\n')
   copyFileSync(file,'src/valley-scenery.json')
   writeFileSync('src/valley-relief.json',JSON.stringify(relief)+'\n')
+  writeFileSync('src/valley-soils.json',JSON.stringify(packSoils(kinds,spacing))+'\n')
   writeFileSync('src/valley-water.json','{\n  "lakes": [\n'+lines(lakes.map(lake=>JSON.stringify(lake)))
     +'\n  ],\n  "rivers": [\n'+lines(rivers.map(river=>JSON.stringify(river)))+'\n  ]\n}\n')
   const spans = net.edges.reduce((sum,e)=>sum+e.bridges.length,0), bores = net.edges.reduce((sum,e)=>sum+e.tunnels.length,0)
   const ponds = lakes.filter(lake=>!isSea(lake)).length
   const metres = net.edges.reduce((sum,e)=>sum+e.length,0)
   console.log(houses.length+' edificios, '+forests.length+' bosques, '+net.edges.length+' carreteras, '
-    +net.links.size+' cruces y finales, '+net.yards.length+' aparcamientos, '+(spans===1 ? '1 puente, ' : spans+' puentes, ')+(bores===1 ? '1 túnel, ' : bores+' túneles, ')+(ponds===1 ? '1 lago, ' : ponds+' lagos, ')+(ponds<lakes.length ? 'mar, ' : '')+(rivers.length===1 ? '1 río, ' : rivers.length+' ríos, ')+(metres/1000).toFixed(1)+' km, relieve de '+Math.round(heights.reduce((a,b)=>Math.min(a,b)))+' a '+Math.round(heights.reduce((a,b)=>Math.max(a,b)))+' m')
+    +net.links.size+' cruces y finales, '+net.yards.length+' aparcamientos, '+(spans===1 ? '1 puente, ' : spans+' puentes, ')+(bores===1 ? '1 túnel, ' : bores+' túneles, ')+(ponds===1 ? '1 lago, ' : ponds+' lagos, ')+(ponds<lakes.length ? 'mar, ' : '')+(rivers.length===1 ? '1 río, ' : rivers.length+' ríos, ')+(metres/1000).toFixed(1)+' km, relieve de '+Math.round(heights.reduce((a,b)=>Math.min(a,b)))+' a '+Math.round(heights.reduce((a,b)=>Math.max(a,b)))+' m, '
+    +(100*kinds.filter(kind=>kind).length/kinds.length).toFixed(1).replace('.',',')+' % del suelo pintado')
 } finally {
   rmSync(temp,{recursive:true,force:true})
 }
