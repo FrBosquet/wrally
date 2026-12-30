@@ -1,4 +1,5 @@
-- 2026-12-30 Add the design sketch and studio renders of the 1986 Rubens Impero
+- 2026-12-30 Add the car and architecture concept images with an inventory of pending buildings
+- 2026-12-30 `ebbcc39` Add the design sketch and studio renders of the 1986 Rubens Impero
 - 2026-12-30 `0afb103` Add pink studio renders of the Bled, Predator, Silberfuchs and both 158s, and keep the measured originals as _ns images
 - 2026-12-30 `c0eb564` Rename Valle.blend to Valley.blend and translate its contents, linked building kits, Blender scripts, exporter messages and road names to English
 - 2026-12-30 `ca17fed` Merge language settings into main and preserve tunnel map labels
