@@ -1,4 +1,5 @@
-- 2026-12-30 Blend Valley road edges and add surface-specific grip
+- 2026-12-30 Add a recording mode with a 9:16 frame, low, side and roadside cameras, and clips saved with the car's sound but no music
+- 2026-12-30 `97858cd` Blend Valley road edges and add surface-specific grip
 - 2026-12-30 `ca17fed` Merge language settings into main and preserve tunnel map labels
 - 2026-12-30 `85ed79e` Merge pull request #20 from FrBosquet/codex/game-language-options
 - 2026-12-30 `0a19881` Add Spanish and English language settings

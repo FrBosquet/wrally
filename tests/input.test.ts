@@ -53,3 +53,11 @@ test('Escape works throughout ignition while track actions stay locked',()=>{
     assert.deepEqual(keyDown(key(code),undefined,false),{hold:true})
   }
 })
+
+test('G, C and V run the recording mode on track only',()=>{
+  for(const [code,action] of [['KeyG','film'],['KeyC','shot'],['KeyV','record']]) {
+    assert.deepEqual(keyDown(key(code),undefined),{action,hold:false})
+    assert.deepEqual(keyDown(key(code),'pause'),{hold:false})
+    assert.deepEqual(keyDown(key(code),undefined,false),{hold:true})
+  }
+})

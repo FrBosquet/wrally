@@ -1,6 +1,6 @@
 // Keyboard state for driving, plus the one-shot actions bound to keys.
 
-export type KeyAction = 'pause'|'garage'|'surface'|'recover'|'enter'|'map'
+export type KeyAction = 'pause'|'garage'|'surface'|'recover'|'enter'|'map'|'film'|'shot'|'record'
 // The menu on top of the track, if any.
 export type Menu = 'pause'|'garage'|'interior'|undefined
 type Key = { code:string, repeat:boolean, altKey:boolean, ctrlKey:boolean, metaKey:boolean }
@@ -18,6 +18,9 @@ export function keyDown(e:Key, menu:Menu, driving=true):{action?:KeyAction, hold
   // Keep held controls for the end of ignition, but only allow menu actions.
   if(!driving) return {hold:true}
   if(e.code==='KeyB') return {action:'map',hold:false}
+  if(e.code==='KeyG') return {action:'film',hold:false}
+  if(e.code==='KeyC') return {action:'shot',hold:false}
+  if(e.code==='KeyV') return {action:'record',hold:false}
   const action = e.code==='KeyT' ? 'surface' : e.code==='KeyR' ? 'recover' : e.code==='Enter' ? 'enter' : undefined
   return {action,hold:true}
 }
