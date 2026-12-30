@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import './interior.css'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -127,7 +128,7 @@ export function createInterior(renderer:T.WebGLRenderer,till:Till) {
   const label = ()=>room.spots.map((spot,i)=>{
     const button = document.createElement('button')
     button.type = 'button'
-    button.textContent = spot.label
+    button.textContent = t(spot.label)
     if(!spot.talk) button.insertAdjacentHTML('beforeend','<kbd>Esc</kbd>')
     button.onclick = ()=>{
       last = i
@@ -165,9 +166,9 @@ export function createInterior(renderer:T.WebGLRenderer,till:Till) {
     buttons = label()
     spots.replaceChildren(...buttons)
     talk.clear()
-    status.textContent = 'Entrando en '+room.name
+    status.textContent = t('Entrando en {room}',{room:t(room.name)})
     giveUp.hidden = true
-    dialog.setAttribute('aria-label',room.title)
+    dialog.setAttribute('aria-label',t(room.title))
     dialog.showModal()
     // Start from the clear view so the cover fades in.
     void dialog.offsetWidth
@@ -177,7 +178,7 @@ export function createInterior(renderer:T.WebGLRenderer,till:Till) {
     } catch(error) {
       console.error(error)
       if(current!==visit) return
-      status.textContent = 'No se ha podido entrar en '+room.name
+      status.textContent = t('No se ha podido entrar en {room}',{room:t(room.name)})
       giveUp.hidden = false
       giveUp.focus()
       return

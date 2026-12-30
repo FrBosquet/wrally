@@ -1,3 +1,4 @@
+- **Play in Spanish or English.** Open **Opciones**, then **Idioma**, and choose **Español** or **English**. You can also switch from the pause menu, and the game remembers your choice.
 - **Switch pine models in Valle.** In **Valle · Exploración libre**, press **P** to cycle through **Original**, **Branches**, and **Hybrid** on the wooded stretch of Alameda.
 - **Explore the farms of Valle.** In **Valle · Exploración libre**, follow the dirt tracks to stone farmhouses and hay barns, then look for the vine-covered balcony at the Posada and the canvas rally tent.
 - **Ford the river.** In **Valle · Exploración libre**, follow Senda for about 270 m until it dips through the water. Cross the shallows anywhere else and the current pushes the car downstream, so steer against it. In the dark pools the car floats and the river carries it away. Upstream it runs through the lake and under a stone bridge, and downstream under a wooden one whose boards rattle.

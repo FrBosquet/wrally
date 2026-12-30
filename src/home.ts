@@ -1,3 +1,4 @@
+import { language, onLanguageChange, t } from './i18n.ts'
 import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { curve } from './engines.ts'
@@ -109,13 +110,13 @@ export function chooseSession(renderer:T.WebGLRenderer,settings:ReturnType<typeo
   const url = new URL(location.href)
   if(!url.searchParams.has('world')) url.searchParams.set('world','valley')
   let selected = scenarioFrom(url.searchParams)
-  for(const entry of scenarios) scenario.add(new Option(entry.label,entry.id))
+  for(const entry of scenarios) scenario.add(new Option(t(entry.label),entry.id))
   function select(entry:Scenario) {
     selected = entry
     scenario.value = entry.id
     document.body.classList.toggle('explore',entry.mode==='free')
     element('clearRecords').hidden = entry.world!=='coast'
-    element('trackName').textContent = entry.name
+    element('trackName').textContent = t(entry.name)
   }
   select(selected)
   scenario.onchange = ()=>select(scenarios[scenario.selectedIndex])
@@ -128,10 +129,23 @@ export function chooseSession(renderer:T.WebGLRenderer,settings:ReturnType<typeo
     const figures = curve(model.engine)
     element('power').textContent = figures.power+' CV'
     element('torque').textContent = figures.torque+' Nm'
-    element('mass').textContent = model.chassis.mass.toLocaleString('es-ES',{useGrouping:true})+' kg'
+    element('mass').textContent = model.chassis.mass.toLocaleString(language,{useGrouping:true})+' kg'
     preview.invalidate()
   }
-  element('pauseTitle').textContent = 'Opciones'
+  let driving = false
+  function translateMenus() {
+    element('pauseTitle').textContent = t(driving ? 'Pausa' : 'Opciones')
+    element('catalogResume').firstChild!.textContent = t(driving ? 'Volver a pista' : 'Volver al menú')+' '
+    element('resume').firstChild!.textContent = t(driving ? 'Volver a pista' : 'Seleccionar coche')+' '
+  }
+  translateMenus()
+  onLanguageChange(translateMenus)
+  const stopTranslatingHome = onLanguageChange(()=>{
+    scenarios.forEach((entry,index)=>{ scenario.options[index].text = t(entry.label) })
+    select(selected)
+    shown = undefined
+    update(settings.model)
+  })
   element('options').onclick = ()=>{
     if(garage.opening) garage.toggle()
     options.showModal()
@@ -154,7 +168,7 @@ export function chooseSession(renderer:T.WebGLRenderer,settings:ReturnType<typeo
       if(garage.opening) garage.toggle()
       setScenario(url.searchParams,selected)
       if(location.protocol!=='file:') history.replaceState(history.state,'',url)
-      stage('Cargando '+selected.name,.5)
+      stage(t('Cargando {scenario}',{scenario:t(selected.name)}),.5)
       showLoading(true)
       renderer.setAnimationLoop(null)
       catalog.removeEventListener('keydown',shortcut)
@@ -162,8 +176,10 @@ export function chooseSession(renderer:T.WebGLRenderer,settings:ReturnType<typeo
       home.remove()
       preview.dispose()
       element('backHome').onclick = null
-      element('pauseTitle').textContent = 'Pausa'
-      for(const id of ['resume','catalogResume']) element(id).firstChild!.textContent = 'Volver a pista '
+      stopTranslatingHome()
+      driving = true
+      translateMenus()
+      onLanguageChange(()=>{ element('trackName').textContent = t(selected.name) })
       resolve(selected)
     }
     element('start').onclick = begin

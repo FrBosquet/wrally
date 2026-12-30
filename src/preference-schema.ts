@@ -1,3 +1,4 @@
+import { type Language } from './i18n.ts'
 import { defaultModel, modelById, modelForEngine, paintsOf } from './models.ts'
 import { soldPaint } from './shop.ts'
 
@@ -7,6 +8,7 @@ export type DriverPreferences = {
   // A model id from models.ts.
   model:string
   paved:boolean
+  language?:Language
   // The paint picked for each model, by model id. A model without one wears its factory paint.
   paints:Record<string,string>
   // Settings form values by input id: numbers for sliders, booleans for checkboxes.
@@ -30,7 +32,9 @@ export const migrations:readonly Migration[] = [
   // 3 → 4: keep the selected Crusader under its production name.
   record=>record.model==='crusader-3.2' ? {...record,model:'crusader-rpv'} : record,
   // 4 → 5: each model remembers its paint.
-  record=>({...record,paints:{}})
+  record=>({...record,paints:{}}),
+  // 5 → 6: the language is optional. Older records use Spanish.
+  record=>record
 ]
 
 export const preferencesVersion = migrations.length+1
@@ -88,6 +92,7 @@ export function validate(record:StoredRecord):DriverPreferences {
   return {
     model:isModelId(record.model) ? record.model : defaultPreferences.model,
     paved:typeof record.paved==='boolean' ? record.paved : defaultPreferences.paved,
+    ...(record.language==='es' || record.language==='en' ? {language:record.language} : {}),
     paints,
     controls
   }

@@ -1,3 +1,4 @@
+import { language, onLanguageChange, setLanguage, t } from './i18n.ts'
 import { defaultModel, modelById, paintOf, type CarModel } from './models.ts'
 import type { Paint } from './paint.ts'
 import { defaultPreferences, type DriverPreferences } from './preference-schema.ts'
@@ -29,6 +30,7 @@ export function createSettings(hooks:SettingsHooks) {
   const tyreVolume = document.querySelector<HTMLInputElement>('#tyreVolume')!
   const musicVolume = document.querySelector<HTMLInputElement>('#musicVolume')!
   const vibration = document.querySelector<HTMLInputElement>('#vibration')!
+  const languageSelect = document.querySelector<HTMLSelectElement>('#language')!
   const ghost = document.querySelector<HTMLInputElement>('#ghost')!
   const assistLabels = {
     abs:'ABS', tractionAssist:'Control de tracción',
@@ -48,13 +50,15 @@ export function createSettings(hooks:SettingsHooks) {
     const controls = Object.fromEntries(fields.map(field => [
       field.id, field.type==='checkbox' ? field.checked : field.valueAsNumber
     ]))
-    savePreferences({model:model.id,paved:isPaved,paints,controls:{...controls,...choices}})
+    savePreferences({model:model.id,paved:isPaved,language,paints,controls:{...controls,...choices}})
   }
   function showEquipment() {
     const stock = setupFor(model,isPaved)
     const front = Math.round(stock.brakeBias*100)
     equipmentTitle.textContent = model.name
-    specs.textContent = `Frenada ${front}/${100-front} · Cambio ${gearboxes[model.gearbox].toLowerCase()}, ${Math.round(stock.shiftTime*1000)} ms`
+    specs.textContent = t('Frenada {front}/{rear} · Cambio {gearbox}, {time} ms',{
+      front,rear:100-front,gearbox:t(gearboxes[model.gearbox]).toLowerCase(),time:Math.round(stock.shiftTime*1000)
+    })
     assistPanel.replaceChildren()
     for(const key of Object.keys(assistLabels) as Aid[]) {
       const value = stock[key]
@@ -65,7 +69,7 @@ export function createSettings(hooks:SettingsHooks) {
       input.id = 'aid.'+model.id+'.'+key
       input.checked = choices[input.id] ?? true
       input.addEventListener('input',()=>{ choices[input.id] = input.checked })
-      label.append(input,' '+assistLabels[key])
+      label.append(input,' '+t(assistLabels[key]))
       if(typeof value==='number') {
         const strength = document.createElement('small')
         strength.textContent = Math.round(value*100)+' %'
@@ -75,7 +79,7 @@ export function createSettings(hooks:SettingsHooks) {
     }
     if(!assistPanel.childElementCount) {
       const empty = document.createElement('p')
-      empty.textContent = 'Sin ayudas electrónicas'
+      empty.textContent = t('Sin ayudas electrónicas')
       assistPanel.append(empty)
     }
   }
@@ -96,12 +100,15 @@ export function createSettings(hooks:SettingsHooks) {
   // Enter on a slider would submit the form and reload the page.
   settings.addEventListener('submit',e => e.preventDefault())
   settings.addEventListener('input',updateSettings)
+  languageSelect.addEventListener('change',()=>setLanguage(languageSelect.value==='en' ? 'en' : 'es'))
+  onLanguageChange(showEquipment)
   settings.addEventListener('change',save)
   settings.addEventListener('pointerup',e => {
     if(e.target instanceof HTMLInputElement) e.target.blur()
   })
   settings.querySelector('#restore')!.addEventListener('click',e => {
     settings.reset()
+    languageSelect.value = language
     choices = {}
     paints = {}
     applyModel(defaultModel)
@@ -153,6 +160,8 @@ export function createSettings(hooks:SettingsHooks) {
         if(field.type==='checkbox' && typeof value==='boolean') field.checked = value
         if(field.type==='range' && typeof value==='number') field.valueAsNumber = value
       }
+      languageSelect.value = saved.language ?? 'es'
+      setLanguage(saved.language ?? 'es')
       paints = {...saved.paints}
       selectSurface(saved.paved)
     },

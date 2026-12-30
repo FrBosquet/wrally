@@ -1,3 +1,4 @@
+import { onLanguageChange, t } from './i18n.ts'
 import { formatTime } from './laps.ts'
 import { canKeepRecords, clearRecords, keepRecord, loadRecords } from './record-store.ts'
 import { beats, cleanLaps, recordKey, type RecordKey, type Records } from './records.ts'
@@ -18,15 +19,20 @@ export function createRecordBook() {
   let celebrated:RecordKey|undefined
   let confirming:ReturnType<typeof setTimeout>|undefined
 
+  onLanguageChange(()=>{
+    clear.textContent = t(confirming ? '¿Borrar todos? Pulsa otra vez' : 'Borrar récords')
+    shown = ''
+  })
+
   function resetClear() {
     clearTimeout(confirming)
     confirming = undefined
-    clear.textContent = 'Borrar récords'
+    clear.textContent = t('Borrar récords')
   }
   clear.addEventListener('click',event => {
     if(event.detail) clear.blur()
     if(!confirming) {
-      clear.textContent = '¿Borrar todos? Pulsa otra vez'
+      clear.textContent = t('¿Borrar todos? Pulsa otra vez')
       confirming = setTimeout(resetClear,4000)
       return
     }
@@ -74,7 +80,7 @@ export function createRecordBook() {
     shown = state
     row.hidden = !records
     row.classList.toggle('new',fresh)
-    label.textContent = fresh ? 'Nuevo récord' : 'Récord'
+    label.textContent = t(fresh ? 'Nuevo récord' : 'Récord')
     time.textContent = record ? formatTime(record.ms) : '—'
   }
 }

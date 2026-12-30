@@ -1,3 +1,4 @@
+import { language, t } from './i18n.ts'
 import { speed, type Car } from './simulation.ts'
 import { buildings } from './valley-scenery.ts'
 import { rooms } from './rooms/index.ts'
@@ -24,7 +25,7 @@ export const shops:Shop[] = rooms.map(room=>{
 })
 
 export function kilometres(stage:{length:number}) {
-  return (stage.length/1000).toFixed(2).replace('.',',')
+  return (stage.length/1000).toLocaleString(language,{minimumFractionDigits:2,maximumFractionDigits:2})
 }
 
 // The driver acts from the yard in front of a building, once the car has stopped.
@@ -34,8 +35,8 @@ export function placeAt(car:Car,stage:ValleyStage,network:Network):Place|undefin
   if(!yard) return
   const ready = speed(car)<stopped
   if(yard===tent) return {kind:'stage',title:'La Cantera · '+kilometres(stage)+' km',ready,
-    detail:ready ? 'Enter / X para ver el rally' : 'Detén el coche para ver el rally'}
+    detail:t(ready ? 'Enter / X para ver el rally' : 'Detén el coche para ver el rally')}
   const shop = shops.find(s=>s.room.building===yard)
-  if(shop) return {kind:'interior',room:shop.room,title:shop.room.title,ready,
-    detail:ready ? 'Enter / X para entrar' : 'Detén el coche para entrar'}
+  if(shop) return {kind:'interior',room:shop.room,title:t(shop.room.title),ready,
+    detail:t(ready ? 'Enter / X para entrar' : 'Detén el coche para entrar')}
 }
