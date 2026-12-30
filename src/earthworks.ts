@@ -30,7 +30,7 @@ type Profile = {level:number[],share:number[]}
 type Work = Profile & {id:string,flat:number,reach:number,points:readonly {x:number,z:number}[],road:Profile}
 export type Bridge = {edge:Edge,a:number,b:number,material:BridgeMaterial,left:boolean,right:boolean
   // From the axis to the outer edge.
-  half:number,paved:boolean
+  half:number,paved:boolean,surface:Edge['surface']
   // Where a point is: how far along the samples of the road and how far to its right.
   locate(x:number,z:number,margin?:number):{s:number,d:number}|undefined
   // The road, with its own slopes at the sides as if there were no bridge.
@@ -50,7 +50,7 @@ const intact = 4
 export type Mouth = {x:number,z:number,dx:number,dz:number,index:number,top:number,wide:number}
 export type Tunnel = {edge:Edge,a:number,b:number,finish:TunnelFinish
   // From the axis to the wall, and from the road to the crown of the vault.
-  half:number,spring:number,crown:number,paved:boolean,mouths:Mouth[]
+  half:number,spring:number,crown:number,paved:boolean,surface:Edge['surface'],mouths:Mouth[]
   locate(x:number,z:number,margin?:number):{s:number,d:number}|undefined
   // The road inside, and the ground in front of either mouth.
   height(x:number,z:number):number
@@ -268,7 +268,7 @@ export function createEarthworks(network:Network|undefined,terrain:Height) {
       const at = locate(x,z)
       return at && boardLift(Math.floor((at.s-span.a)/.32),at.d)
     } : undefined
-    return {...span,edge,half,paved:edge.paved,locate,height,boards}
+    return {...span,edge,half,paved:edge.paved,surface:edge.surface,locate,height,boards}
   }))
   // The road through a tunnel is a second level below the ground.
   const tunnels = (network?.edges ?? []).flatMap(edge=>edge.tunnels.map((span):Tunnel=>{
@@ -283,7 +283,7 @@ export function createEarthworks(network:Network|undefined,terrain:Height) {
       const tall = crown+shell+cover
       return {x:p.x,z:p.z,dx:sign*(r.x-q.x)/length,dz:sign*(r.z-q.z)/length,index,top:level+tall,wide:edge.width/2+berm+tall+lip/2}
     })
-    return {...span,edge,half,spring,crown,paved:edge.paved,mouths:own,locate,height,
+    return {...span,edge,half,spring,crown,paved:edge.paved,surface:edge.surface,mouths:own,locate,height,
       clear:d=>Math.abs(d)>=half ? 0 : spring+rise*Math.sqrt(1-(d/half)**2)}
   }))
   mouths.push(...tunnels.flatMap(t=>t.mouths))

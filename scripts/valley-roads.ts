@@ -12,7 +12,7 @@ import { createRivers, fordDepth, type River } from '../src/river.ts'
 
 type Position = number[]
 type Height = (x:number,z:number)=>number
-export type RoadCurve = {id:string,width:number,surface:string,points:Position[],heights?:number[],bridges?:BridgeDefinition[],tunnels?:TunnelDefinition[]}
+export type RoadCurve = {id:string,width:number,surface:string,finish?:string,shoulder?:string,pattern?:string,points:Position[],heights?:number[],bridges?:BridgeDefinition[],tunnels?:TunnelDefinition[]}
 type End = {id:string,side:'from'|'to',at:Position,was?:string}
 
 const snap = 3 // metres between road ends that count as the same junction
@@ -76,7 +76,16 @@ export function buildGraph(curves:RoadCurve[],previous:Definition,terrain:Height
     const own = points.map((p,i)=>i%3===0 && Math.abs(heights[i]-terrain(p[0],p[1]))>loose)
     return heights.map((y,i)=>own[Math.round(i/3)*3] ? y : null)
   }
-  const roads = sorted.map(({id,width,surface,points,heights,bridges,tunnels})=>{
+  const previousRoads = new Map(previous.roads.map(road=>[road.id,road]))
+  const roads = sorted.map(({id,width,surface,finish,shoulder,pattern,points,heights,bridges,tunnels})=>{
+    const old = previousRoads.get(id)
+    // The modifier previews asphalt or dirt. Keep the saved finish on roads with
+    // custom surfacing unless the curve supplies an explicit finish.
+    const previewSurface = surface==='asphalt' || surface==='dirt'
+    const custom = previewSurface && old && old.surface!=='asphalt' && old.surface!=='dirt' ? old.surface : undefined
+    surface = finish ?? custom ?? surface
+    shoulder ??= old?.shoulder
+    pattern ??= old?.pattern
     if(!(width>=3 && width<=16)) throw Error(id+': the width must be between 3 and 16 m')
     const name = (side:End['side'])=>names.get(groups.find(g=>g.some(e=>e.id===id && e.side===side))!)!
     const from = name('from'), to = name('to')
@@ -89,7 +98,7 @@ export function buildGraph(curves:RoadCurve[],previous:Definition,terrain:Height
     carry(via[0],points[0],nodes[from])
     carry(via.at(-1)!,points.at(-1)!,nodes[to])
     const levels = heights && rise(points,heights)
-    return {id,from,to,width,surface,via,...levels?.some(y=>y!==null) && {heights:levels},...bridges?.length && {bridges},...tunnels?.length && {tunnels}}
+    return {id,from,to,width,surface,...shoulder && {shoulder},...pattern && {pattern},via,...levels?.some(y=>y!==null) && {heights:levels},...bridges?.length && {bridges},...tunnels?.length && {tunnels}}
   })
   return {nodes,roads}
 }

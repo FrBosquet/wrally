@@ -1,3 +1,4 @@
+import { isPaved, roadGrip, type RoadSurface } from './road-surfaces.ts'
 import { integrate, stationary, gravel, gravity, dt, type Input, type Ground, type WheelGrass } from './vehicle.ts'
 import type { Contact } from './contact.ts'
 import { rock, type Lifts } from './sway.ts'
@@ -5,7 +6,7 @@ import { drift, wade, wading } from './water.ts'
 import type { Soil } from './valley-soils.ts'
 export { dt, type Input } from './vehicle.ts'
 
-export type Footing = {height(x:number,z:number):number,paved:boolean
+export type Footing = {height(x:number,z:number):number,paved:boolean,surface?:RoadSurface
   // How far the board at this point sits from its place, or undefined off the
   // boards. Only a wooden bridge has them.
   boards?(x:number,z:number):number|undefined}
@@ -18,7 +19,7 @@ export type Circuit = {
   shoulder:number
   recoveryDistance:number
   freeRoam?:boolean
-  roadAt?(x:number,z:number):{grass:number,paved:boolean}
+  roadAt?(x:number,z:number):{grass:number,paved:boolean,surface?:RoadSurface}
   // The bridge that a car at this height is on, or the tunnel it is in. Everything else
   // describes the ground.
   footing?(x:number,z:number,y:number):Footing|undefined
@@ -87,20 +88,24 @@ export function createSimulation(circuit:Circuit) {
   function wheelGrass(c:Car, setup=gravel):WheelGrass {
     const bridge = circuit.footing?.(c.x,c.z,c.y)
     const paved = circuit.roadAt ? {frontLeft:false,frontRight:false,rearLeft:false,rearRight:false} : undefined
+    const grip = paved && {frontLeft:1,frontRight:1,rearLeft:1,rearRight:1}
     const planks = bridge?.boards ? {frontLeft:false,frontRight:false,rearLeft:false,rearRight:false} : undefined
     let soils:WheelGrass['soils']
     const result:WheelGrass = underWheels(c,setup,(wheel,x,z)=>{
-      if(bridge && paved) {
+      if(bridge && paved && grip) {
         paved[wheel] = bridge.paved
+        grip[wheel] = bridge.boards ? 1 : roadGrip[bridge.surface ?? 'dirt']
         if(planks) planks[wheel] = bridge.boards!(x,z)!==undefined
         return 0
       }
-      if(circuit.roadAt && paved) {
+      if(circuit.roadAt && paved && grip) {
         const surface = circuit.roadAt(x,z), soil = surface.grass>0 && circuit.soil?.(x,z)
-        paved[wheel] = surface.paved
+        paved[wheel] = surface.surface && surface.grass<1 ? isPaved(surface.surface) : surface.paved
+        grip[wheel] = roadGrip[surface.surface ?? 'dirt']
         // Bare earth drives like a gravel road from the edge of the shoulder on.
         if(soil==='earth' && (surface.grass===1 || !surface.paved)) {
           paved[wheel] = false
+          if(surface.grass===1) grip[wheel] = 1
           return 0
         }
         if(soil && soil!=='grass' && soil!=='earth') (soils ??= {})[wheel] = soil
@@ -109,6 +114,7 @@ export function createSimulation(circuit:Circuit) {
       return Math.max(0,Math.min(1,(centreDistance(c.index,x,z)-halfWidth)/shoulder))
     })
     if(paved) result.paved = paved
+    if(grip) result.grip = grip
     if(planks) result.planks = planks
     if(soils) result.soils = soils
     return result

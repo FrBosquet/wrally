@@ -1,4 +1,5 @@
-- 2026-12-30 Add the dev server launch configuration for Claude Code
+- 2026-12-30 Merge origin/main into main and keep the English road names with the new surfaces
+- 2026-12-30 `f6d8b51` Add the dev server launch configuration for Claude Code
 - 2026-12-30 `8fb3cd4` Add a pnpm lockfile
 - 2026-12-30 `9df6f94` Add the open world study with an editable Blender reference of the coast and its export scripts
 - 2026-12-30 `dbbe53f` Add the raw generated images behind the concepts
@@ -6,6 +7,7 @@
 - 2026-12-30 `ebbcc39` Add the design sketch and studio renders of the 1986 Rubens Impero
 - 2026-12-30 `0afb103` Add pink studio renders of the Bled, Predator, Silberfuchs and both 158s, and keep the measured originals as _ns images
 - 2026-12-30 `c0eb564` Rename Valle.blend to Valley.blend and translate its contents, linked building kits, Blender scripts, exporter messages and road names to English
+- 2026-12-30 `97858cd` Blend Valley road edges and add surface-specific grip
 - 2026-12-30 `ca17fed` Merge language settings into main and preserve tunnel map labels
 - 2026-12-30 `85ed79e` Merge pull request #20 from FrBosquet/codex/game-language-options
 - 2026-12-30 `0a19881` Add Spanish and English language settings

@@ -1,3 +1,4 @@
+import type { RoadSurface } from './road-surfaces.ts'
 import type { Tunnel } from './earthworks.ts'
 import { onLanguageChange, t } from './i18n.ts'
 import type { Network } from './road-network.ts'
@@ -16,6 +17,9 @@ const names:Readonly<Record<string,string>> = {
 function title(id:string) {
   const name = id.replace(/\.\d+$/,'')
   return t(names[name] ?? name).toUpperCase()
+}
+const surfaceName:Record<RoadSurface,string> = {
+  asphalt:'Asfalto',dirt:'Tierra',gravel:'Grava',cobblestone:'Adoquín',concrete:'Hormigón'
 }
 
 // North is -Z. World positions and tile boxes share one metres-to-pixels scale.
@@ -112,8 +116,9 @@ export function valleyMap(network:Network,active:ReadonlyMap<number,unknown>) {
     ctx.font = 'bold 11px monospace'
     ctx.fillStyle = '#fff9ed'
     const edge = network.edges.find(e=>car.index>=e.offset && car.index<e.offset+e.points.length)!
-    const location = tunnel ? {yard:undefined,grass:0,paved:tunnel.paved} : network.at(car.x,car.z,ground)
-    const name = location.yard && location.grass<1 ? title(location.yard)+' · '+t('Tierra') : location.grass===1 ? t('Campo') : title(edge.id)+' · '+t(location.paved ? 'Asfalto' : 'Tierra')
+    const location = tunnel ? {yard:undefined,grass:0,surface:tunnel.surface} : network.at(car.x,car.z,ground)
+    const name = location.yard && location.grass<1 ? title(location.yard)+' · '+t('Tierra')
+      : location.grass===1 ? t('Campo') : title(edge.id)+' · '+t(surfaceName[location.surface])
     ctx.fillText(name,10,226)
     ctx.font = '10px Arial'
     ctx.fillStyle = '#bbbbaf'
