@@ -9,7 +9,7 @@ import { orbitCamera } from '../src/orbit.ts'
 import { createNetwork, type BridgeDefinition, type Definition } from '../src/road-network.ts'
 import { dt, type Car } from '../src/simulation.ts'
 import { mount } from '../src/valley.ts'
-import data from '../src/valley-roads.json' with { type:'json' }
+import data from './roads.json' with { type:'json' }
 import { stub } from './helpers.ts'
 import { rock, still } from '../src/sway.ts'
 import { gravel } from '../src/vehicle.ts'

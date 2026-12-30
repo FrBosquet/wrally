@@ -14,7 +14,7 @@ import { tunnelGeometry } from '../src/tunnel-mesh.ts'
 import { daylight } from '../src/tunnel-light.ts'
 import { createTunnels } from '../src/tunnels.ts'
 import { mount } from '../src/valley.ts'
-import data from '../src/valley-roads.json' with { type:'json' }
+import data from './roads.json' with { type:'json' }
 import { stub } from './helpers.ts'
 
 // Two roads in an empty corner of a flat valley. `bajo` runs east ten metres below
@@ -92,13 +92,15 @@ test('one car drives through the tunnel and another over it',()=>{
 })
 
 test('the forest goes on over a tunnel and does not stop a car inside',()=>{
-  const land = createLand(new Scene(),createNetwork()), {tunnel,deck,place} = land.tunnels.plans[0]
+  const net = createNetwork(), land = createLand(new Scene(),net), {tunnel,deck,place} = land.tunnels.plans[0]
   const s = (tunnel.a+tunnel.b)/2, p = place(s,0)
+  const clear = (s:number)=>{ const {x,z} = place(s,0); return net.at(x,z).clearance }
   land.update({x:p.x,z:p.z,vx:0,vz:0})
   const objects = [...land.active.values()].flatMap(tile=>tile.objects)
-  // As dense right over the road as beside it, all the way between the portals.
+  // As dense right over the road as beside it, all the way between the portals, except where
+  // another road crosses the hill.
   for(let from=tunnel.a+4;from+22<tunnel.b;from+=22)
-    assert.ok(objects.filter(o=>{
+    if(Array.from({length:23},(_,i)=>clear(from+i)).every(gap=>gap>0)) assert.ok(objects.filter(o=>{
       const at = tunnel.locate(o.x,o.z)
       return o.radius<.5 && at && at.s>from && at.s<from+22
     }).length>=3,'Pines from '+from)

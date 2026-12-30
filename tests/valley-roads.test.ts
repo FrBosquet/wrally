@@ -6,10 +6,10 @@ import { grade } from '../src/valley-relief.ts'
 import { createRivers } from '../src/river.ts'
 import { lakes, rivers } from '../src/water.ts'
 import data from '../src/valley-roads.json' with { type:'json' }
+import fixed from './roads.json' with { type:'json' }
 import { hills } from './hills.ts'
 
-const map = data as Definition
-const curves = ():RoadCurve[]=>map.roads.map(({id,from,to,width,surface,via,heights,bridges,tunnels})=>{
+const curves = (map = data as Definition):RoadCurve[]=>map.roads.map(({id,from,to,width,surface,via,heights,bridges,tunnels})=>{
   const points = structuredClone([map.nodes[from],...via,map.nodes[to]])
   return {id,width,surface,points,...heights && {heights:heights.map((y,i)=>y ?? grade(points[i][0],points[i][1]))},
     ...bridges && {bridges},...tunnels && {tunnels}}
@@ -94,8 +94,8 @@ test('yards touch a road, clear their building and cover everything there is to 
   assert.throws(()=>yards([]),/Falta el rectángulo "Aparcamiento Posada"/)
 })
 
-// The roads on a fixed relief, all of them on the ground.
-const grounded = ()=>curves().map(({heights,...curve}):RoadCurve=>curve)
+// A fixed copy of the roads on a fixed relief, all of them on the ground.
+const grounded = ()=>curves(fixed as Definition).map(({heights,...curve}):RoadCurve=>curve)
 // Heights of a curve that follows the terrain, with some of its points moved.
 function lift(curve:RoadCurve,metres:Record<number,number>):RoadCurve {
   return {...curve,heights:curve.points.map(([x,z],i)=>hills(x,z)+(metres[Math.round(i/3)] ?? 0))}
@@ -103,22 +103,22 @@ function lift(curve:RoadCurve,metres:Record<number,number>):RoadCurve {
 
 test('only points away from the terrain keep their height',()=>{
   const list = grounded().map(c=>c.id==='cumbre' ? lift(c,{1:.8,2:-7}) : c.id==='mina' ? lift(c,{1:-.5}) : c)
-  const {roads} = buildGraph(list,data,hills)
+  const {roads} = buildGraph(list,fixed,hills)
   assert.equal(roads.find(r=>r.id==='mina')!.heights,undefined)
   const {heights} = roads.find(r=>r.id==='cumbre')!
   assert.deepEqual(heights!.map(y=>y!==null),heights!.map((_,i)=>i>=5 && i<=7))
-  const net = createNetwork(buildGraph(list,data,hills))
+  const net = createNetwork(buildGraph(list,fixed,hills))
   checkRoads(net)
   checkSlopes(net,[],hills)
 })
 
 test('slopes that do not fit are rejected with the road name',()=>{
   const net = (metres:Record<number,number>,extra:RoadCurve[] = [])=>createNetwork(buildGraph(
-    [...grounded().map(c=>c.id==='cumbre' ? lift(c,metres) : c),...extra],data,hills))
+    [...grounded().map(c=>c.id==='cumbre' ? lift(c,metres) : c),...extra],fixed,hills))
   checkSlopes(net({2:-7}),[{name:'Lejos',x:300,z:300,radius:8}],hills)
   assert.throws(()=>checkSlopes(net({0:4}),[],hills),/cumbre: los extremos deben apoyarse/)
   assert.throws(()=>checkSlopes(net({2:-19}),[],hills),/cumbre se separa 1\d m/)
-  const at = data.roads.find(r=>r.id==='cumbre')!.via[5]
+  const at = fixed.roads.find(r=>r.id==='cumbre')!.via[5]
   assert.throws(()=>checkSlopes(net({2:-7}),[{name:'Ermita',x:at[0]+14,z:at[1],radius:5}],hills),/taludes de cumbre invaden Ermita/)
   const [x,z] = at
   assert.throws(()=>checkSlopes(net({2:-7},[straight('vecina',[x-80,z+13],[x+80,z+13])]),[],hills),/taludes de cumbre invaden vecina/)

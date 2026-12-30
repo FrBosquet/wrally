@@ -22,13 +22,14 @@ test('all roads join the same graph and their surface covers the whole centrelin
   for(const edge of edges) {
     assert.ok(links.get(edge.from)?.includes(edge.id))
     assert.ok(links.get(edge.to)?.includes(edge.id))
-    // Over a tunnel there is only the hill.
+    // Over a tunnel there is only the hill, or another road that crosses it.
     const inside = (i:number)=>edge.tunnels.some(t=>i>t.a+edge.width && i<t.b-edge.width)
     const near = (i:number)=>edge.tunnels.some(t=>i>t.a-1 && i<t.b+1)
     edge.points.forEach((point,i)=>{
       const {grass} = network.at(point.x,point.z)
       if(!near(i)) assert.equal(grass,0,edge.id)
-      if(inside(i)) assert.equal(grass,1,edge.id)
+      const crossed = ()=>edges.some(other=>other!==edge && other.points.some(p=>Math.hypot(p.x-point.x,p.z-point.z)<other.width/2+1.5))
+      if(inside(i)) assert.ok(grass===1 || crossed(),edge.id)
     })
     const mid = edge.points.find((_,i)=>i>=edge.points.length/2 && !near(i))!
     assert.equal(network.at(mid.x,mid.z).paved,edge.paved,edge.id)

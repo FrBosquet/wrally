@@ -9,11 +9,11 @@ import { createTrails, dustColors } from '../src/trails.ts'
 import { groundMeshes } from '../src/valley-ground.ts'
 import { createLand, size, tiles } from '../src/valley-land.ts'
 import { mount } from '../src/valley.ts'
-import data from '../src/valley-roads.json' with { type:'json' }
+import data from './roads.json' with { type:'json' }
 import { hills as grade } from './hills.ts'
 
-// Today's roads on a fixed relief, without the heights drawn in them, and with some points of a
-// road raised or lowered in metres.
+// A fixed copy of the roads, which can change in Blender, on a fixed relief. They lose the heights
+// drawn in them, and some points of a road are raised or lowered in metres.
 function raise(changes:Record<string,Record<number,number>>) {
   const map:Definition = structuredClone(data)
   for(const road of map.roads) {
