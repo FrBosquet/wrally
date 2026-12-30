@@ -1,4 +1,6 @@
-- 2026-12-30 Merge origin/main into main and keep the English road names with the new surfaces
+- 2026-12-30 Merge the recording mode from origin/main into main
+- 2026-12-30 `150b5e8` Add a recording mode with a 9:16 frame, low, side and roadside cameras, and clips saved with the car's sound but no music (#22)
+- 2026-12-30 `442f448` Merge origin/main into main and keep the English road names with the new surfaces
 - 2026-12-30 `f6d8b51` Add the dev server launch configuration for Claude Code
 - 2026-12-30 `8fb3cd4` Add a pnpm lockfile
 - 2026-12-30 `9df6f94` Add the open world study with an editable Blender reference of the coast and its export scripts

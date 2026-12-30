@@ -684,7 +684,7 @@ export function createMix(ctx:BaseAudioContext,wheelGrass:Simulation['wheelGrass
     set(tyres.gain,wheels/100)
     set(master.gain,.56)
   }
-  return {update,volume,pipes,knock,pop,ignite,ready}
+  return {update,volume,pipes,knock,pop,ignite,ready,output:ceiling}
 }
 
 // A streamed song with its own fade. It pauses once it has faded out.
@@ -705,6 +705,7 @@ type Track = ReturnType<typeof createTrack>
 
 export function drivingAudio(wheelGrass:Simulation['wheelGrass']) {
   let context:AudioContext|undefined, mix:ReturnType<typeof createMix>|undefined
+  let tap:MediaStreamAudioDestinationNode|undefined
   let motor = 0, wheels = 0, music = 0, outlets:Pipes|undefined
   // The song that comes in with the engine. Streamed, because three minutes of
   // decoded audio would hold some 70 MB.
@@ -793,6 +794,15 @@ export function drivingAudio(wheelGrass:Simulation['wheelGrass']) {
       syncPlayback()
     },
     get active() { return context?.state==='running' },
+    // What a clip hears: the car and the road, never the songs, which may not be ours to publish.
+    recorded() {
+      if(!context || !mix) return
+      if(!tap) {
+        tap = context.createMediaStreamDestination()
+        mix.output.connect(tap)
+      }
+      return tap.stream
+    },
     // Loop the menu song, or fade it out before the start sequence.
     menuMusic(value:boolean) {
       moveTo(value ? 'menu' : undefined)
