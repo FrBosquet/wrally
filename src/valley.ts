@@ -151,9 +151,12 @@ function lapCourse(scene:T.Scene,grade:(x:number,z:number)=>number) {
     return new T.Vector3(x,grade(x,z)+lift,z)
   }
   function strip(a:number,b:number,lift:number,material:T.Material) {
-    const vertices:number[] = [], indices:number[] = [], lanes:number[] = [], driven = material===edging ? 0 : 1
+    const vertices:number[] = [], indices:number[] = [], lanes:number[] = [], fades:number[] = []
+    const driven = material===edging ? 0 : 1
+    const fade = (across:number)=> driven ? 0 : (Math.abs(across)-halfWidth)/shoulder
     for(let i=0;i<=road.length;i++) {
       lanes.push(a,i,halfWidth,driven,b,i,halfWidth,driven)
+      fades.push(fade(a),fade(b))
       vertices.push(...point(i,a,lift).toArray(),...point(i,b,lift).toArray())
       if(i===road.length) break
       const n = 2*i, m = n+2
@@ -162,9 +165,12 @@ function lapCourse(scene:T.Scene,grade:(x:number,z:number)=>number) {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
     geo.setAttribute('lane',new T.Float32BufferAttribute(lanes,4))
+    geo.setAttribute('edgeFade',new T.Float32BufferAttribute(fades,1))
+    geo.setAttribute('junctionDust',new T.BufferAttribute(new Float32Array(fades.length*3),3))
     geo.setIndex(indices)
     geo.computeVertexNormals()
     const mesh = new T.Mesh(geo,material)
+    if(material.transparent) mesh.renderOrder = -2
     mesh.receiveShadow = true
     course.add(mesh)
     return mesh

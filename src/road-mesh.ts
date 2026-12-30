@@ -1,13 +1,14 @@
 import * as T from 'three'
 import { roadMaterial } from './ground-paint.ts'
 import type { Network } from './road-network.ts'
+import { roadFringe as shoulder, type CobblePattern, type RoadSurface } from './road-surfaces.ts'
 import { yardOutline } from './yards.ts'
 
 type Edge = Network['edges'][number]
 type Point = {x:number,z:number}
 type Height = (x:number,z:number)=>number
 const apron = 10 // samples reserved at each junction
-const shoulder = .5
+const yardRim = .5
 // Metres before a junction over which the marks of the traffic fade.
 const fading = 9
 
@@ -28,11 +29,15 @@ class Batch {
   // point belongs to a road: nothing in a junction or a yard.
   lanes:number[] = []
   indices:number[] = []
+  fades:number[] = []
+  deposits:number[] = []
   height:Height
   constructor(height:Height) {
     this.height = height
   }
-  vertex(p:Point,lift=0,across=0,along=0,half=0,share=0) {
+  vertex(p:Point,lift=0,across=0,along=0,half=0,share=0,fade=0,dust=0,gravel=0,acrossApproach=0) {
+    this.fades.push(fade)
+    this.deposits.push(dust,gravel,acrossApproach)
     this.lanes.push(across,along,half,share)
     this.positions.push(p.x,this.height(p.x,p.z)+lift,p.z)
     return this.lanes.length/4-1
@@ -50,6 +55,8 @@ class Batch {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position',new T.Float32BufferAttribute(this.positions,3))
     geo.setAttribute('lane',new T.Float32BufferAttribute(this.lanes,4))
+    geo.setAttribute('edgeFade',new T.Float32BufferAttribute(this.fades,1))
+    geo.setAttribute('junctionDust',new T.Float32BufferAttribute(this.deposits,3))
     geo.setIndex(this.indices)
     geo.computeVertexNormals()
     return geo
@@ -63,13 +70,31 @@ function section(net:Network,edge:Edge,i:number,reverse=false) {
   return (s:number)=>({x:centre.x+dx*s,z:centre.z+dz*s})
 }
 
-type Batches = Record<'asphalt'|'gravel'|'shoulder'|'markings'|'yard'|'rim',Batch>
+const finishKinds = ['asphalt','dirt','gravel','concrete','cobblestone','square'] as const
+type Finish = typeof finishKinds[number]
+function finish(surface:RoadSurface,pattern:CobblePattern):Finish {
+  return surface==='cobblestone' && pattern==='square' ? 'square' : surface
+}
+function verge(edge:Edge):Verge {
+  const surface = edge.paved ? edge.shoulder : edge.surface
+  if(surface==='gravel') return 'gravel verge'
+  if(surface==='cobblestone') return edge.pattern==='square' ? 'square verge' : 'cobblestone verge'
+  return 'shoulder'
+}
+const vergeKinds = ['shoulder','gravel verge','cobblestone verge','square verge'] as const
+type Verge = typeof vergeKinds[number]
+const batchKinds = [...finishKinds,...vergeKinds,'markings','yard','rim'] as const
+type Batches = Record<typeof batchKinds[number],Batch>
+function makeBatches(height:Height) {
+  return Object.fromEntries(batchKinds.map(key=>[key,new Batch(height)])) as Batches
+}
 // On a bridge the structure brings its own verges, and a wooden one its floor.
 // A tunnel has its own verges as well, and its road is drawn apart, when `buried`.
 function ribbon(net:Network,edge:Edge,first:number,end:number,b:Batches,height:Height,buried = false) {
   const ground = b.shoulder.height
   for(const batch of Object.values(b)) batch.height = height
-  const road = edge.paved ? b.asphalt : b.gravel
+  const road = b[finish(edge.surface,edge.pattern)]
+  const fringe = b[verge(edge)]
   const w = edge.width/2, columns = Math.ceil(edge.width), count = edge.points.length-1
   const place = (i:number)=>({along:i*edge.length/count,
     share:Math.min(1,Math.max(0,Math.min(i-apron,count-apron-i)/fading))})
@@ -85,12 +110,13 @@ function ribbon(net:Network,edge:Edge,first:number,end:number,b:Batches,height:H
       if(i>first && k>0 && shown && bridge?.material!=='wood') road.quad(n-columns-2,n-columns-1,n-1,n)
     }
     for(const side of [-1,1]) {
-      const n = b.shoulder.vertex(at(side*w))
-      b.shoulder.vertex(at(side*(w+shoulder)),-.12)
-      if(i>first && !bridge && shown && !buried) b.shoulder.quad(n-4,n-3,n,n+1)
+      const inner = side*w, outer = side*(w+shoulder)
+      const n = fringe.vertex(at(inner),0,inner,along,w,edge.paved ? 0 : share)
+      fringe.vertex(at(outer),0,outer,along,w,edge.paved ? 0 : share,1)
+      if(i>first && !bridge && shown && !buried) fringe.quad(n-4,n-3,n,n+1)
     }
     if(edge.tunnels.some(p=>i>=p.a && i<p.b)!==buried) continue
-    if(!edge.paved || i===end || edge.bridges.some(p=>i>=p.a && i<p.b && p.material==='wood')) continue
+    if(edge.surface!=='asphalt' || i===end || edge.bridges.some(p=>i>=p.a && i<p.b && p.material==='wood')) continue
     const next = section(net,edge,i+1)
     const {along:onward,share:rest} = place(i+1)
     function stripe(a:number,c:number) {
@@ -105,8 +131,8 @@ function ribbon(net:Network,edge:Edge,first:number,end:number,b:Batches,height:H
   for(const batch of Object.values(b)) batch.height = ground
 }
 
-type Rim = {inner:Point,outer?:Point}
-type Corner = Required<Rim>
+type Rim = {inner:Point,outer?:Point,verge:Verge,mouth?:Edge}
+type Corner = Required<Omit<Rim,'verge'|'mouth'>>
 // Construct a single outline in angular order. Opposite arms at a T meet
 // behind the node. At a dead end the outline follows the round end cap.
 function outline(net:Network,node:string) {
@@ -125,7 +151,7 @@ function outline(net:Network,node:string) {
     for(let k=0;k<=columns;k++) {
       const s = (k/columns-.5)*2*a.w
       const outer = k===0 || k===columns ? a.mouth(s+Math.sign(s)*shoulder) : undefined
-      rim.push({inner:a.mouth(s),outer})
+      rim.push({inner:a.mouth(s),outer,verge:verge(a.edge),mouth:a.edge})
     }
     // Intersect the inward extensions of adjacent road edges for the kerb.
     const tip = (arm:typeof a,s:number)=> {
@@ -155,55 +181,91 @@ function outline(net:Network,node:string) {
       const steps = Math.ceil(Math.hypot(delta.x,delta.z))
       for(let k=1;k<=steps;k++) {
         if(finish===last && k===steps) break
-        rim.push({inner:mix(start.inner,finish.inner,k/steps),outer:mix(start.outer!,finish.outer,k/steps)})
+        rim.push({inner:mix(start.inner,finish.inner,k/steps),outer:mix(start.outer!,finish.outer,k/steps),verge:finish===last ? verge(b.edge) : verge(a.edge)})
       }
     }
   }
   return {centre,rim}
 }
 
-// Split mixed triangles on the asphalt boundary used by the tyre queries.
+// Split the junction along signed distances, keeping asphalt above other finishes.
 function junction(net:Network,node:string,b:Batches) {
   const {centre,rim} = outline(net,node)
-  // A point next to the boundary is on it, or it would leave a triangle without area.
-  function point(p:Point) {
-    const d = net.at(p.x,p.z).asphalt
-    return {...p,d:Math.abs(d)<.002 ? 0 : d}
+  const fields = ['asphalt','sealed'] as const
+  const approaches = new Map(net.edges.filter(edge=>!edge.paved && (edge.from===node || edge.to===node)).map(edge=>{
+    const i = Math.min(3,edge.points.length-1)
+    const p = edge.points[edge.from===node ? i : edge.points.length-1-i]
+    const direction = sub(p,centre), length = Math.hypot(direction.x,direction.z)
+    return [edge.id,{x:direction.x/length,z:direction.z/length}]
+  }))
+  type Field = typeof fields[number]
+  function point(p:Point,mouth?:Edge) {
+    const {asphalt,sealed,loose,looseEdge} = net.at(p.x,p.z)
+    const distance = (d:number)=>Math.abs(d)<.002 ? 0 : Math.min(20,d)
+    // Keep every mouth compatible with the unsplit row of its road ribbon.
+    const border = (d:number,own:boolean)=>mouth ? own ? Math.min(0,d) : Math.max(0,d) : d
+    const approach = looseEdge && approaches.get(looseEdge.id)
+    const offset = sub(p,centre)
+    const beyond = approach ? Math.max(0,-offset.x*approach.x-offset.z*approach.z) : 0
+    const acrossApproach = approach ? cross(approach,offset) : 0
+    const dust = mouth || !approach ? 0 : Math.max(0,1-(Math.max(0,loose+.15)+beyond)/3.8)
+    return {...p,asphalt:border(distance(asphalt),mouth?.surface==='asphalt'),
+      sealed:border(distance(sealed),!!mouth?.paved && mouth.surface!=='asphalt'),
+      dust,gravel:looseEdge?.surface==='gravel' ? dust : 0,acrossApproach}
   }
   type Vertex = ReturnType<typeof point>
-  function triangle(a:Vertex,c:Vertex,d:Vertex) {
-    const vertices = [a,c,d]
-    const road:Point[] = [], dirt:Point[] = []
-    for(let i=0;i<3;i++) {
-      const p = vertices[i], q = vertices[(i+1)%3]
-      if(p.d<=0) road.push(p)
-      if(p.d>=0) dirt.push(p)
-      if(p.d*q.d<0) {
-        const cut = mix(p,q,p.d/(p.d-q.d))
-        road.push(cut)
-        dirt.push(cut)
+  function split(poly:Vertex[],field:Field):[Vertex[],Vertex[]] {
+    if(poly.every(p=>p[field]<=0)) return [poly,[]]
+    if(poly.every(p=>p[field]>=0)) return [[],poly]
+    const inside:Vertex[] = [], outside:Vertex[] = []
+    for(let i=0;i<poly.length;i++) {
+      const p = poly[i], q = poly[(i+1)%poly.length]
+      if(p[field]<=0) inside.push(p)
+      if(p[field]>=0) outside.push(p)
+      if(p[field]*q[field]<0) {
+        const t = p[field]/(p[field]-q[field])
+        const lerp = (a:number,c:number)=>a+(c-a)*t
+        const cut = {...mix(p,q,t),asphalt:lerp(p.asphalt,q.asphalt),sealed:lerp(p.sealed,q.sealed),
+          dust:lerp(p.dust,q.dust),gravel:lerp(p.gravel,q.gravel),
+          acrossApproach:lerp(p.acrossApproach,q.acrossApproach),[field]:0}
+        inside.push(cut)
+        outside.push(cut)
       }
     }
-    function fill(batch:Batch,poly:Point[]) {
-      if(poly.length<3) return
-      const ids = poly.map(p=>batch.vertex(p))
-      batch.face(ids[0],ids[1],ids[2])
-      if(ids.length===4) batch.face(ids[0],ids[2],ids[3])
-    }
-    fill(b.asphalt,road)
-    if(vertices.some(v=>v.d>0)) fill(b.gravel,dirt)
+    return [inside,outside]
+  }
+  function fill(poly:Vertex[],kind:'asphalt'|'sealed'|'loose') {
+    if(poly.length<3) return
+    const x = poly.reduce((sum,p)=>sum+p.x,0)/poly.length
+    const z = poly.reduce((sum,p)=>sum+p.z,0)/poly.length
+    const {sealedEdge,looseEdge} = net.at(x,z)
+    const edge = kind==='sealed' ? sealedEdge : looseEdge
+    const batch = b[kind==='asphalt' ? kind : edge ? finish(edge.surface,edge.pattern) : 'dirt']
+    const ids = poly.map(p=>batch.vertex(p,0,0,0,0,0,0,p.dust,p.gravel,p.acrossApproach))
+    if(ids.length===3) return batch.face(ids[0],ids[1],ids[2])
+    // Keep vertices inserted along either material boundary, including collinear ones.
+    const mean = (key:'dust'|'gravel'|'acrossApproach')=>poly.reduce((sum,p)=>sum+p[key],0)/poly.length
+    const hub = batch.vertex({x,z},0,0,0,0,0,0,mean('dust'),mean('gravel'),mean('acrossApproach'))
+    ids.forEach((id,i)=>batch.face(hub,id,ids[(i+1)%ids.length]))
+  }
+  function triangle(a:Vertex,c:Vertex,d:Vertex) {
+    const [tar,other] = split([a,c,d],'asphalt')
+    // Cut both halves so each has exactly the same vertices on their shared edge.
+    for(const poly of split(tar,'sealed')) fill(poly,'asphalt')
+    const [sealed,loose] = split(other,'sealed')
+    fill(sealed,'sealed')
+    fill(loose,'loose')
   }
   const origin = point(centre)
   let previous = rim.map(()=>origin)
   for(let ring=1;ring<=apron;ring++) {
-    const row = rim.map(p=>point(ring===apron ? p.inner : mix(centre,p.inner,ring/apron)))
-    // Snap the material break to an existing perimeter vertex. Otherwise
-    // splitting a triangle here creates a T-junction against the next ribbon.
-    if(ring===apron) for(let k=0;k<row.length;k++) {
+    const row = rim.map(p=>ring===apron ? point(p.inner,p.mouth) : point(mix(centre,p.inner,ring/apron)))
+    // Snap breaks on the outer perimeter to existing vertices.
+    if(ring===apron) for(const field of fields) for(let k=0;k<row.length;k++) {
       const a = row[k], c = row[(k+1)%row.length]
-      if(a.d*c.d<0) {
-        if(Math.abs(a.d)<Math.abs(c.d)) a.d = 0
-        else c.d = 0
+      if(a[field]*c[field]<0) {
+        if(Math.abs(a[field])<Math.abs(c[field])) a[field] = 0
+        else c[field] = 0
       }
     }
     for(let k=0;k<rim.length;k++) {
@@ -215,9 +277,9 @@ function junction(net:Network,node:string,b:Batches) {
   }
   for(let k=0;k<rim.length;k++) {
     const a = rim[k], c = rim[(k+1)%rim.length]
-    const s = b.shoulder
-    if(a.outer && c.outer) s.quad(s.vertex(a.inner),s.vertex(a.outer,-.12),
-      s.vertex(c.inner),s.vertex(c.outer,-.12))
+    const s = b[c.verge]
+    if(a.outer && c.outer) s.quad(s.vertex(a.inner),s.vertex(a.outer,0,0,0,0,0,1),
+      s.vertex(c.inner),s.vertex(c.outer,0,0,0,0,0,1))
   }
 }
 
@@ -225,9 +287,9 @@ function junction(net:Network,node:string,b:Batches) {
 function yard(net:Network,entry:Network['yards'][number],b:Batches) {
   function lift(p:Point,edge:number) {
     const clear = net.at(p.x,p.z).road
-    return clear<-1 ? -.15 : clear<shoulder ? Math.min(-.03,edge) : edge
+    return clear<-1 ? -.15 : clear<yardRim ? Math.min(-.03,edge) : edge
   }
-  const inner = yardOutline(entry), outer = yardOutline(entry,shoulder)
+  const inner = yardOutline(entry), outer = yardOutline(entry,yardRim)
   const rings = Math.ceil(Math.max(...entry.size)/2)
   let previous:number[] = []
   for(let ring=0;ring<=rings;ring++) {
@@ -248,27 +310,35 @@ function yard(net:Network,entry:Network['yards'][number],b:Batches) {
   })
 }
 
-const colours = {asphalt:0x55545a,gravel:0xbe8957,shoulder:0xd0ad7e,markings:0xfff2ce}
+const colours = {
+  asphalt:0x55545a,dirt:0xac8c61,gravel:0xa29884,concrete:0xaaa79d,
+  cobblestone:0x827b71,square:0x827b71,markings:0xfff2ce
+}
+function material(kind:Finish|'markings',fade = false) {
+  return roadMaterial(kind,colours[kind],fade)
+}
 export const paints = {
-  asphalt:()=>roadMaterial('asphalt',colours.asphalt),
-  gravel:()=>roadMaterial('dirt',colours.gravel),
-  shoulder:()=>roadMaterial('dirt',colours.shoulder),
-  markings:()=>roadMaterial('markings',colours.markings)
+  asphalt:()=>material('asphalt'),
+  gravel:()=>material('dirt'),
+  shoulder:()=>material('dirt',true),
+  markings:()=>material('markings')
 }
 // The road through a tunnel, for its own dark materials.
 export function tunnelRoad(net:Network,edge:Edge,a:number,b:number,height:Height) {
-  const batches = {asphalt:new Batch(height),gravel:new Batch(height),
-    shoulder:new Batch(height),markings:new Batch(height),yard:new Batch(height),rim:new Batch(height)}
+  const batches = makeBatches(height)
   ribbon(net,edge,a,b,batches,height,true)
-  return (['asphalt','gravel','markings'] as const).filter(key=>batches[key].indices.length).map(key=>({
-    geometry:batches[key].geometry(),material:paints[key]()}))
+  return [...finishKinds,'markings' as const].filter(key=>batches[key].indices.length).map(key=>({
+    geometry:batches[key].geometry(),material:material(key)}))
 }
 
 export function roadBuilder(net:Network,height:Height,size:number,along:(edge:Edge)=>Height = ()=>height) {
-  const materials = {
-    asphalt:paints.asphalt(),gravel:paints.gravel(),shoulder:paints.shoulder(),markings:paints.markings()
+  const surfaces = {
+    asphalt:material('asphalt'), dirt:material('dirt'), gravel:material('gravel'),
+    concrete:material('concrete'), cobblestone:material('cobblestone'), square:material('square'),
+    shoulder:material('dirt',true), 'gravel verge':material('gravel',true),
+    'cobblestone verge':material('cobblestone',true), 'square verge':material('square',true),
+    markings:material('markings'), yard:material('dirt'), rim:material('dirt')
   }
-  const surfaces = {...materials,yard:materials.gravel,rim:materials.shoulder}
   // Assign whole metre sections by midpoint. Both chunks reconstruct exactly
   // the same terminal row, including its longitudinal texture coordinate.
   const owner = (x:number,z:number)=>Math.floor(x/size+.5)+','+Math.floor(z/size+.5)
@@ -297,8 +367,7 @@ export function roadBuilder(net:Network,height:Height,size:number,along:(edge:Ed
   return (group:T.Group,i:number,j:number)=>{
     const pieces = jobs.get(i+','+j)
     if(!pieces) return
-    const batches = {asphalt:new Batch(height),gravel:new Batch(height),
-      shoulder:new Batch(height),markings:new Batch(height),yard:new Batch(height),rim:new Batch(height)}
+    const batches = makeBatches(height)
     for(const build of pieces) build(batches)
     const buffers:T.BufferGeometry[] = []
     for(const key of Object.keys(batches) as (keyof Batches)[]) {
@@ -306,6 +375,8 @@ export function roadBuilder(net:Network,height:Height,size:number,along:(edge:Ed
       const geo = batches[key].geometry()
       const mesh = new T.Mesh(geo,surfaces[key])
       mesh.name = 'Road '+key
+      // Water at a ford is blended over the road and its verge.
+      if(mesh.material.transparent) mesh.renderOrder = -2
       mesh.receiveShadow = true
       group.add(mesh)
       buffers.push(geo)

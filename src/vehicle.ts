@@ -198,7 +198,7 @@ type Wheel = 'frontLeft'|'frontRight'|'rearLeft'|'rearRight'
 // `planks` are the wheels on the boards of a wooden bridge, and `soils` those that
 // have something else than grass under them beyond the shoulder.
 export type WheelGrass = Record<Wheel,number> & {paved?:Record<Wheel,boolean>,planks?:Record<Wheel,boolean>
-  soils?:Partial<Record<Wheel,keyof typeof offRoad>>}
+  soils?:Partial<Record<Wheel,keyof typeof offRoad>>,grip?:Record<Wheel,number>}
 // The grip and the drag of each ground, against those of grass. Wheels sink into sand.
 export const offRoad = {sand:{grip:.8,drag:6}, rock:{grip:1.25,drag:.4}, scree:{grip:.9,drag:2.5}}
 const noGrass:WheelGrass = {frontLeft:0,frontRight:0,rearLeft:0,rearRight:0}
@@ -491,7 +491,7 @@ export function integrate(c:State, input:Input, wheelGrass=noGrass, p:Setup=grav
   }
   function grip(wheel:Wheel) {
     const fit = fitAt(wheel)
-    const road = fit.surfaceGrip*tune(wheel,wheel.startsWith('front') ? 'frontGrip' : 'rearGrip')
+    const road = fit.surfaceGrip*(wheelGrass.grip?.[wheel] ?? 1)*tune(wheel,wheel.startsWith('front') ? 'frontGrip' : 'rearGrip')
     const soil = soils?.[wheel]
     return road-(road-fit.grassGrip*(soil ? offRoad[soil].grip : 1))*wheelGrass[wheel]
   }

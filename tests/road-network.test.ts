@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Scene } from 'three'
+import { roadFringe, roadGrip } from '../src/road-surfaces.ts'
 import { createNetwork } from '../src/road-network.ts'
 import { createLand, tiles } from '../src/valley-land.ts'
 import { mount } from '../src/valley.ts'
@@ -42,8 +43,8 @@ test('there are no phantom connections between unrelated sample ranges',()=>{
     {id:'two',from:'c',to:'d',width:5,surface:'gravel',via:[]}
   ]})
   assert.equal(two.at(50,100).grass,1)
-  assert.equal(two.at(4.25,60).grass,.5)
-  assert.equal(two.at(103,60).grass,1)
+  assert.ok(Math.abs(two.at(4+roadFringe/2,60).grass-.5)<1e-10)
+  assert.equal(two.at(104,60).grass,1)
 })
 
 test('the central intersection puts the left tyres on asphalt and the right tyres on dirt',()=>{
@@ -52,7 +53,8 @@ test('the central intersection puts the left tyres on asphalt and the right tyre
   const car = {...simulation.start(),x:x+4,z,yaw:0,vz:-12,pressure:1}
   const ground = simulation.wheelGrass(car)
   assert.deepEqual(ground,{frontLeft:0,frontRight:0,rearLeft:0,rearRight:0,
-    paved:{frontLeft:true,frontRight:false,rearLeft:true,rearRight:false}})
+    paved:{frontLeft:true,frontRight:false,rearLeft:true,rearRight:false},
+    grip:{frontLeft:1,frontRight:1,rearLeft:1,rearRight:1}})
   assert.equal(tyreSound(car,true,simulation.wheelGrass).loose,.5)
   assert.equal(tyreSound(car,false,simulation.wheelGrass).loose,.5)
   const input = {throttle:-1,steer:0,slide:false}
@@ -96,4 +98,25 @@ test('each road can be driven end to end using the streamed terrain',()=>{
     }
     assert.ok(i>=edge.points.length-3,edge.id)
   }
+})
+
+test('Valley finishes reach the tyres and reduce the fitted grip per wheel',()=>{
+  for(const [id,surface] of [['cumbre','gravel'],['senda','cobblestone'],['mina','concrete']] as const) {
+    const edge = network.edges.find(e=>e.id===id)!
+    const car = simulation.start(edge.offset+20)
+    const contact = simulation.wheelGrass(car)
+    assert.equal(network.at(car.x,car.z).surface,surface)
+    assert.deepEqual(Object.values(contact.grip!),Array(4).fill(roadGrip[surface]))
+    const input = {throttle:-1,steer:0,slide:false}
+    const sliding = {...car,vx:4,vz:-12}, reference = {...sliding}
+    integrate(sliding,input,contact)
+    integrate(reference,input,{...contact,grip:undefined})
+    assert.notEqual(sliding.vx,reference.vx)
+  }
+  const alameda = network.edges.find(e=>e.id==='alameda')!
+  const {x,z} = alameda.points[30], yaw = network.heading(alameda.offset+30)
+  const verge = alameda.width/2+.35
+  const shoulder = network.at(x+Math.cos(yaw)*verge,z+Math.sin(yaw)*verge)
+  assert.equal(shoulder.surface,'cobblestone')
+  assert.ok(shoulder.grass>0 && shoulder.grass<1)
 })

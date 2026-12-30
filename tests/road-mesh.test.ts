@@ -46,18 +46,18 @@ test('Valley roads follow driving height and meet across junctions and tiles',()
       if(mesh.name==='Road yard' || mesh.name==='Road rim') continue
       const p = mesh.geometry.getAttribute('position'), index = mesh.geometry.getIndex()!
       const points = Array.from({length:p.count},(_,i)=>new Vector3().fromBufferAttribute(p,i))
-      const buried = points.map(v=>grade(v.x,v.z)-v.y>.1)
+      const fade = mesh.geometry.getAttribute('edgeFade')
       const keys = points.map(v=>v.toArray().map(q=>q.toFixed(4)).join(','))
       for(let i=0;i<index.count;i+=3) {
         const ids = [index.getX(i),index.getX(i+1),index.getX(i+2)]
-        if(mesh.name!=='Road shoulder') {
+        if(!mesh.material.transparent) {
           const mid = points[ids[0]].clone().add(points[ids[1]]).add(points[ids[2]]).divideScalar(3)
           maxError = Math.max(maxError,Math.abs(grade(mid.x,mid.z)-mid.y))
         }
         for(let j=0;j<3;j++) {
           const a = ids[j], b = ids[(j+1)%3]
-          // Only the outside edge of the shoulder may end in the terrain.
-          if(buried[a] && buried[b]) continue
+          // The fully transparent outside edge of the verge may end at the terrain.
+          if(fade.getX(a)===1 && fade.getX(b)===1) continue
           const key = [keys[a],keys[b]].sort().join(';')
           edges.set(key,(edges.get(key)??0)+1)
         }
@@ -66,7 +66,43 @@ test('Valley roads follow driving height and meet across junctions and tiles',()
     dispose?.()
     assert.equal(released,group.children.length)
   }
-  assert.deepEqual(names,new Set(['Road asphalt','Road gravel','Road shoulder','Road markings','Road yard','Road rim']))
+  assert.deepEqual(names,new Set(['Road asphalt','Road dirt','Road gravel','Road concrete','Road square','Road shoulder',
+    'Road gravel verge','Road cobblestone verge','Road markings','Road yard','Road rim']))
   assert.ok(maxError<.005,'Height error in metres '+maxError)
   for(const [edge,count] of edges) assert.equal(count,2,edge)
+})
+
+test('loose material stains continuous asphalt where a concrete access and a gravel road meet it',()=>{
+  const net = createNetwork({
+    nodes:{cross:[0,0],north:[0,-60],south:[0,60],west:[-60,0],east:[60,0]},
+    roads:[
+      {id:'north',from:'cross',to:'north',width:8,surface:'asphalt',via:[]},
+      {id:'south',from:'cross',to:'south',width:8,surface:'asphalt',via:[]},
+      {id:'west',from:'cross',to:'west',width:6,surface:'concrete',via:[]},
+      {id:'east',from:'cross',to:'east',width:6,surface:'gravel',via:[]}
+    ]
+  })
+  const group = new Group()
+  const dispose = roadBuilder(net,()=>0,300)(group,0,0)
+  assert.equal(net.at(-3.5,0).surface,'asphalt')
+  assert.equal(net.at(-4.5,0).surface,'concrete')
+  assert.equal(net.at(4.5,0).surface,'gravel')
+  const road = group.getObjectByName('Road asphalt')
+  assert.ok(road instanceof Mesh)
+  const position = road.geometry.getAttribute('position'), dust = road.geometry.getAttribute('junctionDust')
+  let deposits = 0
+  for(let i=0;i<position.count;i++) {
+    if(Math.abs(position.getZ(i))>9) assert.equal(dust.getX(i),0)
+    if(dust.getX(i)<=0) continue
+    if(position.getX(i)>1) deposits++
+    if(position.getX(i)<-3.5) assert.ok(dust.getX(i)<.12)
+    assert.equal(dust.getY(i),dust.getX(i))
+    assert.ok(Math.abs(dust.getZ(i)-position.getZ(i))<.001)
+  }
+  assert.ok(deposits>0)
+  const concrete = group.getObjectByName('Road concrete')
+  assert.ok(concrete instanceof Mesh)
+  const access = concrete.geometry.getAttribute('position')
+  for(let i=0;i<access.count;i++) assert.ok(access.getX(i)<=-3.98)
+  dispose?.()
 })

@@ -229,8 +229,11 @@ def roads():
                 controls.append(point.handle_right)
         controls = [matrix @ c for c in controls]
         road = dict(id=obj.name, width=round(values['Ancho'], 2),
-                    surface='asphalt' if values['Asfalto'] else 'gravel',
+                    surface='asphalt' if values['Asfalto'] else 'dirt',
                     points=[[round(p.x, 3), round(-p.y, 3)] for p in controls])
+        for key in ('finish', 'shoulder', 'pattern'):
+            if key in obj:
+                road[key] = obj[key]
         if values['Altura propia']:
             road['heights'] = [round(p.z, 3) for p in controls]
         for key, found in (('bridges', bridges(obj)), ('tunnels', tunnels(obj))):
