@@ -184,163 +184,169 @@
 <body>
   <div id="loading" role="status" aria-live="polite" aria-busy="true">
     <h1>WRALLY</h1>
-    <p id="loadingStage">Cargando…</p>
+    <p data-i18n id="loadingStage">Cargando…</p>
     <div class="track"><div id="loadingBar"></div></div>
   </div>
   <dialog id="home" aria-labelledby="homeTitle">
     <header>
       <div class="wordmark">WRALLY</div>
-      <button id="options" aria-haspopup="dialog">
+      <button data-i18n id="options" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m5 0h8M3 17h9m5 0h4"/><circle cx="10.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>
         Opciones
       </button>
     </header>
     <div id="preview" aria-hidden="true"></div>
     <div class="setup">
-      <h1 id="homeTitle">Partida rápida</h1>
-      <label>Escenario
+      <h1 data-i18n id="homeTitle">Partida rápida</h1>
+      <label data-i18n>Escenario
         <select id="scenario"></select>
       </label>
       <button id="openGarage" type="button" aria-haspopup="dialog" aria-controls="garage" aria-keyshortcuts="M">
-        <span>Ir al garaje<span id="homeModel"></span></span>
+        <span data-i18n>Ir al garaje<span id="homeModel"></span></span>
         <kbd>M</kbd>
       </button>
-      <p id="homeNotice" role="alert" hidden>No se ha podido abrir el garaje. Vuelve a intentarlo.</p>
-      <button id="start" autofocus>Arrancar
+      <p data-i18n id="homeNotice" role="alert" hidden>No se ha podido abrir el garaje. Vuelve a intentarlo.</p>
+      <button data-i18n id="start" autofocus>Arrancar
         <svg viewBox="0 0 28 24" aria-hidden="true"><path d="M2 12h23M15 3l10 9-10 9"/></svg>
       </button>
     </div>
     <div id="specs" aria-live="polite">
-      <div>Potencia<output id="power"></output></div>
-      <div>Par máximo<output id="torque"></output></div>
-      <div>Peso<output id="mass"></output></div>
+      <div data-i18n>Potencia<output id="power"></output></div>
+      <div data-i18n>Par máximo<output id="torque"></output></div>
+      <div data-i18n>Peso<output id="mass"></output></div>
     </div>
   </dialog>
   <aside><b>WRALLY</b> <span id="trackName">Costa</span> · <span id="lap">Vuelta 1</span>
     <div id="trackStatus">
-      <span id="gearHold" hidden>Marcha fija</span>
+      <span data-i18n id="gearHold" hidden>Marcha fija</span>
       <span id="fps">— FPS</span>
     </div>
     <div id="timing">
-      <div><span>Actual</span><div id="lapTime" role="timer">0:00.000</div></div>
+      <div><span data-i18n>Actual</span><div id="lapTime" role="timer">0:00.000</div></div>
       <div id="record" hidden><span>Récord</span><div id="recordTime">—</div></div>
-      <ol id="lapHistory" aria-label="Tiempos por vuelta"></ol>
+      <ol data-i18n-label id="lapHistory" aria-label="Tiempos por vuelta"></ol>
     </div>
   </aside>
-  <dialog id="garage" aria-label="Garaje">
+  <dialog data-i18n-label id="garage" aria-label="Garaje">
     <div id="catalog">
-      <div class="catalogHead"><button id="catalogBack">‹ Marcas</button><span id="catalogMake"></span></div>
+      <div class="catalogHead"><button data-i18n id="catalogBack">‹ Marcas</button><span id="catalogMake"></span></div>
       <h1 id="catalogTitle">Marca</h1>
       <div id="cards" role="group" aria-labelledby="catalogTitle"></div>
       <div class="catalogFoot"><span id="currentCar"></span><button id="catalogResume">Volver al menú <kbd>M</kbd></button></div>
     </div>
     <div id="bench">
-      <header><h1>Versión</h1><button id="modelsBack">‹ Modelos</button></header>
-      <div id="choices" role="group" aria-label="Versión"></div>
+      <header><h1 data-i18n>Versión</h1><button data-i18n id="modelsBack">‹ Modelos</button></header>
+      <div data-i18n-label id="choices" role="group" aria-label="Versión"></div>
       <div id="paint">
-        <h2 id="paintTitle">Pintura</h2>
+        <h2 data-i18n id="paintTitle">Pintura</h2>
         <p aria-live="polite"><b id="paintName"></b> <span id="paintFinish"></span></p>
         <div id="paints" role="group" aria-labelledby="paintTitle"></div>
       </div>
       <p id="modelInfo"><b id="modelEngine"></b> <b id="modelChassis"></b> <b id="modelDrive"></b> <b id="modelGearbox"></b></p>
       <div id="peaks">
-        <div>Par máximo<output id="nm"></output><span id="nmRpm"></span></div>
-        <div>Potencia máxima<output id="cv"></output><span id="cvRpm"></span></div>
+        <div data-i18n>Par máximo<output id="nm"></output><span id="nmRpm"></span></div>
+        <div data-i18n>Potencia máxima<output id="cv"></output><span id="cvRpm"></span></div>
       </div>
       <figure>
-        <figcaption>Plena carga · RPM × 1000</figcaption>
-        <svg id="chart" viewBox="0 0 360 174" role="img" aria-label="Curvas de par en Nm y potencia en CV"></svg>
+        <figcaption data-i18n>Plena carga · RPM × 1000</figcaption>
+        <svg data-i18n-label id="chart" viewBox="0 0 360 174" role="img" aria-label="Curvas de par en Nm y potencia en CV"></svg>
       </figure>
       <footer><button id="resume">Seleccionar coche <kbd>M</kbd></button></footer>
     </div>
-    <div id="showroom"><div><span id="modelMake"></span><b id="modelName"></b><span id="modelDescription"></span></div><p>Arrastra para girar el coche</p></div>
+    <div id="showroom"><div><span id="modelMake"></span><b id="modelName"></b><span id="modelDescription"></span></div><p data-i18n>Arrastra para girar el coche</p></div>
   </dialog>
   <dialog id="room">
     <div id="roomSpots"></div>
-    <p id="roomMoney" aria-label="Dinero"></p>
-    <div id="roomCover"><p id="roomStatus" role="status"></p><button id="roomGiveUp" type="button" hidden>Volver al coche</button></div>
+    <p data-i18n-label id="roomMoney" aria-label="Dinero"></p>
+    <div id="roomCover"><p id="roomStatus" role="status"></p><button data-i18n id="roomGiveUp" type="button" hidden>Volver al coche</button></div>
   </dialog>
   <dialog id="briefing" aria-label="La Cantera"></dialog>
   <dialog id="pause" aria-labelledby="pauseTitle">
     <div id="pausePanel">
     <div id="pauseMenu">
       <h1 id="pauseTitle">Pausa</h1>
-      <button id="continue" type="button" autofocus>Continuar <kbd>Esc</kbd></button>
-      <button id="backHome" type="button">Volver al menú <kbd>Esc</kbd></button>
-      <button id="restart" type="button">Reiniciar</button>
-      <button id="toGarage" type="button" aria-haspopup="dialog">Ir al garaje <kbd>M</kbd></button>
-      <button id="mainMenu" type="button">Menú principal</button>
-      <p id="pauseCar">Coche: <span id="currentModel"></span>. Si lo cambias, la carrera vuelve a empezar.</p>
-      <p id="garageNotice" role="alert" hidden>No se ha podido cargar el garaje. Vuelve a intentarlo.</p>
+      <button data-i18n id="continue" type="button" autofocus>Continuar <kbd>Esc</kbd></button>
+      <button data-i18n id="backHome" type="button">Volver al menú <kbd>Esc</kbd></button>
+      <button data-i18n id="restart" type="button">Reiniciar</button>
+      <button data-i18n id="toGarage" type="button" aria-haspopup="dialog">Ir al garaje <kbd>M</kbd></button>
+      <button data-i18n id="mainMenu" type="button">Menú principal</button>
+      <p data-i18n id="pauseCar">Coche: <span id="currentModel"></span>. Si lo cambias, la carrera vuelve a empezar.</p>
+      <p data-i18n id="garageNotice" role="alert" hidden>No se ha podido cargar el garaje. Vuelve a intentarlo.</p>
       <div id="controlsHelp">
-        <h2>Controles en pista</h2>
+        <h2 data-i18n>Controles en pista</h2>
         <dl>
-          <dt>WASD / Flechas</dt><dd>Conducir</dd>
-          <dt>S / ↓</dt><dd>Frenar. Pulsa de nuevo en parado para retroceder.</dd>
-          <dt>Espacio</dt><dd id="handbrakeHelp"></dd>
+          <dt data-i18n>WASD / Flechas</dt><dd data-i18n>Conducir</dd>
+          <dt>S / ↓</dt><dd data-i18n>Frenar. Pulsa de nuevo en parado para retroceder.</dd>
+          <dt data-i18n>Espacio</dt><dd id="handbrakeHelp"></dd>
           <dt>Q / X / □</dt><dd id="gearHelp"></dd>
-          <dt>R</dt><dd>Volver a pista</dd>
-          <dt class="lapOnly">Intro</dt><dd class="lapOnly">Reiniciar</dd>
-          <dt class="exploreOnly">Intro / X / □</dt><dd class="exploreOnly">Ver el rally en la carpa o entrar en un edificio, con el coche parado</dd>
-          <dt class="exploreOnly">B</dt><dd class="exploreOnly">Mapa y límites de zonas</dd>
-          <dt>Esc</dt><dd>Pausa y opciones</dd>
-          <dt>M</dt><dd>Garaje</dd>
-          <dt class="lapOnly">T</dt><dd class="lapOnly">Tierra / asfalto</dd>
-          <dt>Arrastrar</dt><dd>Girar la cámara</dd>
+          <dt>R</dt><dd data-i18n>Volver a pista</dd>
+          <dt data-i18n class="lapOnly">Intro</dt><dd data-i18n class="lapOnly">Reiniciar</dd>
+          <dt data-i18n class="exploreOnly">Intro / X / □</dt><dd data-i18n class="exploreOnly">Ver el rally en la carpa o entrar en un edificio, con el coche parado</dd>
+          <dt class="exploreOnly">B</dt><dd data-i18n class="exploreOnly">Mapa y límites de zonas</dd>
+          <dt>Esc</dt><dd data-i18n>Pausa y opciones</dd>
+          <dt>M</dt><dd data-i18n>Garaje</dd>
+          <dt class="lapOnly">T</dt><dd data-i18n class="lapOnly">Tierra / asfalto</dd>
+          <dt data-i18n>Arrastrar</dt><dd data-i18n>Girar la cámara</dd>
         </dl>
         <div id="pad" hidden>
-          <p><span>Mando</span> Stick izq. para girar · Stick der. para la cámara · RT acelerar · LT frenar · A / ✕ freno de mano · X / □ marcha · Start pausa</p>
-          <p id="audioHint">Haz clic para activar el sonido</p>
+          <p data-i18n><span data-i18n>Mando</span> Stick izq. para girar · Stick der. para la cámara · RT acelerar · LT frenar · A / ✕ freno de mano · X / □ marcha · Start pausa</p>
+          <p data-i18n id="audioHint">Haz clic para activar el sonido</p>
         </div>
       </div>
-      <p id="pausePad" hidden><span>Mando</span> Cruceta o stick izq. moverse y ajustar · A / ✕ aceptar · B / ○ volver</p>
+      <p data-i18n id="pausePad" hidden><span data-i18n>Mando</span> Cruceta o stick izq. moverse y ajustar · A / ✕ aceptar · B / ○ volver</p>
     </div>
-    <form id="settings" aria-label="Opciones">
-    <h3 class="lapOnly">Superficie</h3>
-    <div class="modes lapOnly" role="group" aria-label="Superficie de pista">
-      <button type="button" id="gravel" aria-pressed="true">Tierra</button>
-      <button type="button" id="asphalt" aria-pressed="false">Asfalto</button>
+    <form data-i18n-label id="settings" aria-label="Opciones">
+    <h3 data-i18n class="lapOnly">Superficie</h3>
+    <div data-i18n-label class="modes lapOnly" role="group" aria-label="Superficie de pista">
+      <button data-i18n type="button" id="gravel" aria-pressed="true">Tierra</button>
+      <button data-i18n type="button" id="asphalt" aria-pressed="false">Asfalto</button>
     </div>
-    <span id="storageWarning" hidden>El navegador no permite guardar los ajustes.</span>
-    <h3>Gráficos</h3>
-    <label for="quality">Calidad
-      <em>Automática baja la resolución, el polvo y la hierba cuando el equipo no llega a la frecuencia de la pantalla.</em>
-      <select id="quality">
-        <option value="auto" selected>Automática</option>
-        <option value="high">Alta</option>
-        <option value="medium">Media</option>
-        <option value="low">Baja</option>
+    <span data-i18n id="storageWarning" hidden>El navegador no permite guardar los ajustes.</span>
+    <label data-i18n for="language">Idioma
+      <select id="language">
+        <option value="es" lang="es" selected>Español</option>
+        <option value="en" lang="en">English</option>
       </select>
     </label>
-    <h3>Sonido</h3>
-    <label for="motorVolume">Motor <output for="motorVolume">65 %</output>
+    <h3 data-i18n>Gráficos</h3>
+    <label data-i18n for="quality">Calidad
+      <em data-i18n>Automática baja la resolución, el polvo y la hierba cuando el equipo no llega a la frecuencia de la pantalla.</em>
+      <select id="quality">
+        <option data-i18n value="auto" selected>Automática</option>
+        <option data-i18n value="high">Alta</option>
+        <option data-i18n value="medium">Media</option>
+        <option data-i18n value="low">Baja</option>
+      </select>
+    </label>
+    <h3 data-i18n>Sonido</h3>
+    <label data-i18n for="motorVolume">Motor <output for="motorVolume">65 %</output>
       <input id="motorVolume" type="range" value="65">
     </label>
-    <label for="tyreVolume">Ruedas e impactos <output for="tyreVolume">75 %</output>
+    <label data-i18n for="tyreVolume">Ruedas e impactos <output for="tyreVolume">75 %</output>
       <input id="tyreVolume" type="range" value="75">
     </label>
-    <label for="musicVolume">Música <output for="musicVolume">40 %</output>
+    <label data-i18n for="musicVolume">Música <output for="musicVolume">40 %</output>
       <input id="musicVolume" type="range" value="40">
     </label>
-    <h3>Mando</h3>
-    <label for="vibration">Vibración <output for="vibration">80 %</output>
-      <em>Golpes, aterrizajes, roces y ABS.</em>
+    <h3 data-i18n>Mando</h3>
+    <label data-i18n for="vibration">Vibración <output for="vibration">80 %</output>
+      <em data-i18n>Golpes, aterrizajes, roces y ABS.</em>
       <input id="vibration" type="range" value="80">
     </label>
-    <h3 class="lapOnly">Carrera</h3>
-    <label class="lapOnly"><input id="ghost" type="checkbox" checked> Coche fantasma
-      <em>Repite tu mejor vuelta de la sesión.</em>
+    <h3 data-i18n class="lapOnly">Carrera</h3>
+    <label data-i18n class="lapOnly"><input id="ghost" type="checkbox" checked> Coche fantasma
+      <em data-i18n>Repite tu mejor vuelta de la sesión.</em>
     </label>
     <h3 id="equipmentTitle">Equipamiento</h3>
     <div id="carSpecs"></div>
     <div id="carAssists" role="group" aria-labelledby="equipmentTitle"></div>
-    <button id="restore" type="button">Restablecer ajustes</button>
-    <button id="clearRecords" type="button">Borrar récords</button>
+    <button data-i18n id="restore" type="button">Restablecer ajustes</button>
+    <button data-i18n id="clearRecords" type="button">Borrar récords</button>
     </form>
     </div>
   </dialog>
-  <section aria-label="Instrumentación">
-    <svg id="transmission" viewBox="0 0 108 158" role="img" aria-label="Reparto de par por rueda">
+  <section data-i18n-label aria-label="Instrumentación">
+    <svg data-i18n-label id="transmission" viewBox="0 0 108 158" role="img" aria-label="Reparto de par por rueda">
       <rect x="1" y="1" width="106" height="156" rx="14" fill="var(--face)" stroke="#525351" stroke-width="2"/>
       <path d="M47 19L54 12L61 19" fill="none" stroke="var(--ink)" stroke-width="2.5"/>
       <path class="shaft" d="M54 39V79"/>
@@ -352,7 +358,7 @@
       <rect x="26" y="68" width="56" height="22" rx="5" fill="var(--face)" stroke="var(--ring)"/>
       <text id="driveLabel" x="54" y="84" fill="var(--units)" font-size="13" letter-spacing="1"></text>
     </svg>
-    <svg id="shifter" viewBox="-54 -78 108 156" role="img" aria-label="Palanca de cambios">
+    <svg data-i18n-label id="shifter" viewBox="-54 -78 108 156" role="img" aria-label="Palanca de cambios">
       <defs>
         <radialGradient id="knobShade" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="#a3a8a8"/><stop offset=".35" stop-color="#5d6363"/><stop offset="1" stop-color="#2b2f30"/></radialGradient>
       </defs>
@@ -403,7 +409,7 @@
     <div class="dial"><div id="bar"></div></div>
     <small><span id="rpm">950</span> RPM</small>
     </div>
-    <div class="braking">FRENO <div class="pressure"><div id="pressure"></div></div><span id="absLight">ABS</span></div>
+    <div data-i18n class="braking">FRENO <div class="pressure"><div id="pressure"></div></div><span id="absLight">ABS</span></div>
   </section>
   <script type="module" src="/src/boot.ts"></script>
 </body>

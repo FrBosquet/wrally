@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 // Startup overlay. Its markup lives in index.html so it paints before any
 // script runs. Stages only report progress; they never block the game.
 const overlay = document.getElementById('loading')!
@@ -35,12 +36,12 @@ export function fail(error:unknown) {
   // A model checked out without Git LFS is a short text pointer, not glTF.
   const pointer = /git-lfs|version ht/.test(message)
   label.textContent = pointer
-    ? 'Faltan los modelos 3D. Ejecuta git lfs pull y recarga.'
-    : 'No se ha podido cargar el juego.'
+    ? t('Faltan los modelos 3D. Ejecuta git lfs pull y recarga.')
+    : t('No se ha podido cargar el juego.')
   const detail = document.createElement('small')
   detail.textContent = message
   const retry = document.createElement('button')
-  retry.textContent = 'Recargar'
+  retry.textContent = t('Recargar')
   retry.addEventListener('click',() => location.reload())
   label.after(detail,retry)
   retry.focus()

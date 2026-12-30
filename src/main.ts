@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import { lapSession } from './laps.ts'
 import { garageLoader } from './garage-loader.ts'
 import { drivingAudio } from './sound.ts'
@@ -142,11 +143,11 @@ world.showAsphalt(settings.paved)
 const records = world.coastRecords ? book : undefined
 if(circuit.freeRoam) {
   document.querySelector<HTMLElement>('#timing')!.hidden = true
-  document.querySelector('#lap')!.textContent = 'Exploración libre'
+  document.querySelector('#lap')!.textContent = t('Exploración libre')
 }
 // Compile every program in parallel behind the loading screen. Otherwise the
 // first frames stall the browser while the GPU links shaders.
-stage('Preparando los gráficos',.7)
+stage(t('Preparando los gráficos'),.7)
 await renderer.compileAsync(scene,camera)
 // The ghost stays visible until its programs are compiled, then waits for a best lap.
 ghostCar.visible = false
@@ -229,11 +230,11 @@ const interior = createInterior(renderer,{
 })
 // Pay for a finished stage, and say under the time what it was worth.
 async function settle(ms:number) {
-  world.note?.('')
+  world.note?.(()=> '')
   const won = prizeFor(ms)
-  if(!won) return world.note?.('Sin premio: hay que bajar de '+target)
+  if(!won) return world.note?.(()=>t('Sin premio: hay que bajar de {time}',{time:target}))
   const {money} = await purse.earn(won)
-  world.note?.('+'+euros(won)+' · Tienes '+euros(money))
+  world.note?.(()=>t('+{prize} · Tienes {balance}',{prize:euros(won),balance:euros(money)}))
 }
 const briefing = createBriefing(()=>{ if(world.stage?.begin()) place(false) })
 // The conversation or the room on screen.

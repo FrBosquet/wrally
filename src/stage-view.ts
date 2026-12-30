@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import * as T from 'three'
 import { formatTime } from './laps.ts'
 import type { Place } from './places.ts'
@@ -92,16 +93,16 @@ export function stageView(scene:T.Scene,s:ValleyStage,height:(x:number,z:number)
   return (car:Point,place?:Place,note='')=>{
     start.visible = s.phase==='free' || s.phase==='countdown'
     race.visible = s.active()
-    show(lap,s.active() ? 'La Cantera' : 'Exploración libre')
+    show(lap,s.active() ? 'La Cantera' : t('Exploración libre'))
     let message = '', detail = ''
     if(s.phase==='countdown') message = String(3-Math.floor(s.ms/1000))
     if(s.phase==='racing') {
-      if(s.ms<900) message = '¡YA!'
+      if(s.ms<900) message = t('¡YA!')
       const {turn,metres,missed} = s.guidance(car)
-      const cue = turn===undefined ? 'Meta' : arrow(turn)+' '+(turn>0 ? 'Derecha' : turn<0 ? 'Izquierda' : 'Recto')
-      detail = formatTime(s.ms)+'\n'+(missed ? 'Fuera de ruta · R para volver' : cue+' · '+(metres ? metres+' m' : 'Ahora'))
+      const cue = turn===undefined ? t('Meta') : arrow(turn)+' '+t(turn>0 ? 'Derecha' : turn<0 ? 'Izquierda' : 'Recto')
+      detail = formatTime(s.ms)+'\n'+(missed ? t('Fuera de ruta · R para volver') : cue+' · '+(metres ? metres+' m' : t('Ahora')))
     } else if(s.phase==='finished') {
-      detail = 'La Cantera · Tiempo final'+(note && '\n'+note)
+      detail = t('La Cantera · Tiempo final')+(note && '\n'+note)
       message = formatTime(s.ms)
     } else if(place) detail = place.title+'\n'+place.detail
     show(info,detail)

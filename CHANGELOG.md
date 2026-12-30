@@ -1,4 +1,7 @@
-- 2026-12-30 Paint the ground of the valley in Blender with sand, rock, earth, scree or grass, each with its own look, plants, grip, drag and dust
+- 2026-12-30 Merge language settings into main and preserve tunnel map labels
+- 2026-12-30 `85ed79e` Merge pull request #20 from FrBosquet/codex/game-language-options
+- 2026-12-30 `0a19881` Add Spanish and English language settings
+- 2026-12-30 `73a9f20` Paint the ground of the valley in Blender with sand, rock, earth, scree or grass, each with its own look, plants, grip, drag and dust
 - 2026-12-30 `4ad9116` Paint the valley grounds, roads and boulders in shaders, grow grass over the open ground, give the valley a blue sky and keep only the new pines
 - 2026-12-30 `1255c7d` Fan the river out into the sea so that no waves cross its mouth
 - 2026-12-30 `3d531b7` Open the west of the valley to the sea, with a beach, cliffs, waves that are seen and heard, and the coast road Cornisa over the river mouth

@@ -1,3 +1,4 @@
+import { t } from '../i18n.ts'
 import type { Finish } from '../paint.ts'
 import { euros, prize, stock, target } from '../shop.ts'
 import type { Wallet } from '../wallet.ts'
@@ -28,7 +29,7 @@ const talks:Record<string,Talk> = {
     {label:'¿Y La Cantera?',to:'cantera'},
     {label:'Gracias'}
   ]},
-  cantera:{who:'Tendero',text:`Sales por la Alameda, coges el Puerto, luego la Ladera y acabas en la Mina. La Mina es tierra. Frena antes de entrar, no después. Te apuntas en la carpa, y si bajas de ${target}, te pagan ${euros(prize.money)}.`,replies:[
+  cantera:{who:'Tendero',get text() { return t('Sales por la Alameda, coges el Puerto, luego la Ladera y acabas en la Mina. La Mina es tierra. Frena antes de entrar, no después. Te apuntas en la carpa, y si bajas de {time}, te pagan {prize}.',{time:target,prize:euros(prize.money)}) },replies:[
     {label:'¿Qué más carreteras hay?',to:'carreteras'},
     {label:'Lo tendré en cuenta'}
   ]},
@@ -37,7 +38,7 @@ const talks:Record<string,Talk> = {
     {label:'Preguntar por la pintura',to:'venta'},
     {label:'Cerrar'}
   ]},
-  tablon:{text:`Especial La Cantera. Alameda, Puerto, Ladera y Mina. Inscripciones en la carpa de la Alameda, junto al cruce. Premio de ${euros(prize.money)} por bajar de ${target}.`}
+  tablon:{get text() { return t('Especial La Cantera. Alameda, Puerto, Ladera y Mina. Inscripciones en la carpa de la Alameda, junto al cruce. Premio de {prize} por bajar de {time}.',{prize:euros(prize.money),time:target}) }}
 }
 
 const finishes:Record<Finish,string> = {solid:'color sólido',metallic:'metalizada',matte:'mate',carbon:'carbono visto'}
@@ -46,13 +47,13 @@ function offer({money,owned}:Wallet):Talk {
   const next = stock.find(({paint})=>!owned.includes(paint.id))
   if(!next) return {who:'Tendero',text:'Ya te llevaste la pintura que tenía. No me queda otra.',replies:[{label:'Gracias'}]}
   const {price,paint} = next
-  const pitch = `Pintura ${paint.name}, ${finishes[paint.finish]}. ${euros(price)} y te vale para todos los coches.`
-  if(money<price) return {who:'Tendero',text:`${pitch} Te faltan ${euros(price-money)}.`,replies:[
+  const pitch = t('Pintura {paint}, {finish}. {price} y te vale para todos los coches.',{paint:paint.name,finish:t(finishes[paint.finish]),price:euros(price)})
+  if(money<price) return {who:'Tendero',text:pitch+' '+t('Te faltan {amount}.',{amount:euros(price-money)}),replies:[
     {label:'¿Cómo los gano?',to:'cantera'},
     {label:'Ya volveré'}
   ]}
   return {who:'Tendero',text:pitch,replies:[
-    {label:'Comprar por '+euros(price),buy:paint.id,to:'vendido'},
+    {label:t('Comprar por {price}',{price:euros(price)}),buy:paint.id,to:'vendido'},
     {label:'Ahora no'}
   ]}
 }

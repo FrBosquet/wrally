@@ -1,3 +1,4 @@
+import { t } from './i18n.ts'
 import './conversation.css'
 import type { Reply, Talk } from './rooms/room.ts'
 
@@ -33,10 +34,10 @@ export function createConversation(dialog:HTMLDialogElement, ended:()=>void) {
     begins = false
     if(who) {
       const name = document.createElement('span')
-      name.textContent = who
+      name.textContent = t(who)
       line.append(name,' — ')
     }
-    line.append(text)
+    line.append(t(text))
     log.append(line)
   }
   async function choose(reply:Reply, id:string, spoken:boolean) {
@@ -63,7 +64,7 @@ export function createConversation(dialog:HTMLDialogElement, ended:()=>void) {
     replies.replaceChildren(...(options ?? [{label:'Cerrar'}]).map((reply:Reply)=>{
       const item = document.createElement('li'), button = document.createElement('button')
       button.type = 'button'
-      button.textContent = reply.label
+      button.textContent = t(reply.label)
       button.classList.toggle('used',used.has(id+'\n'+reply.label))
       // Closing a description is not something to say.
       button.onclick = ()=>void choose(reply,id,!!(who && options || reply.to || reply.buy))

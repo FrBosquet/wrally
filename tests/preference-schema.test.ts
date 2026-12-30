@@ -49,6 +49,15 @@ test('the current version round-trips',()=>{
   assert.deepEqual(readPreferences(structuredClone(record)),driver)
 })
 
+test('the language round-trips and older or malformed preferences use the default',()=>{
+  for(const language of ['es','en'] as const) {
+    const localized = {...driver,language}
+    assert.deepEqual(readPreferences(storedRecord(localized)),localized)
+  }
+  assert.deepEqual(readPreferences({...driver,version:5}),driver)
+  assert.deepEqual(readPreferences({...driver,version:preferencesVersion,language:'fr'}),driver)
+})
+
 test('a record from a newer version is ignored rather than misread',()=>{
   assert.equal(readPreferences({...driver, version:preferencesVersion+1}),undefined)
 })

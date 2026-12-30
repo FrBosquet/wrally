@@ -49,7 +49,7 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets(),
   const {footing,inside,deckAt} = land.works
   const onRoute = (x:number,z:number)=>(deckAt(x,z,edge=>stage!.route.some(e=>e.id===edge.id)) ?? {height}).height(x,z)
   const drawStage = stage && typeof document!=='undefined' ? stageView(scene,stage,onRoute) : undefined
-  let note = ''
+  let note = ()=>''
   const outline = createOutline()
   const inviting = new Set(network?.yards.map(yard=>yard.building))
   const simulation = createSimulation({
@@ -124,7 +124,7 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets(),
       land.ripple(elapsed)
     },
     draw(car,_eye,_alpha,driving) {
-      drawStage?.(car,driving ? placeAt(car,stage!,network!) : undefined,note)
+      drawStage?.(car,driving ? placeAt(car,stage!,network!) : undefined,note())
       land.update(car)
       sun.follow(car)
       if(course) course.group.visible = land.active.has(key(0,0))
