@@ -9,6 +9,13 @@
     body { margin:0; color:#fff9ed; font: bold 14px Arial,sans-serif; background:#262321 }
     canvas { display:block; cursor:grab; touch-action:none }
     canvas:active { cursor:grabbing }
+    /* The recording mode: a 9:16 frame alone in the window. */
+    body.filming { background:#000 }
+    body.filming > canvas { position:fixed; inset:0; margin:auto; width:min(100vw,56.25vh); height:min(100vh,177.78vw) }
+    body.filming > :is(aside,section,#valleyMap,#stageBanner) { display:none }
+    #film { position:fixed; left:14px; bottom:14px; white-space:pre; font:700 12px/1.7 monospace; color:#bdb9b4; pointer-events:none }
+    #film.live::first-line { color:#ff4624 }
+    #film[hidden] { display:none }
     aside,section { position:fixed; background:#18191ada; padding:12px 16px; border-left:5px solid #ff4624 }
     aside { top:4%; left:3%; text-transform:uppercase; letter-spacing:2px }
     #trackStatus { position:absolute; display:flex; gap:5px; top:calc(100% + 5px); left:-5px; font:700 12px monospace; letter-spacing:1px; white-space:nowrap; pointer-events:none }
@@ -227,6 +234,7 @@
       <ol data-i18n-label id="lapHistory" aria-label="Tiempos por vuelta"></ol>
     </div>
   </aside>
+  <div id="film" hidden></div>
   <dialog data-i18n-label id="garage" aria-label="Garaje">
     <div id="catalog">
       <div class="catalogHead"><button data-i18n id="catalogBack">‹ Marcas</button><span id="catalogMake"></span></div>
@@ -286,6 +294,7 @@
           <dt>Esc</dt><dd data-i18n>Pausa y opciones</dd>
           <dt>M</dt><dd data-i18n>Garaje</dd>
           <dt class="lapOnly">T</dt><dd data-i18n class="lapOnly">Tierra / asfalto</dd>
+          <dt>G</dt><dd data-i18n>Modo grabación: C cambia de cámara y V graba</dd>
           <dt data-i18n>Arrastrar</dt><dd data-i18n>Girar la cámara</dd>
         </dl>
         <div id="pad" hidden>
