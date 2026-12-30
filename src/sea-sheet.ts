@@ -89,7 +89,7 @@ export function seaSheet(sea:Lake,height:Height,rivers?:Rivers) {
     positions.push(x-sea.x,0,z-sea.z)
     depths.push(depth(i,j))
     // A river runs on into the sea, in the terms of its own ribbon.
-    const mouth = rivers?.mouth(x,z,sea.level)
+    const mouth = rivers?.mouth(x,z)
     stream.push(mouth ? mouth.time+60 : 0,mouth?.d ?? 0,mouth?.share ?? 0,0)
     shorelines.push(inside({x,z}) ? shore(i,j) : depth(i,j)+sink>0 ? offshore : -offshore)
     return n
@@ -122,7 +122,7 @@ export function seaSheet(sea:Lake,height:Height,rivers?:Rivers) {
   geometry.setIndex(indices)
   // Waves break on the open shore only, not along the banks of a river.
   geometry.userData.shore = new Float32Array([...edges.values()].flat()
-    .flatMap(({x,z})=>(rivers?.mouth(x,z,sea.level)?.share ?? 0)>.5 ? [] : [x,z]))
+    .flatMap(({x,z})=>(rivers?.mouth(x,z)?.share ?? 0)>.5 ? [] : [x,z]))
   geometry.computeBoundingSphere()
   return geometry
 }

@@ -168,15 +168,20 @@ test('the feet of the bridges stand where the river can break against them',()=>
 test('the river runs on into the sea without a break, and the waves take over from it',()=>{
   const network = createNetwork(), made = createRivers(rivers,grade,network,lakes), sea = lakes.find(isSea)!
   const edge = sea.x+sea.size[0]/2, samples = made.courses[0].samples.filter(p=>p.x<edge+15)
-  let last = made.mouth(samples[0].x,samples[0].z,sea.level)!
+  let last = made.mouth(samples[0].x,samples[0].z)!
   for(const p of samples.slice(1)) {
-    const now = made.mouth(p.x,p.z,sea.level)!
+    const now = made.mouth(p.x,p.z)!
     assert.ok(now.time>last.time && now.share<=last.share+1e-9 && last.share-now.share<.15,'Break at '+p.x)
     assert.ok(sea.level-made.height(p.x,p.z)<.75,'Pool at '+p.x)
     if(p.x>edge-10) assert.ok(now.share>.95 && made.still(p.x,p.z,true)===1)
     last = now
   }
-  assert.ok(last.share<.1)
+  // In front of the mouth the water stays calm, in a fan that ends out at sea.
+  const share = (out:number,aside:number)=>{
+    const {x,z,dx,dz} = samples.at(-1)!
+    return made.mouth(x+out*dx-aside*dz,z+out*dz+aside*dx)?.share ?? 0
+  }
+  assert.ok(last.share>.95 && share(8,0)>.9 && share(10,14)>share(0,14) && share(0,14)<.9 && share(50,0)===0 && share(8,30)===0)
   const shore = seaSheet(sea,made.height,made).userData.shore as Float32Array
   for(let k=0;k<shore.length;k+=2) assert.ok(shore[k]<edge-8,'Waves in the river at '+shore[k])
 })

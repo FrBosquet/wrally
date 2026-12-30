@@ -12,6 +12,8 @@ export type River = {name:string,width:number,depth:number,points:number[][],hei
 export const fordDepth = .3
 // Where it comes out into the sea it spreads over the sand, and digs no pool there.
 const mouthDepth = .6
+// Metres that its water runs on out there before the waves have mixed it in.
+const plume = 60
 // Rise per metre of the banks, gentle enough to drive out, and more so at a ford.
 const bankSlope = .5, fordSlope = .16
 // Where the ground is too low, a rim this high keeps the water in.
@@ -197,13 +199,29 @@ export function createRivers(rivers:readonly River[],terrain:Height,network?:Net
     const {sample:{dx,dz,speed},half,d} = near, v = speed*(1-.5*(d/half)**2)*still(x,z)
     return {x:v*dx,z:v*dz}
   }
-  // How much a point of the sea still looks like the river that runs into it: all of it
-  // between the banks, and less and less as the open water gets deeper.
-  function mouth(x:number,z:number,level:number) {
-    const near = at(x,z,6)
-    if(!near) return
-    const {sample:p,d,out} = near, share = (1-ease((level-terrain(x,z))/.7))*(1-ease((out-1)/5))
-    return {time:p.time+((x-p.x)*p.dx+(z-p.z)*p.dz)/p.speed,d,share}
+  // Where a river comes out into the sea its water runs straight on, `out` metres past
+  // the shore of the open sea, negative between the banks.
+  const plumes = courses.flatMap(({samples})=>{
+    const end = samples.at(-1)!, sea = lakes.find(l=>isSea(l) && covers(l,end.x,end.z))
+    if(!sea) return []
+    const line = samples.filter(p=>covers(sea,p.x,p.z))
+    for(let i=1;i<=plume;i++) line.push({...end,x:end.x+i*end.dx,z:end.z+i*end.dz,time:end.time+i/end.speed})
+    const shore = line.findIndex(p=>terrain(p.x,p.z)<sea.level)
+    return [line.map((p,i)=>({...p,out:i-shore}))]
+  })
+  // How much a point of the sea still belongs to that river: all of it between the banks,
+  // and then a fan that opens and fades. No waves roll in against it.
+  function mouth(x:number,z:number) {
+    for(const line of plumes) {
+      let near = plume**2, p = line[0]
+      for(const q of line) {
+        const d = (x-q.x)**2+(z-q.z)**2
+        if(d<near) [near,p] = [d,q]
+      }
+      const d = (z-p.z)*p.dx-(x-p.x)*p.dz, out = Math.max(0,p.out)
+      const share = near<plume**2 ? (1-ease((out-.4*plume)/(.5*plume)))*(1-ease((Math.abs(d)-p.half-.25*out)/(4+.3*out))) : 0
+      if(share>0) return {time:p.time+((x-p.x)*p.dx+(z-p.z)*p.dz)/p.speed,d,share}
+    }
   }
   // The current dies away where the river enters a lake: 1 outside, 0 within.
   // To the eye it goes on into the sea.

@@ -140,7 +140,7 @@ function surface(time:{value:number},lakes:readonly Lake[],feet:ReturnType<typeo
         vShore = shore;
         vStream = stream;
         vPlace = (modelMatrix*vec4(position,1.)).xz;
-        ${sea ? 'transformed.y += (1.-stream.z)*ridge(vPlace,shore,time);' : ''}`)
+        ${sea ? 'transformed.y += (1.-smoothstep(0.,.5,stream.z))*ridge(vPlace,shore,time);' : ''}`)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>',`#include <common>
         uniform float time;
@@ -195,7 +195,7 @@ function surface(time:{value:number},lakes:readonly Lake[],feet:ReturnType<typeo
         float behind = fract(beat+shore/${gap})*${gap};
         float near = (1.-smoothstep(1.,${reach},shore))*(1.-smoothstep(0.,.5,running));
         // Broken up far out, whole and wider where it breaks.
-        ${sea ? `near = (1.-smoothstep(6.,34.,shore))*(1.-smoothstep(0.,.8,running));
+        ${sea ? `near = (1.-smoothstep(6.,34.,shore))*(1.-smoothstep(0.,.5,running));
         // The white water behind a crest falls apart until the next one.
         float spent = behind/${gap};
         float crest = near>.05 && patches(place*.9+7.)+.55*patches(place*2.7)+.5*grain>.62-1.15*near+1.9*spent ? ${gap} : 0.;`
