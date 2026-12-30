@@ -8,6 +8,8 @@ import { createAfterfire } from './afterfire.ts'
 import { createFlames } from './flames.ts'
 import { createSteam } from './steam.ts'
 import { orbitCamera } from './orbit.ts'
+import { shotCamera } from './shots.ts'
+import { clipRecorder } from './recorder.ts'
 import { gamepad, readControls } from './controls.ts'
 import { navigate, padPresses, type MenuPress } from './menu-pad.ts'
 import { padRumble } from './rumble.ts'
@@ -54,16 +56,29 @@ const steam = createSteam(scene)
 const afterfire = createAfterfire()
 const flames = createFlames(scene)
 const orbit = orbitCamera(renderer.domElement,camera)
+const film = shotCamera(camera)
 const underMouse = mouseRay(renderer.domElement,camera)
 const quality = renderQuality(renderer,{
   dust:share=>mounted?.trails.setBudget(share),
   tufts:share=>mounted?.world.setTuftDensity?.(share),
   longShadows:enabled=>mounted?.world.setLongShadows?.(enabled)
 })
+// The recording mode: whether the player wants it, and whether it is on screen.
+// Menus take the whole window back, because they draw over all of it.
+let filming = false, framed = false
+const reel = {width:1080,height:1920}
 function resize() {
-  renderer.setPixelRatio(quality.pixelRatio())
-  renderer.setSize(innerWidth,innerHeight)
-  camera.aspect = innerWidth/innerHeight
+  if(framed) {
+    renderer.setPixelRatio(1)
+    renderer.setSize(reel.width,reel.height,false)
+    // The style sheet fits the frame in the window.
+    renderer.domElement.style.width = renderer.domElement.style.height = ''
+    camera.aspect = reel.width/reel.height
+  } else {
+    renderer.setPixelRatio(quality.pixelRatio())
+    renderer.setSize(innerWidth,innerHeight)
+    camera.aspect = innerWidth/innerHeight
+  }
   camera.updateProjectionMatrix()
 }
 resize()
@@ -78,6 +93,30 @@ const garageNotice = document.querySelector<HTMLElement>('#garageNotice')!
 const hud = createHud()
 const audio = drivingAudio(car=>world.simulation.wheelGrass(car,settings.setup))
 const rumble = padRumble()
+const clip = clipRecorder(renderer.domElement,()=>audio.recorded())
+const filmStatus = document.querySelector<HTMLElement>('#film')!
+function frameFilm(on:boolean) {
+  if(framed===on) return
+  framed = on
+  document.body.classList.toggle('filming',on)
+  filmStatus.hidden = !on
+  if(!on) {
+    clip.stop()
+    film.release()
+  }
+  resize()
+}
+const shotNames = {low:'Trasera baja',side:'Lateral',roadside:'Junto a la carretera',chase:'Persecución'} as const
+function showFilm() {
+  const {seconds} = clip
+  const text = [
+    seconds===undefined ? clip.failed ? t('No se puede grabar en este navegador') : t('V grabar')
+      : `● ${Math.floor(seconds/60)}:${String(Math.floor(seconds%60)).padStart(2,'0')} · ${t('V parar')}`,
+    `C ${t(shotNames[film.shot])}`,t('G salir')
+  ].join('\n')
+  if(filmStatus.textContent!==text) filmStatus.textContent = text
+  filmStatus.classList.toggle('live',seconds!==undefined)
+}
 const settings = createSettings({
   volume: (motor,tyres,music) => audio.volume(motor,tyres,music),
   abs: (enabled,equipped) => hud.abs(enabled,equipped),
@@ -189,6 +228,7 @@ function place(restart:boolean) {
   chase = car.yaw
   capture(car,chase,before)
   orbit.reset()
+  film.reset()
   trails.reset(restart)
   afterfire.reset()
   flames.reset()
@@ -254,6 +294,12 @@ const keys = listenKeys(menu, action => {
   else if(action==='surface') {
     if(!circuit.roadAt) settings.toggleSurface()
   }
+  else if(action==='film') filming = !filming
+  else if(action==='shot') {
+    if(framed) film.next()
+  } else if(action==='record') {
+    if(framed) clip.toggle(settings.model.id)
+  }
   else if(action==='recover') place(false)
   // In exploration Enter only abandons a stage under way.
   else if(circuit.freeRoam && world.stage?.phase==='free') usePlace()
@@ -279,6 +325,8 @@ function pressPad(press:MenuPress) {
 // Never leave the motors running while the game cannot see the pad.
 window.addEventListener('blur',rumble.stop)
 document.addEventListener('visibilitychange',rumble.stop)
+// No frames are drawn while the page is hidden.
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) clip.stop() })
 // Move the scene by the display's even rhythm, not by the browser's uneven timestamps.
 const advance = frameClock()
 let pending = 0
@@ -287,10 +335,13 @@ renderer.setAnimationLoop(time => {
   const pad = gamepad()
   for(const press of readPresses(pad,time)) pressPad(press)
   const paused = menu()
+  frameFilm(filming && !paused && phase==='driving')
+  if(framed) showFilm()
   audio.thinMusic(!!paused)
   audio.shopMusic(interior.opened)
   audio.pauseStart(!!paused && phase!=='driving')
-  quality.frame(time,!!paused)
+  // A clip keeps its size, whatever the frame rate.
+  quality.frame(time,!!paused || framed)
   const elapsed = Math.min(.1,advance(time)/1000)
   pending += elapsed
   const setup = settings.setup, isPaved = settings.paved
@@ -401,8 +452,10 @@ renderer.setAnimationLoop(time => {
   const replay = laps.clock-(interpolate ? dt-pending : 0)
   poseGhost(!circuit.freeRoam && settings.ghost && ghost.pose(replay,ghostShown) ? ghostShown : undefined,drawn,elapsed)
   const bridge = circuit.footing?.(drawn.x,drawn.z,drawn.y)
-  orbit.update({x:drawn.x,z:drawn.z,chase:drawnChase,height:ground,y:drawn.y,speed:speed(car)},elapsed,{pad,
-    floor:bridge ? bridge.height : groundHeight,grade:bridge ? bridge.height : grade,roof:bridge ? undefined : world.roof,bore:world.bore})
+  const target = {x:drawn.x,z:drawn.z,chase:drawnChase,height:ground,y:drawn.y,speed:speed(car)}
+  const floor = bridge ? bridge.height : groundHeight
+  if(!framed || !film.update(target,elapsed,{floor,bore:world.bore})) orbit.update(target,elapsed,{pad,
+    floor,grade:bridge ? bridge.height : grade,roof:bridge ? undefined : world.roof,bore:world.bore})
   camera.updateMatrixWorld()
   const look = camera.matrixWorld.elements
   eye.x = camera.position.x
@@ -411,7 +464,7 @@ renderer.setAnimationLoop(time => {
   eye.fz = -look[10]
   const here = phase==='driving' ? world.place?.(car) : undefined
   interior.approach(here?.kind==='interior' ? here.room : undefined)
-  world.point?.(underMouse())
+  world.point?.(framed ? undefined : underMouse())
   world.draw?.(car,eye,interpolate ? pending/dt : 1,phase==='driving')
   if(world.refreshShadows?.()) renderer.shadowMap.needsUpdate = true
   records?.update(laps,isPaved,settings.model.id,time)
