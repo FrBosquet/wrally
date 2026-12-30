@@ -375,7 +375,8 @@ renderer.setAnimationLoop(time => {
   // Wait for the ignition sounds before feeding the engine voice.
   if(phase!=='waiting') audio.update(car,isPaved,contact,setup.engine,{
     behind:-forwardOf(ox,oz,car.yaw)/reach,
-    side:lateralOf(ox,oz,car.yaw)/reach
+    side:lateralOf(ox,oz,car.yaw)/reach,
+    tunnel:world.depth?.(car.x,car.z,car.y)
   })
   audio.knock(knock)
   if(pop) audio.pop(pop)
@@ -396,7 +397,7 @@ renderer.setAnimationLoop(time => {
   poseGhost(!circuit.freeRoam && settings.ghost && ghost.pose(replay,ghostShown) ? ghostShown : undefined,drawn,elapsed)
   const bridge = circuit.footing?.(drawn.x,drawn.z,drawn.y)
   orbit.update({x:drawn.x,z:drawn.z,chase:drawnChase,height:ground,y:drawn.y,speed:speed(car)},elapsed,{pad,
-    floor:bridge ? bridge.height : groundHeight,grade:bridge ? bridge.height : grade,roof:bridge ? undefined : world.roof})
+    floor:bridge ? bridge.height : groundHeight,grade:bridge ? bridge.height : grade,roof:bridge ? undefined : world.roof,bore:world.bore})
   camera.updateMatrixWorld()
   const look = camera.matrixWorld.elements
   eye.x = camera.position.x

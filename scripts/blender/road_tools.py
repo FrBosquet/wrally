@@ -1,8 +1,8 @@
-"""Adds "Pegar al terreno" and "Poner puente" to the right-click menu of the road points in Blender.
+"""Adds "Pegar al terreno", "Poner puente" and "Poner túnel" to the right-click menu of the road points in Blender.
 
 The first lowers or raises points back to the terrain, which they follow again in
-the game. The second lays a bridge between two points. A copy lives inside
-scenery/Valle.blend, where Blender registers it on load.
+the game. The others lay a bridge or dig a tunnel between two points. A copy lives
+inside scenery/Valle.blend, where Blender registers it on load.
 """
 import bmesh
 import bpy
@@ -56,16 +56,14 @@ class CURVE_OT_glue_to_terrain(bpy.types.Operator):
         return {'FINISHED'} if count else {'CANCELLED'}
 
 
-class CURVE_OT_lay_bridge(bpy.types.Operator):
-    bl_idname = 'curve.lay_bridge'
-    bl_label = 'Poner puente'
-    bl_description = 'Pone un puente entre los puntos seleccionados de la carretera'
+class SpanBetweenPoints:
+    """Adds the modifier of a bridge or a tunnel, from the first selected point to the last."""
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
     def poll(cls, context):
         obj = context.object
-        return context.mode == 'EDIT_CURVE' and 'Puente' in bpy.data.node_groups and any(
+        return context.mode == 'EDIT_CURVE' and cls.group in bpy.data.node_groups and any(
             m.type == 'NODES' and m.node_group and m.node_group.name == 'Carretera' for m in obj.modifiers)
 
     def execute(self, context):
@@ -73,7 +71,7 @@ class CURVE_OT_lay_bridge(bpy.types.Operator):
         points = obj.data.splines[0].bezier_points
         chosen = [i for i, p in enumerate(points) if p.select_control_point]
         if len(chosen) < 2:
-            self.report({'WARNING'}, 'Selecciona el punto donde empieza el puente y el punto donde acaba')
+            self.report({'WARNING'}, f'Selecciona el punto donde empieza el {self.group.lower()} y el punto donde acaba')
             return {'CANCELLED'}
         # Metres from the start of the road to each point.
         along = [0]
@@ -81,8 +79,8 @@ class CURVE_OT_lay_bridge(bpy.types.Operator):
             line = interpolate_bezier(a.co, a.handle_right, b.handle_left, b.co, 200)
             along.append(along[-1] + sum((q - p).length for p, q in zip(line, line[1:])))
         start, end = along[chosen[0]], along[chosen[-1]]
-        group = bpy.data.node_groups['Puente']
-        mod = obj.modifiers.new('Puente', 'NODES')
+        group = bpy.data.node_groups[self.group]
+        mod = obj.modifiers.new(self.group, 'NODES')
         mod.node_group = group
         for item in group.interface.items_tree:
             if item.name in ('Posición', 'Largo'):
@@ -92,9 +90,24 @@ class CURVE_OT_lay_bridge(bpy.types.Operator):
         return {'FINISHED'}
 
 
+class CURVE_OT_lay_bridge(SpanBetweenPoints, bpy.types.Operator):
+    bl_idname = 'curve.lay_bridge'
+    bl_label = 'Poner puente'
+    bl_description = 'Pone un puente entre los puntos seleccionados de la carretera'
+    group = 'Puente'
+
+
+class CURVE_OT_dig_tunnel(SpanBetweenPoints, bpy.types.Operator):
+    bl_idname = 'curve.dig_tunnel'
+    bl_label = 'Poner túnel'
+    bl_description = 'Pone un túnel entre los puntos seleccionados de la carretera'
+    group = 'Túnel'
+
+
 def draw(self, context):
     self.layout.operator(CURVE_OT_glue_to_terrain.bl_idname, icon='SNAP_FACE')
     self.layout.operator(CURVE_OT_lay_bridge.bl_idname, icon='MOD_ARRAY')
+    self.layout.operator(CURVE_OT_dig_tunnel.bl_idname, icon='CURVE_NCIRCLE')
     self.layout.separator()
 
 
@@ -106,6 +119,7 @@ def register():
         menu.remove(old)
     bpy.utils.register_class(CURVE_OT_glue_to_terrain)
     bpy.utils.register_class(CURVE_OT_lay_bridge)
+    bpy.utils.register_class(CURVE_OT_dig_tunnel)
     menu.prepend(draw)
     bpy.app.driver_namespace['wrally_road_menu'] = draw
 
@@ -114,6 +128,7 @@ def unregister():
     old = bpy.app.driver_namespace.pop('wrally_road_menu', None)
     if old:
         bpy.types.VIEW3D_MT_edit_curve_context_menu.remove(old)
+    bpy.utils.unregister_class(CURVE_OT_dig_tunnel)
     bpy.utils.unregister_class(CURVE_OT_lay_bridge)
     bpy.utils.unregister_class(CURVE_OT_glue_to_terrain)
 

@@ -1,6 +1,6 @@
 import type { Car } from './simulation.ts'
 import type { Contact } from './contact.ts'
-import type { BridgeMaterial, Network } from './road-network.ts'
+import type { BridgeMaterial, Network, TunnelFinish } from './road-network.ts'
 import { boardLift } from './sway.ts'
 
 type Height = (x:number,z:number)=>number
@@ -37,6 +37,26 @@ export type Bridge = {edge:Edge,a:number,b:number,material:BridgeMaterial,left:b
   height(x:number,z:number):number
   boards?(x:number,z:number):number|undefined}
 
+// Inside a tunnel the walls stand straight up to here, and a vault closes them.
+const spring = 2.6
+// The thickness of the vault, and the earth on it behind the portal.
+export const shell = .4, cover = .35
+// How far the ground behind a portal reaches to either side of the road at most.
+const portalReach = 24
+// The cutting before a portal keeps its level this far into the tunnel, where the
+// averages of the ground outside see nothing of what follows.
+const intact = 4
+// One end of a tunnel. `u` is positive inside, along (dx,dz).
+export type Mouth = {x:number,z:number,dx:number,dz:number,index:number,top:number,wide:number}
+export type Tunnel = {edge:Edge,a:number,b:number,finish:TunnelFinish
+  // From the axis to the wall, and from the road to the crown of the vault.
+  half:number,spring:number,crown:number,paved:boolean,mouths:Mouth[]
+  locate(x:number,z:number,margin?:number):{s:number,d:number}|undefined
+  // The road inside, and the ground in front of either mouth.
+  height(x:number,z:number):number
+  // From the road to the vault, at a distance from the axis.
+  clear(d:number):number}
+
 // The level of a road with its own height at each sample, and how much of it
 // applies: 0 where the road lies on the terrain, 1 where it sets the height.
 function profile(edge:Edge,terrain:Height):Work|undefined {
@@ -61,6 +81,13 @@ function profile(edge:Edge,terrain:Height):Work|undefined {
     // The embankment ends in a slope of 45 degrees. Beyond it the terrain is whole.
     level[i] = Math.max(ground,level[i]-inside)
     share[i] *= ease((level[i]-ground)/1.5)
+  }
+  // Behind a portal the cutting closes at 45 degrees, up to the terrain.
+  for(const {a,b} of edge.tunnels) for(let i=a;i<=b;i++) {
+    const inside = Math.min(i-a,b-i)-intact, p = points[i], ground = terrain(p.x,p.z)
+    if(inside<=0 || level[i]>ground) continue
+    level[i] = Math.min(ground,level[i]+inside)
+    share[i] *= ease((ground-level[i])/1.5)
   }
   return {id,flat:width/2+berm,reach:0,points,level,share,road}
 }
@@ -105,7 +132,7 @@ export function createEarthworks(network:Network|undefined,terrain:Height) {
   // where the terrain changes, with zero where the rounded edge starts. `run` is the
   // distance beyond the level strip of the nearest road, negative on it.
   const none = {depth:0,added:0,field:-Infinity,run:Infinity,by:''}
-  function at(x:number,z:number,ground = terrain(x,z)) {
+  function dig(x:number,z:number,ground:number) {
     const list = bins.get(bucket(x,z))
     if(!list) return none
     const result = {...none}
@@ -157,24 +184,48 @@ export function createEarthworks(network:Network|undefined,terrain:Height) {
     return result
   }
   const near = (x:number,z:number)=>bins.has(bucket(x,z))
-  function height(x:number,z:number) {
+
+  // A portal holds the earth of the hill behind it, up to a little over the vault.
+  // From there the ground climbs at 45 degrees. In front of it is the cutting.
+  const mouths:Mouth[] = []
+  // The portal whose line runs near a point, and how far behind it the point is.
+  function portal(x:number,z:number) {
+    for(const mouth of mouths) {
+      const px = x-mouth.x, pz = z-mouth.z, u = px*mouth.dx+pz*mouth.dz
+      if(u>-4 && u<portalReach && Math.abs(pz*mouth.dx-px*mouth.dz)<mouth.wide+6+Math.max(0,u)) return {mouth,u}
+    }
+  }
+  // The changed ground. A point on the line of a portal has two levels: `behind`
+  // asks for the one on top of the wall.
+  function at(x:number,z:number,ground = terrain(x,z),behind?:boolean) {
+    const result = dig(x,z,ground), found = result.depth>0 ? portal(x,z) : undefined
+    if(!found || !(behind ?? found.u>0)) return result
+    // The cutting is filled again, as deep as `room` says.
+    const room = ground-found.mouth.top-Math.max(0,found.u-1)
+    const soft = lip/2, most = room<=0 ? 0 : room<2*soft ? room**2/(4*soft) : room-soft
+    return {...result,field:Math.min(result.field,room),depth:Math.min(result.depth,most)}
+  }
+  function height(x:number,z:number,behind?:boolean) {
     const y = terrain(x,z)
     if(!near(x,z)) return y
-    const {depth,added} = at(x,z,y)
+    const {depth,added} = at(x,z,y,behind)
     return y-depth+added
   }
   // Is the terrain changed here, give or take a margin in metres of height?
-  const touches = (x:number,z:number,margin = 0)=>near(x,z) && at(x,z).field>-margin
+  // The wall of a portal counts too, wherever the terrain is whole on both sides.
+  const touches = (x:number,z:number,margin = 0)=>near(x,z) && (at(x,z).field>-margin || mouths.some(m=>{
+    const px = x-m.x, pz = z-m.z
+    return Math.abs(px*m.dx+pz*m.dz)<1.2 && Math.abs(pz*m.dx-px*m.dz)<m.wide
+  }))
 
-  // The road over a bridge is a second level above the ground.
-  const bridges = (network?.edges ?? []).flatMap(edge=>edge.bridges.map((span):Bridge=>{
-    const {points,width} = edge, {a,b} = span
+  // A stretch of road with a level of its own, off the ground: where it is and how high.
+  function deck(edge:Edge,{a,b}:{a:number,b:number},half:number) {
+    const {points,width} = edge
     const work = works.find(w=>w.id===edge.id), last = points.length-1
     const from = Math.max(0,a-12), to = Math.min(last,b+12), part = points.slice(from,to+1)
     const xs = part.map(p=>p.x), zs = part.map(p=>p.z), reach = width/2+berm+4
     const west = Math.min(...xs)-reach, east = Math.max(...xs)+reach
     const north = Math.min(...zs)-reach, south = Math.max(...zs)+reach
-    const half = width/2+berm-.05
     function locate(x:number,z:number,margin = 0) {
       if(x<west || x>east || z<north || z>south) return
       let nearest = Infinity, s = 0, d = 0
@@ -192,8 +243,8 @@ export function createEarthworks(network:Network|undefined,terrain:Height) {
     }
     function over(x:number,z:number) {
       const at = locate(x,z,3)
-      // On either side of the bridge the road lies on the ground.
-      if(!work || !at || at.s<=a || at.s>=b) return height(x,z)
+      // On either side the road lies on the ground, in front of any portal.
+      if(!work || !at || at.s<=a || at.s>=b) return height(x,z,at && false)
       const {level,share} = work.road, ground = terrain(x,z)
       const first = Math.max(0,Math.floor(at.s)-12), end = Math.min(last,Math.ceil(at.s)+12)
       let sum = 0, y = 0, part = 0
@@ -207,26 +258,56 @@ export function createEarthworks(network:Network|undefined,terrain:Height) {
       }
       return ground-part/sum*(ground-y/sum)-Math.max(0,Math.abs(at.d)-work.flat)*fillSlope
     }
+    return {locate,height:over}
+  }
+  // The road over a bridge is a second level above the ground.
+  const bridges = (network?.edges ?? []).flatMap(edge=>edge.bridges.map((span):Bridge=>{
+    const half = edge.width/2+berm-.05, {locate,height} = deck(edge,span,half)
     // Roughly the boards of the deck: the samples of a road are about a metre apart.
     const boards = span.material==='wood' ? (x:number,z:number)=>{
       const at = locate(x,z)
-      return at && boardLift(Math.floor((at.s-a)/.32),at.d)
+      return at && boardLift(Math.floor((at.s-span.a)/.32),at.d)
     } : undefined
-    return {...span,edge,half,paved:edge.paved,locate,height:over,boards}
+    return {...span,edge,half,paved:edge.paved,locate,height,boards}
   }))
-  // The bridge that carries a car at this height, or undefined on the ground.
-  // It takes over a little before the bridge, so that the wheels ahead find it.
-  function footing(x:number,z:number,y:number) {
+  // The road through a tunnel is a second level below the ground.
+  const tunnels = (network?.edges ?? []).flatMap(edge=>edge.tunnels.map((span):Tunnel=>{
+    const half = edge.width/2+berm, rise = Math.max(2.5,.5*half), crown = spring+rise
+    // Whoever is inside stays inside, even pressed against a wall.
+    const {locate,height} = deck(edge,span,half+1.5)
+    const {points} = edge, work = works.find(w=>w.id===edge.id)
+    const own = [span.a,span.b].map((index,end):Mouth=>{
+      const p = points[index], q = points[Math.max(0,index-1)], r = points[Math.min(points.length-1,index+1)]
+      const sign = end ? -1 : 1, length = Math.hypot(r.x-q.x,r.z-q.z)
+      const level = work ? work.road.level[index] : terrain(p.x,p.z)
+      const tall = crown+shell+cover
+      return {x:p.x,z:p.z,dx:sign*(r.x-q.x)/length,dz:sign*(r.z-q.z)/length,index,top:level+tall,wide:edge.width/2+berm+tall+lip/2}
+    })
+    return {...span,edge,half,spring,crown,paved:edge.paved,mouths:own,locate,height,
+      clear:d=>Math.abs(d)>=half ? 0 : spring+rise*Math.sqrt(1-(d/half)**2)}
+  }))
+  mouths.push(...tunnels.flatMap(t=>t.mouths))
+  // The tunnel around something at this height, or undefined on the ground.
+  function inside(x:number,z:number,y:number) {
+    for(const tunnel of tunnels) if(tunnel.locate(x,z,3) && y<tunnel.height(x,z)+tunnel.crown) return tunnel
+  }
+  // The bridge that carries a car at this height or the tunnel around it, or
+  // undefined on the ground. Both take over a little before they start, so that
+  // the wheels ahead find them.
+  function footing(x:number,z:number,y:number):Bridge|Tunnel|undefined {
     for(const bridge of bridges) {
       const at = bridge.locate(x,z,3)
       if(at && Math.abs(at.d)<=bridge.half && y>bridge.height(x,z)-step) return bridge
     }
+    return inside(x,z,y)
   }
+  // The level of a road at a point on it, over its bridges and through its tunnels.
+  const decks = [...bridges,...tunnels]
+  const deckAt = (x:number,z:number,on?:(edge:Edge)=>boolean)=>decks.find(d=>(!on || on(d.edge)) && d.locate(x,z,.5))
 
-  // The height of one road, over its bridges.
+  // The height of one road, over its bridges and through its tunnels.
   function along(edge:Edge) {
-    const own = bridges.filter(b=>b.edge.id===edge.id)
-    return (x:number,z:number)=>(own.find(b=>b.locate(x,z)) ?? {height}).height(x,z)
+    return (x:number,z:number)=>(deckAt(x,z,e=>e.id===edge.id) ?? {height}).height(x,z)
   }
 
   // The face of a cutting is too steep to rush up. It takes the speed out of a
@@ -251,6 +332,6 @@ export function createEarthworks(network:Network|undefined,terrain:Height) {
     car.vz -= lost*nz/(steep*2*h)
     if(contact) contact.normal = Math.max(contact.normal,.4*(into-limit))
   }
-  return {works,bridges,at,near,height,touches,footing,along,resolve}
+  return {works,bridges,tunnels,mouths,at,near,height:(x:number,z:number)=>height(x,z),beside:height,touches,footing,inside,deckAt,portal,along,resolve}
 }
 export type Earthworks = ReturnType<typeof createEarthworks>

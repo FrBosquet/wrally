@@ -112,6 +112,32 @@ test('The driven Impero gets its own tail lamp material and garage clones keep t
   assert.ok(lamps.material===lamp)
 })
 
+test('The red lenses glow with the headlights, well below the brakes, and the third brake lamp only brakes',()=>{
+  const model = new Group()
+  function lens(name:string,node:string) {
+    const part = new Mesh(new BufferGeometry(),new MeshStandardMaterial({name}))
+    part.name = node
+    model.add(part)
+    return ()=>(part.material as MeshStandardMaterial).emissive.r
+  }
+  const tail = lens('lamp_red','Taillight'), third = lens('stop','Spoiler')
+  for(const id of ['FL','FR','RL','RR']) {
+    const wheel = new Group()
+    wheel.name = 'Wheel_'+id
+    model.add(wheel)
+  }
+  const {animate} = rigCar(model), car = start()
+  animate(car,1,0)
+  assert.equal(tail(),0)
+  animate(car,1,1)
+  const running = tail()
+  assert.ok(running>0)
+  assert.equal(third(),0)
+  animate(Object.assign(car,{pressure:1}),1,1)
+  assert.ok(tail()>3*running)
+  assert.ok(third()>3*running)
+})
+
 test('The handbrake alone leaves the brake lamps dark; the service brake lights them',()=>{
   const car = start()
   for(let i=0;i<3/dt;i++) step(car,{throttle:1,steer:0,slide:false})

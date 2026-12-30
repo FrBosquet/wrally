@@ -1,3 +1,4 @@
+import type { Tunnel } from './earthworks.ts'
 import type { Network } from './road-network.ts'
 import type { ValleyStage } from './valley-stage.ts'
 import type { Car } from './simulation.ts'
@@ -15,7 +16,7 @@ export function valleyMap(network:Network,active:ReadonlyMap<number,unknown>) {
   const ctx = panel.getContext('2d')!
   ctx.scale(2,2)
   const scale = 36/size
-  function draw(car:Car,stage?:ValleyStage,ground = false) {
+  function draw(car:Car,stage?:ValleyStage,ground = false,tunnel?:Tunnel) {
     if(panel.hidden) return
     const i = cell(car.x), j = cell(car.z)
     ctx.clearRect(0,0,200,252)
@@ -96,7 +97,7 @@ export function valleyMap(network:Network,active:ReadonlyMap<number,unknown>) {
     ctx.font = 'bold 11px monospace'
     ctx.fillStyle = '#fff9ed'
     const edge = network.edges.find(e=>car.index>=e.offset && car.index<e.offset+e.points.length)!
-    const location = network.at(car.x,car.z,ground)
+    const location = tunnel ? {yard:undefined,grass:0,paved:tunnel.paved} : network.at(car.x,car.z,ground)
     const name = location.yard && location.grass<1 ? location.yard.toUpperCase()+' · Tierra' : location.grass===1 ? 'Campo' : edge.id.toUpperCase()+' · '+(location.paved ? 'Asfalto' : 'Tierra')
     ctx.fillText(name,10,226)
     ctx.font = '10px Arial'

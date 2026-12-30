@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {coast,start,halfWidth} from '../src/drive.ts'
-import {tyreSound} from '../src/sound.ts'
+import {tunnelEcho,tyreSound} from '../src/sound.ts'
 
 test('tyres stay quiet at rest and roll without squealing on a straight',()=>{
   const car = start()
@@ -70,4 +70,16 @@ test('the boards of a bridge replace the stones of its road, wheel by wheel',()=
   assert.equal(entering.loose,.5)
   car.airborne = true
   assert.equal(tyreSound(car,false,()=>({...grass,planks:wheels(true)})).planks,0)
+})
+
+test('The echo of a tunnel starts at the walls, differs in each ear and dies away',()=>{
+  const rate = 8000, ears = tunnelEcho(rate)
+  const power = (pcm:Float32Array,from:number,to:number)=>pcm.slice(from*rate,to*rate).reduce((sum,v)=>sum+v*v,0)/(to-from)
+  for(const pcm of ears) {
+    assert.ok(pcm.every(Number.isFinite))
+    assert.equal(power(pcm,0,.01),0)
+    assert.ok(power(pcm,.1,.3)>10*power(pcm,.7,.9))
+    assert.ok(power(pcm,1.7,1.9)<1e-3*power(pcm,.1,.3))
+  }
+  assert.notDeepEqual(ears[0],ears[1])
 })

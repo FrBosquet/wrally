@@ -4,14 +4,15 @@ import { createEarthworks } from '../src/earthworks.ts'
 import { grade } from '../src/valley-relief.ts'
 import { yardDistance } from '../src/yards.ts'
 import { planBridge, roadHeadroom } from '../src/bridges.ts'
-import type { BridgeDefinition, Definition, Network } from '../src/road-network.ts'
+import { planTunnel } from '../src/tunnels.ts'
+import type { BridgeDefinition, Definition, Network, TunnelDefinition } from '../src/road-network.ts'
 import { valleyStage } from '../src/valley-stage.ts'
 import { covers, damp, type Lake } from '../src/water.ts'
 import { createRivers, fordDepth, type River } from '../src/river.ts'
 
 type Position = number[]
 type Height = (x:number,z:number)=>number
-export type RoadCurve = {id:string,width:number,surface:string,points:Position[],heights?:number[],bridges?:BridgeDefinition[]}
+export type RoadCurve = {id:string,width:number,surface:string,points:Position[],heights?:number[],bridges?:BridgeDefinition[],tunnels?:TunnelDefinition[]}
 type End = {id:string,side:'from'|'to',at:Position,was?:string}
 
 const snap = 3 // metres between road ends that count as the same junction
@@ -21,6 +22,7 @@ const edgeOfMap = 740
 const loose = 1 // metres off the terrain where a point starts to set the height
 const rampEnd = 30 // samples that a road needs to leave the level of its junction
 const deepest = 15, highestBridge = 40, betweenBridges = 16, steepest = .25, steepestGround = .35
+const shortestTunnel = 25, cover = .3 // metres of earth over the vault
 
 const gap = (a:Position,b:Position)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 const round = (value:number)=>Math.round(value*1000)/1000+0
@@ -74,7 +76,7 @@ export function buildGraph(curves:RoadCurve[],previous:Definition,terrain:Height
     const own = points.map((p,i)=>i%3===0 && Math.abs(heights[i]-terrain(p[0],p[1]))>loose)
     return heights.map((y,i)=>own[Math.round(i/3)*3] ? y : null)
   }
-  const roads = sorted.map(({id,width,surface,points,heights,bridges})=>{
+  const roads = sorted.map(({id,width,surface,points,heights,bridges,tunnels})=>{
     if(!(width>=3 && width<=16)) throw Error(id+': el ancho debe estar entre 3 y 16 m')
     const name = (side:End['side'])=>names.get(groups.find(g=>g.some(e=>e.id===id && e.side===side))!)!
     const from = name('from'), to = name('to')
@@ -87,14 +89,14 @@ export function buildGraph(curves:RoadCurve[],previous:Definition,terrain:Height
     carry(via[0],points[0],nodes[from])
     carry(via.at(-1)!,points.at(-1)!,nodes[to])
     const levels = heights && rise(points,heights)
-    return {id,from,to,width,surface,via,...levels?.some(y=>y!==null) && {heights:levels},...bridges?.length && {bridges}}
+    return {id,from,to,width,surface,via,...levels?.some(y=>y!==null) && {heights:levels},...bridges?.length && {bridges},...tunnels?.length && {tunnels}}
   })
   return {nodes,roads}
 }
 
-// Bridges have their own checks before the network is built, which needs valid ones.
+// Bridges and tunnels have their own checks before the network is built, which needs valid ones.
 export function checkSpans({roads}:Definition,length:(id:string)=>number) {
-  for(const {id,bridges=[],heights} of roads) {
+  for(const {id,bridges=[],tunnels=[],heights} of roads) {
     const metres = Math.round(length(id))
     let last = -Infinity
     for(const {from,to} of bridges) {
@@ -104,6 +106,32 @@ export function checkSpans({roads}:Definition,length:(id:string)=>number) {
       if(to-from<16) throw Error(name+' debe medir al menos 16 m')
       if(from<last+betweenBridges) throw Error(name+' está a menos de '+betweenBridges+' m del anterior. Sepáralos o júntalos en uno')
       last = to
+    }
+    for(const [i,{from,to}] of tunnels.entries()) {
+      const name = id+': el túnel en '+Math.round((from+to)/2)+' m'
+      if(!heights) throw Error(name+' necesita que la carretera tenga Altura propia y puntos por debajo del terreno')
+      if(from<2*apron || to>metres-2*apron) throw Error(name+' debe quedar a más de '+2*apron+' m de los extremos. La carretera mide '+metres+' m')
+      if(to-from<shortestTunnel) throw Error(name+' debe medir al menos '+shortestTunnel+' m')
+      if([...bridges,...tunnels.slice(0,i)].some(o=>from<o.to+betweenBridges && o.from<to+betweenBridges))
+        throw Error(name+' está a menos de '+betweenBridges+' m de otro túnel o de un puente. Sepáralos')
+    }
+  }
+}
+
+// A tunnel needs earth over all of its vault, and gentle enough bends for its walls.
+export function checkTunnels(net:Network,terrain:Height = grade) {
+  const works = createEarthworks(net,terrain)
+  for(const tunnel of works.tunnels) {
+    const {edge,a,b,half} = tunnel, {points} = edge, plan = planTunnel(tunnel,works,net)
+    const name = edge.id+': el túnel en '+place(points[Math.round((a+b)/2)])
+    for(let i=a+1;i<b;i++) {
+      const turn = Math.abs(Math.sin(net.heading(edge.offset+i+1)-net.heading(edge.offset+i)))
+      if(turn*(half+1.5)>1) throw Error(name+' gira demasiado en '+place(points[i])+'. Suaviza la curva')
+    }
+    for(let s=a;s<=b;s+=.5) for(let d=-half;d<=half;d+=half/6) {
+      const p = plan.place(s,d), short = plan.deck(s)+tunnel.clear(d)+cover-works.beside(p.x,p.z,true)
+      if(short>0) throw Error(name+' asoma por encima del terreno en '+place(p)+'. Faltan '+short.toFixed(1)
+        +' m de tierra. Baja la carretera, sube el relieve o acorta el túnel')
     }
   }
 }
@@ -146,19 +174,20 @@ export function checkRoads(net:Network) {
         throw Error(id+': curva demasiado cerrada en '+place(b)+'. El radio mínimo es '+radius+' m')
     }
   }
-  const over = (edge:Network['edges'][number],i:number)=>edge.bridges.some(p=>i>=p.a && i<=p.b)
+  const level = (edge:Network['edges'][number],i:number)=>edge.bridges.some(p=>i>=p.a && i<=p.b) ? 1
+    : edge.tunnels.some(p=>i>=p.a && i<=p.b) ? -1 : 0
   const near = (edge:Network['edges'][number],i:number)=>i<apron ? edge.from : i>edge.points.length-1-apron ? edge.to : undefined
   for(const [n,a] of edges.entries()) for(const b of edges.slice(n)) {
     const room = (a.width+b.width)/2+2*shoulder
     for(let i=0;i<a.points.length;i++) for(let j=a===b ? i+Math.ceil(2*room) : 0;j<b.points.length;j++) {
       const p = a.points[i], q = b.points[j]
       if(Math.abs(p.x-q.x)>=room || Math.abs(p.z-q.z)>=room || Math.hypot(p.x-q.x,p.z-q.z)>=room) continue
-      // One road may cross over the other. Its bridge has its own check.
-      if(a!==b && over(a,i)!==over(b,j)) continue
+      // One road may cross over the other. Its bridge or tunnel has its own check.
+      if(a!==b && level(a,i)!==level(b,j)) continue
       const node = near(a,i), other = near(b,j)
       if(node && (node===b.from || node===b.to) || other && (other===a.from || other===a.to)) continue
       if(a===b) throw Error(a.id+' se pisa a sí misma en '+place(p))
-      throw Error(a.id+' y '+b.id+' se pisan en '+place(p)+'. Sepáralas, pon un puente o corta ambas y une sus extremos en un cruce')
+      throw Error(a.id+' y '+b.id+' se pisan en '+place(p)+'. Sepáralas, pon un puente o un túnel, o corta ambas y une sus extremos en un cruce')
     }
   }
   // A road that stops just short of another is a missed junction.
@@ -201,9 +230,13 @@ export function checkSlopes(net:Network, houses:readonly {name:string,x:number,z
     const works = createEarthworks({...net,edges:[edge]},terrain)
     const road = works.along(edge), level = points.map(p=>road(p.x,p.z))
     const over = (i:number)=>edge.bridges.some(p=>i>=p.a && i<=p.b)
+    const under = (i:number)=>edge.tunnels.some(p=>i>=p.a && i<=p.b)
+    // The step at a portal is the height of its wall.
+    const portal = (x:number,z:number)=>works.mouths.some(m=>
+      Math.abs((x-m.x)*m.dx+(z-m.z)*m.dz)<2 && Math.hypot(x-m.x,z-m.z)<m.wide+2)
     points.forEach((p,i)=>{
       const depth = Math.abs(level[i]-terrain(p.x,p.z)), most = over(i) ? highestBridge : deepest
-      if(depth>most) throw Error(id+' se separa '+Math.round(depth)+' m del terreno en '+place(p)+'. El máximo es '+most+' m'+(over(i) ? '' : ', salvo en un puente'))
+      if(depth>most && !under(i)) throw Error(id+' se separa '+Math.round(depth)+' m del terreno en '+place(p)+'. El máximo es '+most+' m'+(over(i) ? '' : ', salvo en un puente o un túnel'))
       // Only the ramps that were drawn. The terrain has its own slopes.
       const a = Math.max(0,i-5), b = Math.min(last,i+5), slope = Math.abs(level[b]-level[a])/(b-a)
       if(depth>.3 && slope>steepest)
@@ -213,7 +246,7 @@ export function checkSlopes(net:Network, houses:readonly {name:string,x:number,z
       const nx = (c.z-d.z)/length, nz = (d.x-c.x)/length
       for(let k=1;k<=60;k++) for(const side of [-1,1]) {
         const x = p.x+side*k*nx, z = p.z+side*k*nz
-        if(!works.touches(x,z)) continue
+        if(!works.touches(x,z) || portal(x,z)) continue
         if(Math.abs(works.height(x,z)-works.height(x-side*nx,z-side*nz))>2.5) throw Error(id+': los taludes no caben entre dos tramos en '+place({x,z}))
       }
     })
@@ -346,6 +379,10 @@ export function checkRivers(net:Network, drawn:readonly River[], lakes:readonly 
       }
       if(!lake && works.height(p.x,p.z)>p.level-.05) throw Error('Un terraplén corta '+name+' en '+at+'. Alarga el puente o baja la carretera')
     })
+  }
+  for(const {edge,a,b} of works.tunnels) {
+    const wet = edge.points.slice(a,b+1).find(p=>rivers.at(p.x,p.z,edge.width/2))
+    if(wet) throw Error('Un río pasa por encima del túnel de '+edge.id+' en '+place(wet)+'. Aparta uno del otro')
   }
   for(const edge of net.edges) {
     // A ford crosses the river. It does not follow it.

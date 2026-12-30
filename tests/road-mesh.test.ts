@@ -8,9 +8,12 @@ import { size, tiles } from '../src/valley-land.ts'
 import { grade } from '../src/valley-relief.ts'
 
 test('Valley roads follow driving height and meet across junctions and tiles',()=>{
-  // Bridges leave out the shoulder, and have their own test.
-  const map:Definition = structuredClone(data)
-  for(const road of map.roads) delete road.bridges
+  // Bridges leave out the shoulder and tunnels the whole road. They have their own tests.
+  const map = structuredClone(data) as Definition
+  for(const road of map.roads) {
+    delete road.bridges
+    delete road.tunnels
+  }
   const net = createNetwork(map), build = roadBuilder(net,grade,size)
   const edges = new Map<string,number>(), names = new Set<string>()
   let maxError = 0

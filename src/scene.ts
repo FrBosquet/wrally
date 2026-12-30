@@ -1,14 +1,15 @@
 import type { World } from './world.ts'
 import type { Car } from './simulation.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { axleCentre, imperoUrl, rigCar } from './impero.ts'
+import { axleCentre, haloTexture, imperoUrl, lampLevel, rigCar } from './impero.ts'
 import * as T from 'three'
 import type { GhostPose } from './ghost.ts'
 import { forwardSpeed } from './frame.ts'
-import { alpesUrl, bledUrl, crusaderUrl, fjordalUrl, predatorUrl, scolaUrl, shrikeUrl, silberfuchsUrl, st158Url, toscanaUrl, doorControl, outfit, type Bodies } from './car-assets.ts'
+import { alpesUrl, bledUrl, crusaderUrl, fjordalUrl, predatorUrl, scolaUrl, shrikeUrl, silberfuchsUrl, st158Url, toscanaUrl, doorControl, headlights, outfit, type Bodies } from './car-assets.ts'
 import { brands, familyOf, type CarModel, type Family } from './models.ts'
 import type { Paint } from './paint.ts'
 import { gravel } from './vehicle.ts'
+import { beam, daylight } from './tunnel-light.ts'
 
 export const scene = new T.Scene()
 let world:World
@@ -27,6 +28,39 @@ export const body = new T.Group(), ghost = new T.Group()
 scene.add(body,ghost)
 const ghostOpacity = .42
 
+// The cars light up in the tunnels. The halos are all there is of the lamps in the
+// scene: what they shine on works out its own light, in tunnel-light.ts.
+const glow = new T.SpriteMaterial({map:haloTexture(),color:0xfff0cf,blending:T.AdditiveBlending,
+  transparent:true,depthWrite:false,opacity:0})
+function lampHalos(car:T.Object3D,body:Family['body']) {
+  for(const [x,y,z] of headlights[body]) for(const side of [-1,1]) {
+    const halo = new T.Sprite(glow)
+    halo.name = 'HeadHalo'
+    halo.position.set(side*x,y,z-.06)
+    halo.scale.setScalar(.55)
+    car.add(halo)
+  }
+}
+const ambient = .38
+let lit = 0
+// Headlights and reflections of the driven car. `depth` gives the metres to the nearest
+// mouth of the tunnel at a point, or undefined in the open.
+function lightCar(car:Car,elapsed:number) {
+  const dx = Math.sin(car.yaw), dz = -Math.cos(car.yaw)
+  const depth = world.depth?.(car.x,car.z,car.y)
+  // They come on just before the mouth, so the way in is never dark.
+  const wanted = depth!==undefined || world.depth?.(car.x+9*dx,car.z+9*dz,car.y)!==undefined ? 1 : 0
+  lit = lampLevel(lit,wanted,elapsed/2)
+  if(lit<.002) lit = 0
+  glow.opacity = .85*lit
+  beam.power.value = lit
+  scene.environmentIntensity = ambient*(.3+.7*daylight(depth ?? 0))
+  if(!lit) return
+  const [,y,z] = headlights[active.family.body][0]
+  beam.place.value.set(0,y,z).applyMatrix4(active.driver.matrixWorld)
+  beam.way.value.set(0,-.07,-1).transformDirection(active.driver.matrixWorld)
+}
+
 function prepare(family:Family) {
   const source = displayCars[family.body]
   const driver = source.clone(), replay = source.clone()
@@ -35,6 +69,7 @@ function prepare(family:Family) {
   const version = family.versions[0]
   const centre = version.handling ? version.handling.wheelbase*(version.chassis.frontWeight-.5) : axleCentre
   const rig = rigCar(driver,centre)
+  lampHalos(driver,family.body)
   const materials = new Map<T.Material,T.MeshBasicMaterial>()
   replay.traverse(part=>{
     if(!(part instanceof T.Mesh)) return
@@ -54,7 +89,7 @@ function prepare(family:Family) {
   for(const material of materials.values()) material.depthWrite = true
   body.add(rig.body)
   ghost.add(ghostRig.body)
-  return {family,rig,ghostRig,materials,door,clothes,ghostClothes,centre}
+  return {family,driver,rig,ghostRig,materials,door,clothes,ghostClothes,centre}
 }
 
 const cars = brands.flatMap(brand=>brand.cars.map(prepare))
@@ -83,7 +118,7 @@ export function captureEnvironment(renderer:T.WebGLRenderer) {
   try {
     probe.update(renderer,scene)
     scene.environment = reflection.texture
-    scene.environmentIntensity = .38
+    scene.environmentIntensity = ambient
   } finally {
     body.visible = true
     ghost.visible = ghostShown
@@ -129,7 +164,9 @@ const driven:Tilt = {pitch:0,roll:0}
 export function poseCar(car:Car, elapsed:number) {
   const ground = placeBody(body,car,elapsed,driven)
   if(world.focus) world.focus.copy(body.position).y += .7
-  active.rig.animate(car,elapsed)
+  active.rig.animate(car,elapsed,lit)
+  body.updateMatrixWorld()
+  lightCar(car,elapsed)
   // Leave the contact shadow on the ground, fading and spreading with height.
   const clearance = Math.max(0,car.y-ground)
   shadow.position.y = .044-clearance

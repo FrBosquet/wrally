@@ -71,7 +71,9 @@ test('new chunks inherit the grass budget and roadside plants stay off the road'
     for(let i=0;i<o.instanceMatrix.count;i++) {
       o.getMatrixAt(i,pose)
       const m = pose.elements
-      assert.ok(net.at(m[12],m[14]).clearance>.5)
+      // Over a tunnel they stand on the hill, above its vault.
+      const over = land.works.tunnels.some(t=>t.locate(m[12],m[14]) && m[13]>t.height(m[12],m[14])+t.crown)
+      assert.ok(over || net.at(m[12],m[14]).clearance>.5)
     }
   })
   assert.ok(grass>0 && scrub>0)

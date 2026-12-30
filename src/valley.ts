@@ -43,12 +43,9 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets(),
   const {height} = land.works
   const needles = needleEffects(scene,land.forest)
   const stage = network && valleyStage(network)
-  // The gates of the stage stand on its own roads, over any bridge.
-  const {footing} = land.works
-  const onRoute = (x:number,z:number)=>{
-    const bridge = footing(x,z,Infinity)
-    return bridge && stage!.route.some(e=>e.id===bridge.edge.id) ? bridge.height(x,z) : height(x,z)
-  }
+  // The gates of the stage stand on its own roads, over any bridge and in any tunnel.
+  const {footing,inside,deckAt} = land.works
+  const onRoute = (x:number,z:number)=>(deckAt(x,z,edge=>stage!.route.some(e=>e.id===edge.id)) ?? {height}).height(x,z)
   const drawStage = stage && typeof document!=='undefined' ? stageView(scene,stage,onRoute) : undefined
   let note = ''
   const outline = createOutline()
@@ -56,8 +53,8 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets(),
   const simulation = createSimulation({
     road:network?.road ?? road, sample:network?.sample ?? sample, heading:network?.heading ?? heading,
     roadAt:network && ((x,z)=>network.at(x,z,true)),footing,water:network && land.water,flow:network && land.rivers.flow,
-    raised:network?.edges.some(e=>e.bridges.length)
-      ? network.edges.flatMap(e=>e.points.map((_,i)=>e.bridges.some(b=>i>=b.a && i<=b.b))) : undefined,
+    raised:network?.edges.some(e=>e.bridges.length || e.tunnels.length)
+      ? network.edges.flatMap(e=>e.points.map((_,i)=>[...e.bridges,...e.tunnels].some(s=>i>=s.a && i<=s.b))) : undefined,
     bare:(x,z)=>land.works.touches(x,z,-lip) || (land.rivers.mud(x,z,height(x,z))?.bare ?? -1)>0,halfWidth,shoulder,grade:height,groundHeight:height,drivingHeight:height,
     freeRoam,recoveryDistance:freeRoam ? Infinity : 18,resolve(car,contact) {
       land.resolve(car,contact)
@@ -106,7 +103,7 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets(),
   const start = simulation.start()
   return {
     simulation, probe:new T.Vector3(start.x,start.y+1.5,start.z), coastRecords:false,
-    stage,focus:assets.focus,roof:land.bridges.roof,setTuftDensity:land.forest.setTuftDensity,
+    stage,focus:assets.focus,roof:land.bridges.roof,bore:land.tunnels.bore,depth:land.tunnels.depth,setTuftDensity:land.forest.setTuftDensity,
     place:stage && (car=>placeAt(car,stage,network)),
     point(ray) {
       const standing = buildings.flatMap(b=>b.mesh?.parent?.parent===scene ? b.mesh : [])
@@ -130,7 +127,7 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets(),
       land.update(car)
       sun.follow(car)
       if(course) course.group.visible = land.active.has(key(0,0))
-      map?.draw(car,stage,!footing(car.x,car.z,car.y))
+      map?.draw(car,stage,!footing(car.x,car.z,car.y),inside(car.x,car.z,car.y))
     },
     toggleMap() {
       if(!map) return

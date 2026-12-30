@@ -66,7 +66,8 @@ function section(net:Network,edge:Edge,i:number,reverse=false) {
 
 type Batches = Record<'asphalt'|'gravel'|'shoulder'|'markings'|'yard'|'rim',Batch>
 // On a bridge the structure brings its own verges, and a wooden one its floor.
-function ribbon(net:Network,edge:Edge,first:number,end:number,b:Batches,height:Height) {
+// A tunnel has its own verges as well, and its road is drawn apart, when `buried`.
+function ribbon(net:Network,edge:Edge,first:number,end:number,b:Batches,height:Height,buried = false) {
   const ground = b.shoulder.height
   for(const batch of Object.values(b)) batch.height = height
   const road = edge.paved ? b.asphalt : b.gravel
@@ -74,18 +75,20 @@ function ribbon(net:Network,edge:Edge,first:number,end:number,b:Batches,height:H
   for(let i=first;i<=end;i++) {
     const over = (p:{a:number,b:number})=>i>p.a && i<=p.b
     const bridge = i>first ? edge.bridges.find(over) : undefined
+    const shown = edge.tunnels.some(over)===buried
     const at = section(net,edge,i)
     const v = i*edge.length/(edge.points.length-1)/10
     for(let k=0;k<=columns;k++) {
       const u = k/columns
       const n = road.vertex(at((u-.5)*edge.width),0,u,v)
-      if(i>first && k>0 && bridge?.material!=='wood') road.quad(n-columns-2,n-columns-1,n-1,n)
+      if(i>first && k>0 && shown && bridge?.material!=='wood') road.quad(n-columns-2,n-columns-1,n-1,n)
     }
     for(const side of [-1,1]) {
       const n = b.shoulder.vertex(at(side*w),0,0,v)
       b.shoulder.vertex(at(side*(w+shoulder)),-.12,1,v)
-      if(i>first && !bridge) b.shoulder.quad(n-4,n-3,n,n+1)
+      if(i>first && !bridge && shown && !buried) b.shoulder.quad(n-4,n-3,n,n+1)
     }
+    if(edge.tunnels.some(p=>i>=p.a && i<p.b)!==buried) continue
     if(!edge.paved || i===end || edge.bridges.some(p=>i>=p.a && i<p.b && p.material==='wood')) continue
     const next = section(net,edge,i+1)
     function stripe(a:number,c:number) {
@@ -239,12 +242,23 @@ function yard(net:Network,entry:Network['yards'][number],b:Batches) {
   })
 }
 
+const colours = {asphalt:0x55545a,gravel:0xbe8957,markings:0xfff2ce}
+// The road through a tunnel, for its own dark materials.
+export function tunnelRoad(net:Network,edge:Edge,a:number,b:number,height:Height) {
+  const batches = {asphalt:new Batch(height,paving),gravel:new Batch(height,track),
+    shoulder:new Batch(height),markings:new Batch(height),yard:new Batch(height),rim:new Batch(height)}
+  ribbon(net,edge,a,b,batches,height,true)
+  const maps = {asphalt:()=>speckledTexture('asphalt',...paving),gravel:()=>speckledTexture('earth',...track),markings:()=>null}
+  return (['asphalt','gravel','markings'] as const).filter(key=>batches[key].indices.length).map(key=>({
+    geometry:batches[key].geometry(),material:new T.MeshLambertMaterial({color:colours[key],map:maps[key]()})}))
+}
+
 export function roadBuilder(net:Network,height:Height,size:number,along:(edge:Edge)=>Height = ()=>height) {
   const materials = {
-    asphalt:new T.MeshLambertMaterial({color:0x55545a,map:speckledTexture('asphalt',...paving)}),
-    gravel:new T.MeshLambertMaterial({color:0xbe8957,map:speckledTexture('earth',...track)}),
+    asphalt:new T.MeshLambertMaterial({color:colours.asphalt,map:speckledTexture('asphalt',...paving)}),
+    gravel:new T.MeshLambertMaterial({color:colours.gravel,map:speckledTexture('earth',...track)}),
     shoulder:new T.MeshLambertMaterial({color:0xd0ad7e,map:speckledTexture('asphalt',...edging)}),
-    markings:new T.MeshLambertMaterial({color:0xfff2ce})
+    markings:new T.MeshLambertMaterial({color:colours.markings})
   }
   const surfaces = {...materials,yard:materials.gravel,rim:materials.shoulder}
   // Assign whole metre sections by midpoint. Both chunks reconstruct exactly

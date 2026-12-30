@@ -15,6 +15,8 @@ const RATTLE = 1.4
 const TRUNK = 1.6, RUSTLE = 1.1
 // Levels for the door shutting and the starter motor.
 const DOOR = 1.3, STARTER = .4
+// How loud a tunnel answers, over the engine and the tyres.
+const ECHO = 1.5
 // Engine bus lift over the tyres and wind.
 const PRESENCE = 1
 // High-pass cutoff for the music, in Hz: below hearing on track, and high
@@ -22,7 +24,8 @@ const PRESENCE = 1
 const OPEN = 10, THIN = 700
 // Camera direction from the car: behind is 1 from the rear, -1 from the
 // front. Side is 1 when the camera is off the car's right flank.
-export type View = {behind:number,side:number}
+// Tunnel is the metres to its nearest mouth, when the car is in one.
+export type View = {behind:number,side:number,tunnel?:number}
 
 export function tyreSound(car:Car,paved:boolean,wheelGrass:Simulation['wheelGrass']) {
   const velocity = speed(car)
@@ -283,6 +286,22 @@ function gearClack(ctx:BaseAudioContext) {
   return clip
 }
 
+// What a tunnel gives back: the walls and the vault a few metres away answer first,
+// one after another, and then a wash that loses its treble as it dies.
+export function tunnelEcho(rate:number) {
+  return [0,1].map(ear=>{
+    const pcm = new Float32Array(Math.round(1.9*rate))
+    let dull = 0
+    for(let i=Math.round(.012*rate);i<pcm.length;i++) {
+      const t = i/rate, open = .08+.6*Math.exp(-t/.25)
+      dull += open*(Math.random()*2-1-dull)
+      pcm[i] = dull/Math.sqrt(open)*Math.exp(-t/.33)*Math.min(1,t/.05)
+    }
+    for(let n=1;n<9;n++) pcm[Math.round((.0195*n+.0017*((n+ear)%2))*rate)] += 2.6*.72**n
+    return pcm
+  })
+}
+
 export function createMix(ctx:BaseAudioContext,wheelGrass:Simulation['wheelGrass']) {
   function gain(out:AudioNode) {
     const g = ctx.createGain()
@@ -311,6 +330,15 @@ export function createMix(ctx:BaseAudioContext,wheelGrass:Simulation['wheelGrass
   presence.gain.value = PRESENCE
   presence.connect(master)
   const engine = gain(presence), tyres = gain(master)
+  // Only what goes in fades at the mouths, so the last of the echo still rings outside.
+  const echo = ctx.createConvolver(), answer = ctx.createGain(), send = gain(echo)
+  const ring = tunnelEcho(ctx.sampleRate), walls = ctx.createBuffer(2,ring[0].length,ctx.sampleRate)
+  ring.forEach((pcm,ear)=>walls.copyToChannel(pcm,ear))
+  echo.buffer = walls
+  answer.gain.value = ECHO
+  echo.connect(answer).connect(master)
+  presence.connect(send)
+  tyres.connect(send)
   // Closed until the engine catches during the start sequence.
   const running = ctx.createGain()
   running.connect(engine)
@@ -578,6 +606,7 @@ export function createMix(ctx:BaseAudioContext,wheelGrass:Simulation['wheelGrass
   function update(car:Car,paved:boolean,contact?:Contact,spec:Engine=engines.i4,view?:View) {
     collision(contact)
     const behind = view?.behind ?? 1, rear = (behind+1)/2
+    set(send.gain,view?.tunnel===undefined ? 0 : 1-Math.exp(-(view.tunnel+2)/8),.05)
     const redline = redlineOf(spec), rpm = Math.min(redline,car.rpm)
     // Follow the simulated shift: the clutch opens, then the next gear lands.
     if(car.gear!==gear && car.shift>0) {

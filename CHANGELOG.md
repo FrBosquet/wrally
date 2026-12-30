@@ -1,4 +1,5 @@
-- 2026-12-29 Tell a tap, a hold and a double press of the gear button apart before a sequential shifts, and narrow the automatic selector
+- 2026-12-30 Add tunnels to the valley roads from a Blender modifier, in three finishes, with headlights and tail lights, a lower camera, an echo and the forest above, and wire the brake lamps of the 158s
+- 2026-12-29 `75aa653` Tell a tap, a hold and a double press of the gear button apart before a sequential shifts, and narrow the automatic selector
 - 2026-12-29 `05ac539` Merge origin/main into main
 - 2026-12-29 `f70fda4` Add switchable Valley pine models with world-space textures and scale-dependent foliage density
 - 2026-12-29 `f94efb6` Replace Valle buildings with linked Blender kits and export textured meshes, baked occlusion and farm tracks

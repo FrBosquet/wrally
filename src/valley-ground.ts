@@ -100,10 +100,18 @@ export function groundMeshes(tile:Tile,size:number,terrain:(x:number,z:number)=>
   const id = (p:Point)=>(Math.round(p.x*1000)+2e6)*4e6+Math.round(p.z*1000)+2e6
   // Every query is needed several times: by its cell, its triangles and its vertex.
   const probes = new Map<number,ReturnType<Earthworks['at']>>()
+  // The ground steps up at a portal. A vertex on its line has a twin on top of the
+  // wall, and `behind` tells which of them the current polygon needs.
+  const portals = works.mouths.filter(m=>Math.max(Math.abs(m.x-tile.x),Math.abs(m.z-tile.z))<size/2+m.wide+2*step)
+  let behind:boolean|undefined
+  const past = (m:typeof portals[number],p:Point)=>(p.x-m.x)*m.dx+(p.z-m.z)*m.dz
+  const beside = (m:typeof portals[number],p:Point,margin = 0)=>Math.abs((p.z-m.z)*m.dx-(p.x-m.x)*m.dz)<m.wide+1+margin
+  const twin = (p:Point)=>behind===undefined || !portals.some(m=>beside(m,p) && Math.abs(past(m,p))<.002) ? 0 : behind ? 1 : 2
+  const name = (p:Point)=>id(p)*3+twin(p)
   function probe(p:Point) {
-    const key = id(p)
+    const key = name(p)
     let found = probes.get(key)
-    if(!found) probes.set(key,found = works.at(p.x,p.z))
+    if(!found) probes.set(key,found = works.at(p.x,p.z,undefined,key%3 ? behind : undefined))
     return found
   }
   const known = new Map<number,boolean>()
@@ -138,6 +146,9 @@ export function groundMeshes(tile:Tile,size:number,terrain:(x:number,z:number)=>
   const rough = new Map<number,boolean>()
   function fine(i:number,j:number) {
     if(dug(i,j) || watered(i,j)) return true
+    // The cut at a portal ends between fine cells.
+    const middle = {x:(i+.5)*step,z:(j+.5)*step}
+    if(works.mouths.some(m=>Math.abs(past(m,middle))<step && beside(m,middle,1.5*step))) return true
     if(!clearance) return false
     const key = (i+2000)+5000*(j+2000)
     let found = rough.get(key)
@@ -172,7 +183,7 @@ export function groundMeshes(tile:Tile,size:number,terrain:(x:number,z:number)=>
   const land = new Surface(), bank = new Surface()
   const corners = new Map([land,bank].map(surface=>[surface,new Map<number,number>()]))
   function vertex(surface:Surface,p:Point) {
-    const key = id(p), seen = corners.get(surface)!
+    const key = name(p), seen = corners.get(surface)!
     const old = seen.get(key)
     if(old!==undefined) return old
     const natural = terrain(p.x,p.z)
@@ -235,6 +246,24 @@ export function groundMeshes(tile:Tile,size:number,terrain:(x:number,z:number)=>
     return field===-Infinity ? -1 : field
   }
   function carve(poly:Point[],land:Surface) {
+    const crossed = portals.find(m=>poly.some(p=>beside(m,p)) && poly.some(p=>past(m,p)>0) && poly.some(p=>past(m,p)<=0))
+    if(!crossed) {
+      // Where the cut ends, the last triangle left a point on the edge it shares with
+      // this one. The grid is regular, so its far corner mirrors the one of this.
+      return lay(poly.flatMap((p,k)=>{
+        const q = poly[(k+1)%3], r = poly[(k+2)%3], far = {x:p.x+q.x-r.x,z:p.z+q.z-r.z}
+        const mouth = portals.find(m=>beside(m,far) && past(m,p)>0!==past(m,q)>0)
+        return mouth ? [p,split([p,q],o=>past(mouth,o))[0].find(o=>o!==p && o!==q)!] : [p]
+      }),land)
+    }
+    const [above,below] = split(poly,p=>past(crossed,p))
+    for(const [part,side] of [[above,true],[below,false]] as const) if(part.length>2) {
+      behind = side
+      lay(part,land)
+    }
+    behind = undefined
+  }
+  function lay(poly:Point[],land:Surface) {
     const inside = poly.map(probe)
     if(inside.every(at=>at.field===-Infinity)) return fill(land,poly)
     for(const side of inside.some(at=>at.run===Infinity) ? [poly] : split(poly,toe)) {
@@ -272,9 +301,11 @@ export function groundMeshes(tile:Tile,size:number,terrain:(x:number,z:number)=>
   // foot of a slope, where uneven faces would draw a saw edge, and the few
   // points that only touch slivers without a face.
   const sums = new Map<number,T.Vector3>()
-  const slots = [land,bank].map(surface=>{
+  const doubled = [land,bank].map(()=>new Set<number>())
+  const slots = [land,bank].map((surface,k)=>{
     const list:T.Vector3[] = []
     for(const [key,n] of corners.get(surface)!) {
+      if(key%3) doubled[k].add(n)
       let sum = sums.get(key)
       if(!sum) sums.set(key,sum = new T.Vector3())
       list[n] = sum
@@ -296,7 +327,7 @@ export function groundMeshes(tile:Tile,size:number,terrain:(x:number,z:number)=>
       const x = positions[3*n], z = positions[3*n+2]
       const u = tile.x+x, v = tile.z+z, {run,field} = probe({x:u,z:v})
       const foot = field>.3 && run>-.6 && run<1.2
-      if(foot || Math.max(Math.abs(x),Math.abs(z))>size/2-.001 || sum.y<1e-6) {
+      if(!doubled[k].has(n) && (foot || Math.max(Math.abs(x),Math.abs(z))>size/2-.001) || sum.y<1e-6) {
         sum.set(works.height(u-reach,v)-works.height(u+reach,v),2*reach,works.height(u,v-reach)-works.height(u,v+reach))
       }
       sum.normalize().toArray(list,3*n)

@@ -22,10 +22,15 @@ test('all roads join the same graph and their surface covers the whole centrelin
   for(const edge of edges) {
     assert.ok(links.get(edge.from)?.includes(edge.id))
     assert.ok(links.get(edge.to)?.includes(edge.id))
-    for(const point of edge.points) {
-      assert.equal(network.at(point.x,point.z).grass,0,edge.id)
-    }
-    const mid = edge.points[Math.floor(edge.points.length/2)]
+    // Over a tunnel there is only the hill.
+    const inside = (i:number)=>edge.tunnels.some(t=>i>t.a+edge.width && i<t.b-edge.width)
+    const near = (i:number)=>edge.tunnels.some(t=>i>t.a-1 && i<t.b+1)
+    edge.points.forEach((point,i)=>{
+      const {grass} = network.at(point.x,point.z)
+      if(!near(i)) assert.equal(grass,0,edge.id)
+      if(inside(i)) assert.equal(grass,1,edge.id)
+    })
+    const mid = edge.points.find((_,i)=>i>=edge.points.length/2 && !near(i))!
     assert.equal(network.at(mid.x,mid.z).paved,edge.paved,edge.id)
   }
 })
@@ -64,7 +69,9 @@ test('all generated trees and boulders clear the entire network, including tile 
   for(const tile of tiles) {
     land.update({...tile,vx:0,vz:0})
     for(const o of land.active.get(tile.id)!.objects) {
-      assert.ok(network.at(o.x,o.z).clearance>=5)
+      // On the hill over a tunnel the road is out of reach, below the vault.
+      const {works} = land, over = works.tunnels.some(t=>t.locate(o.x,o.z,8) && works.height(o.x,o.z)>t.height(o.x,o.z)+t.crown)
+      assert.ok(over || network.at(o.x,o.z).clearance>=5)
     }
   }
 })

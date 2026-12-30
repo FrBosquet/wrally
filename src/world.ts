@@ -22,6 +22,8 @@ export type World = {
   simulation:Simulation
   // The underside of a bridge above a point on the ground.
   roof?(x:number,z:number):number|undefined
+  bore?(x:number,z:number):{floor:number,roof:number,wall:number}|undefined
+  depth?(x:number,z:number,y:number):number|undefined
   probe:Vector3
   focus?:Vector3
   showAsphalt(paved:boolean):void

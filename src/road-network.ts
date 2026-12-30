@@ -10,11 +10,15 @@ import { yardDistance, type Yard } from './yards.ts'
 // Its parapets stand left and right of a driver who follows the road as drawn.
 const bridgeMaterials = ['stone','concrete','iron','wood'] as const
 export type BridgeMaterial = typeof bridgeMaterials[number]
+// A tunnel runs below the ground between two distances from the start of its road.
+export const tunnelFinishes = ['stone','concrete','rock'] as const
+export type TunnelFinish = typeof tunnelFinishes[number]
+export type TunnelDefinition = {from:number,to:number,finish:string}
 export type BridgeDefinition = {from:number,to:number,material:string,left:boolean,right:boolean}
 export type Definition = {
   nodes:Record<string,number[]>
   roads:{id:string,from:string,to:string,width:number,surface:string,via:number[][],heights?:(number|null)[],
-    bridges?:BridgeDefinition[]}[]
+    bridges?:BridgeDefinition[],tunnels?:TunnelDefinition[]}[]
   yards?:Yard[]
 }
 type Point = {x:number,z:number}
@@ -25,7 +29,7 @@ export function createNetwork({nodes,roads,yards=[]}:Definition=data) {
   const road:Point[] = [], headings:number[] = []
   const links = new Map<string,string[]>()
   const ids = new Set<string>()
-  const edges = roads.map(({id,from,to,width,surface,via,heights,bridges:drawn=[]})=>{
+  const edges = roads.map(({id,from,to,width,surface,via,heights,bridges:drawn=[],tunnels:bored=[]})=>{
     if(ids.has(id) || !nodes[from] || !nodes[to] || from===to || !(width>0 && width<=16)
       || !['gravel','asphalt'].includes(surface)) throw Error('Invalid road: '+id)
     ids.add(id)
@@ -66,13 +70,21 @@ export function createNetwork({nodes,roads,yards=[]}:Definition=data) {
       if(!material || !(a>=0 && b>a && b<points.length)) throw Error('Invalid bridge: '+id)
       return {material,left,right,a,b}
     })
-    return {id,from,to,width,paved:surface==='asphalt',length,points,offset,rise,bridges}
+    const tunnels = bored.map(({from,to,...rest})=>{
+      const [a,b] = [from,to].map(d=>Math.round(d/length*(points.length-1)))
+      const finish = tunnelFinishes.find(f=>f===rest.finish)
+      if(!finish || !(a>=0 && b>a && b<points.length)) throw Error('Invalid tunnel: '+id)
+      return {finish,a,b}
+    })
+    return {id,from,to,width,paved:surface==='asphalt',length,points,offset,rise,bridges,tunnels}
   })
   // Each segment belongs to every search bin touched by its verge and clearance.
   // Never connect the last sample of one edge to the first of the next.
   type Segment = {a:Point,dx:number,dz:number,inv:number,edge:typeof edges[number],raised:boolean}
   const bins = new Map<number,Segment[]>()
   for(const edge of edges) for(let k=1;k<edge.points.length;k++) {
+    // Whatever is on the hill above a tunnel has no road under it.
+    if(edge.tunnels.some(s=>k>s.a && k<=s.b)) continue
     const a = edge.points[k-1], b = edge.points[k]
     const dx = b.x-a.x, dz = b.z-a.z
     const segment = {a,dx,dz,inv:1/(dx*dx+dz*dz),edge,raised:edge.bridges.some(s=>k>s.a && k<=s.b)}

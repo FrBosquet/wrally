@@ -16,6 +16,9 @@ export const axleCentre = gravel.wheelbase*(gravel.frontWeight-.5)
 export const brakeThreshold = .05
 export const brakeGlow = 2.2
 export const reverseGlow = 1.3
+// With the headlights on, the red lenses stay lit well below the brakes.
+export const tailGlow = .3
+const tailHalo = .4
 export function lampTarget(pressure:number) {
   return pressure>brakeThreshold ? 1 : 0
 }
@@ -89,7 +92,7 @@ function lensCentres(geometry:T.BufferGeometry,mask:Uint8ClampedArray,width:numb
 }
 
 // A soft additive halo stands in for bloom, which the renderer does not use.
-function haloTexture() {
+export function haloTexture() {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 64
   const ctx = canvas.getContext('2d')!
@@ -116,15 +119,17 @@ function tailLamps(model:T.Object3D) {
   const brake = {value:new T.Color(0,0,0)}, reverse = {value:new T.Color(0,0,0)}
   const halos:{material:T.SpriteMaterial,peak:number}[] = []
   // Plain red lenses have no texture to mask. The whole part lights with the brakes.
-  const plain = new Map<T.Material,T.MeshStandardMaterial>()
+  // One on the spoiler is a third brake lamp, so it stays out with the headlights.
+  const plain = new Map<T.Material,T.MeshStandardMaterial>(), third = new Set<T.Material>()
   const rings:T.Sprite[] = []
   model.traverse(part=>{
-    if(!(part instanceof T.Mesh) || !/^(stop|glow)$/.test(part.material.name)) return
+    if(!(part instanceof T.Mesh) || !/^(stop|glow|lamp_red)$/.test(part.material.name)) return
     const source = part.material as T.MeshStandardMaterial
     const lens = plain.get(source) ?? source.clone()
     plain.set(source,lens)
     part.material = lens
-    if(source.name!=='glow' || typeof document==='undefined' || !part.geometry.getAttribute('uv')) return
+    if([part,part.parent].some(o=>o?.name==='Spoiler')) third.add(lens)
+    if(source.name==='stop' || typeof document==='undefined' || !part.geometry.getAttribute('uv')) return
     const material = new T.SpriteMaterial({map:haloTexture(),color:0xff2a1a,blending:T.AdditiveBlending,
       transparent:true,depthWrite:false,opacity:0})
     for(const centre of lensCentres(part.geometry,Uint8ClampedArray.of(255,255,255,255),1,1,0)) {
@@ -193,16 +198,20 @@ function tailLamps(model:T.Object3D) {
     part.material = lamp
   })
   let braking = 0, reversing = 0
+  const red = new T.Color()
   return {
     material:lamp,
-    update(pressure:number,backwards:boolean,elapsed:number) {
+    // `running` is how far the headlights are on, from 0 to 1.
+    update(pressure:number,backwards:boolean,elapsed:number,running=0) {
       braking = lampLevel(braking,lampTarget(pressure),elapsed)
       reversing = lampLevel(reversing,backwards ? 1 : 0,elapsed)
-      brake.value.copy(brakeColour).multiplyScalar(brakeGlow*braking)
+      const halo = Math.max(braking,tailHalo*running)
+      red.copy(brakeColour).multiplyScalar(brakeGlow*braking)
+      brake.value.copy(brakeColour).multiplyScalar(Math.max(brakeGlow*braking,tailGlow*running))
       reverse.value.copy(reverseColour).multiplyScalar(reverseGlow*reversing)
-      halos.forEach(({material,peak},i)=>{ material.opacity = peak*(i%2 ? reversing : braking) })
-      for(const lens of plain.values()) lens.emissive.copy(brake.value)
-      for(const {material} of rings) material.opacity = .55*braking
+      halos.forEach(({material,peak},i)=>{ material.opacity = peak*(i%2 ? reversing : halo) })
+      for(const lens of plain.values()) lens.emissive.copy(third.has(lens) ? red : brake.value)
+      for(const {material} of rings) material.opacity = .55*halo
       return {braking,reversing}
     }
   }
@@ -269,8 +278,8 @@ export function rigCar(model:T.Group,centre=axleCentre) {
     hub.position.z += centre-midpoint
     hub.position.y += .01
   }
-  function animate(car:Car,elapsed:number) {
-    lamps.update(car.pressure,inReverse(car),elapsed)
+  function animate(car:Car,elapsed:number,running=0) {
+    lamps.update(car.pressure,inReverse(car),elapsed,running)
     spoiler?.(forwardSpeed(car),car.pressure,elapsed)
     sprung.rotation.set(car.pitch+car.swayPitch,0,car.roll+car.swayRoll)
     // The body rises as a crest unloads the springs and sinks on a landing.

@@ -170,17 +170,32 @@ def inputs(mod, names):
 MATERIALS = {'Piedra': 'stone', 'Hormigón': 'concrete', 'Hierro': 'iron', 'Madera': 'wood'}
 
 
+FINISHES = {'Piedra': 'stone', 'Hormigón': 'concrete', 'Roca viva': 'rock'}
+
+
+def spans(obj, group):
+    # Each bridge or tunnel is one more modifier on its road. A hidden one is left out.
+    return [mod for mod in obj.modifiers
+            if mod.type == 'NODES' and mod.node_group and mod.node_group.name == group and mod.show_viewport]
+
+
 def bridges(obj):
-    # Each bridge is one more modifier on its road. A hidden one is left out.
-    for mod in obj.modifiers:
-        if mod.type != 'NODES' or not mod.node_group or mod.node_group.name != 'Puente' or not mod.show_viewport:
-            continue
+    for mod in spans(obj, 'Puente'):
         values = inputs(mod, ('Posición', 'Largo', 'Material', 'Pretil'))
         if values['Material'] not in MATERIALS or values['Pretil'] not in ('Ambos', 'Izquierdo', 'Derecho', 'Ninguno'):
             raise ValueError(f'{obj.name}: elige el material y el pretil del puente')
         middle, half = values['Posición'], values['Largo'] / 2
         yield {'from': round(middle - half, 2), 'to': round(middle + half, 2), 'material': MATERIALS[values['Material']],
                'left': values['Pretil'] in ('Ambos', 'Izquierdo'), 'right': values['Pretil'] in ('Ambos', 'Derecho')}
+
+
+def tunnels(obj):
+    for mod in spans(obj, 'Túnel'):
+        values = inputs(mod, ('Posición', 'Largo', 'Acabado'))
+        if values['Acabado'] not in FINISHES:
+            raise ValueError(f'{obj.name}: elige el acabado del túnel')
+        middle, half = values['Posición'], values['Largo'] / 2
+        yield {'from': round(middle - half, 2), 'to': round(middle + half, 2), 'finish': FINISHES[values['Acabado']]}
 
 
 def roads():
@@ -217,9 +232,10 @@ def roads():
                     points=[[round(p.x, 3), round(-p.y, 3)] for p in controls])
         if values['Altura propia']:
             road['heights'] = [round(p.z, 3) for p in controls]
-        spans = sorted(bridges(obj), key=lambda bridge: bridge['from'])
-        if spans:
-            road['bridges'] = spans
+        for key, found in (('bridges', bridges(obj)), ('tunnels', tunnels(obj))):
+            found = sorted(found, key=lambda span: span['from'])
+            if found:
+                road[key] = found
         yield road
 
 

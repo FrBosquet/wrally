@@ -25,6 +25,7 @@ Each object in **Carreteras** is one road between two junctions. Its name is the
 - **Width and surface.** Set **Ancho** (3 to 16 m) and **Asfalto** in the **Carretera** modifier. Without **Asfalto** the road is gravel.
 - **Height.** See [Cuttings and embankments](#cuttings-and-embankments).
 - **Bridges.** See [Bridges](#bridges).
+- **Tunnels.** See [Tunnels](#tunnels).
 - **Add.** Duplicate a road with **Shift D**, rename it and move its points. Duplicating keeps the modifier that the exporter needs.
 - **Remove.** Delete the object.
 
@@ -33,13 +34,14 @@ Road ends within 3 m of each other become a junction. There is nothing else to c
 The export stops, names the road and keeps the previous files when:
 
 - a road is shorter than 40 m, leaves the valley or bends too tightly for its width
-- two roads overlap away from a shared junction without a bridge, or meet there at too narrow an angle
+- two roads overlap away from a shared junction without a bridge or a tunnel, or meet there at too narrow an angle
 - a road stops just short of another one, or has no connection to the rest
 - a building is too close to a road
 - an end of a road with its own height is off the terrain, or a raised or lowered point is within 30 m of it
-- a road is more than 15 m from the terrain, or 40 m on a bridge, or its ramps climb more than 25 %
+- a road is more than 15 m from the terrain, or 40 m on a bridge, outside a tunnel, or its ramps climb more than 25 %
 - a bridge has less than about 3 m of air below it, is within 20 m of an end of its road or 16 m of another bridge, or measures less than 16 m
 - a road passes under a bridge with less than 4 m of headroom, or leaves no room for its piers
+- a tunnel has less than 30 cm of earth over its vault, bends too tightly, runs below a river, is within 20 m of an end of its road or 16 m of a bridge or another tunnel, or measures less than 25 m
 - the relief under a road climbs more than 35 %, or the relief has a hole
 - the slopes of a road reach another road, a building or a yard, or do not fit between two of its own bends
 - a yard touches no road, lies under its building or is missing where the game needs one
@@ -70,6 +72,17 @@ A bridge replaces part of an embankment, so the road needs **Altura propia** and
 A road can have several bridges, each with its own modifier. Delete the modifier to remove a bridge. The exporter leaves out one that is hidden in the viewport.
 
 The ground below a bridge is the relief itself. Cars can drive there, between the piers, and a road can cross under it without a junction. That road needs 4 m of headroom. The game works out the arches and piers from the length and the material, and moves them away from the road below. The preview shows the length, the material and the parapets, but its piers are only approximate.
+
+### Tunnels
+
+A tunnel replaces part of a cutting and leaves the hill whole over it. The road needs **Altura propia** and points well below the terrain: about 6 m for a road 7 m wide. Press **Tab**, select the points where the tunnel should start and end, right-click and choose **Poner túnel**. This adds a **Túnel** modifier to the road, below **Carretera**. Its settings are:
+
+- **Posición** and **Largo**. The distance in metres from the start of the road to the middle of the tunnel, and its length. They work as in a bridge.
+- **Acabado**. **Piedra** (old masonry), **Hormigón** or **Roca viva** (bare rock, with no portal wall). It changes the look, but not the grip.
+
+A road can have several tunnels. Delete the modifier to remove one. The exporter leaves out one that is hidden in the viewport.
+
+The hill above is the relief itself, with its pines and grass, and cars can drive there. Another road can cross it without a junction. At each mouth the ground steps up behind a wall, which the game trims to fit the hill. Buildings, lakes and rivers do not fit over a tunnel. There are no lamps inside: cars turn on their headlights. The preview shows the vault, the walls and the finish, but the walls are only approximate.
 
 ## Buildings
 

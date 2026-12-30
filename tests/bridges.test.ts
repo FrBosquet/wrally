@@ -23,6 +23,7 @@ function draw(bridges:BridgeDefinition[]=[bridge],shift=0,height=top) {
   for(const road of map.roads) {
     delete road.heights
     delete road.bridges
+    delete road.tunnels
   }
   Object.assign(map.nodes,{a:[-700,middle],b:[-400,middle],c:[cross+shift,480],d:[cross+shift,720]})
   map.roads.push(

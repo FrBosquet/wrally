@@ -2,12 +2,15 @@ import { foliageAssets } from './foliage.ts'
 import { valleyForest } from './valley-forest.ts'
 import { farmPath } from './farm-path.ts'
 import { buildings, canopy, nearBuilding, farmProps } from './valley-scenery.ts'
-import { roadBuilder } from './road-mesh.ts'
+import { roadBuilder, tunnelRoad } from './road-mesh.ts'
 import type { Network } from './road-network.ts'
 import { speckledTexture } from './surfaces.ts'
 import * as T from 'three'
 import { createEarthworks, type Earthworks } from './earthworks.ts'
 import { createBridges } from './bridges.ts'
+import { createTunnels } from './tunnels.ts'
+import { tunnelGeometry } from './tunnel-mesh.ts'
+import { buried, shade } from './tunnel-light.ts'
 import { bridgeGeometry, bridgeMaterials } from './bridge-mesh.ts'
 import { groundMeshes, vergeMaterial } from './valley-ground.ts'
 import { arms, hit, push, type Contact, type Obstacle } from './contact.ts'
@@ -21,6 +24,8 @@ import { waterView, wetGround } from './water-view.ts'
 export const size = 300, radius = 2, limit = (radius+.5)*size
 // Trees and rocks keep clear of the slopes beside a road.
 const bare = .5
+// A trunk or a rock that stands this much above a car is on the hill over its tunnel.
+const overhead = 3
 export const cell = (value:number)=>Math.floor(value/size+.5)
 export const key = (i:number,j:number)=>(j+radius)*(2*radius+1)+i+radius
 export const tiles = Array.from({length:(2*radius+1)**2},(_,id)=>{
@@ -34,13 +39,24 @@ function scatter(tile:Tile,works:Earthworks,wet:(x:number,z:number)=>boolean,net
   let seed = tile.id+1
   const random = ()=>((seed = (Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   const trees:Obstacle[] = [], rocks:Obstacle[] = []
+  // The forest goes on over a tunnel, wherever its portals leave the hill untouched.
+  // The undergrowth of a pine has to stay behind the portal as well.
+  // Its own road, which ends at the mouth for whoever is up there, does not count.
+  const wooded = (x:number,z:number)=>works.tunnels.some(t=>{
+    const at = t.locate(x,z,8)
+    if(!at || at.s<t.a+4.5 || at.s>t.b-4.5) return false
+    const {depth,added} = works.at(x,z), {clearance} = network!.at(x,z)
+    return depth+added<.02 && (clearance>=5
+      || t.mouths.some(m=>Math.hypot(x-m.x,z-m.z)-t.edge.width/2<clearance+.5))
+  })
   for(let k=0;k<135;k++) {
     const x = tile.x+(random()-.5)*size, z = tile.z+(random()-.5)*size
     if(Math.max(Math.abs(x),Math.abs(z))>limit-9) continue
-    if(network ? network.at(x,z).clearance<5 : Math.abs(x)<85 && Math.abs(z)<130) continue
+    const over = wooded(x,z)
+    if(network ? !over && network.at(x,z).clearance<5 : Math.abs(x)<85 && Math.abs(z)<130) continue
     const pine = random()<.79
     const radius = pine ? .23+random()*.19 : .85+random()*1.35
-    if(network && (nearBuilding(x,z) || works.touches(x,z,bare) || wet(x,z))) continue
+    if(network && (nearBuilding(x,z) || !over && works.touches(x,z,bare) || wet(x,z))) continue
     const list = pine ? trees : rocks
     list.push({x,z,radius,dx:0,dz:0,length:0})
   }
@@ -61,7 +77,7 @@ function scatter(tile:Tile,works:Earthworks,wet:(x:number,z:number)=>boolean,net
       const x = tile.x-size/2+(i+.17+.66*random())*spacing
       const z = tile.z-size/2+(j+.17+.66*random())*spacing
       if(random()>=.82*canopy(x,z) || Math.max(Math.abs(x),Math.abs(z))>limit-9) continue
-      if(network.at(x,z).clearance<5 || nearBuilding(x,z) || works.touches(x,z,bare)) continue
+      if(nearBuilding(x,z) || !wooded(x,z) && (network.at(x,z).clearance<5 || works.touches(x,z,bare))) continue
       // A lake must not change the other pines, which follow the same sequence.
       const radius = .23+.24*random()
       if(!wet(x,z)) trees.push({x,z,radius,dx:0,dz:0,length:0})
@@ -78,6 +94,7 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
   const works = createEarthworks(network,terrain), {height} = works
   const still = waterLevel(lakes), water = (x:number,z:number)=>Math.max(still(x,z),rivers.level(x,z))
   const bridges = createBridges(works,network)
+  const tunnels = createTunnels(works,network)
   const view = waterView(scene,lakes,height,rivers,bridges.plans.flatMap(p=>p.feet))
   // Nothing grows in the water or on its shore.
   const wet = (x:number,z:number)=>height(x,z)<water(x,z)+damp
@@ -122,7 +139,7 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
   const buildRoads = network && roadBuilder(network,height,size,works.along)
   // A bridge can span several tiles, so it belongs to none of them.
   const masonry = bridgeMaterials()
-  const spans = bridges.plans.map(plan=>{
+  const spans:T.Mesh[] = bridges.plans.map(plan=>{
     const mesh = new T.Mesh(bridgeGeometry(plan),masonry)
     mesh.name = 'Bridge '+plan.bridge.edge.id
     mesh.castShadow = mesh.receiveShadow = true
@@ -130,6 +147,25 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
     scene.add(mesh)
     return mesh
   })
+  // The hill does not cast a shadow, so the vault keeps the sun out of a tunnel.
+  const linings = tunnels.plans.length ? bridgeMaterials().map(buried) : []
+  for(const plan of tunnels.plans) {
+    const {tunnel} = plan, {a,b,edge} = tunnel, {lining,portal} = tunnelGeometry(plan)
+    const depth = (x:number,z:number)=>{
+      const at = tunnel.locate(x,z,3)
+      return at ? Math.min(at.s-a,b-at.s) : 0
+    }
+    const parts = [new T.Mesh(shade(lining,depth),linings),new T.Mesh(portal,masonry),
+      ...tunnelRoad(network!,edge,a,b,tunnel.height).map(({geometry,material})=>new T.Mesh(shade(geometry,depth),buried(material)))]
+    parts.forEach((mesh,k)=>{
+      mesh.name = ['Tunnel ','Portals ','Tunnel road ','Tunnel markings '][k]+edge.id
+      mesh.castShadow = k<2
+      mesh.receiveShadow = true
+      mesh.geometry.computeBoundingSphere()
+      scene.add(mesh)
+      spans.push(mesh)
+    })
+  }
   const active = new Map<number,ReturnType<typeof build>>()
   function build(tile:Tile) {
     const group = new T.Group()
@@ -222,9 +258,12 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
     }
     works.resolve(car,dt,contact)
     bridges.resolve(car,contact)
+    tunnels.resolve(car,contact)
+    // Whoever is in a tunnel passes below everything that people built on the hill.
+    const open = tunnels.depth(car.x,car.z,car.y)===undefined
     // A footprint can straddle a tile boundary. Check it independently of
     // the tile that owns the render mesh.
-    if(network) for(const b of buildings) {
+    if(network && open) for(const b of buildings) {
       if((car.x-b.x)**2+(car.z-b.z)**2>(b.radius+3)**2) continue
       for(const wall of b.walls) for(const arm of arms) {
         if(!push(car,wall,Math.sin(car.yaw)*arm,-Math.cos(car.yaw)*arm) || !contact) continue
@@ -232,7 +271,7 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
         contact.tangent = Math.max(contact.tangent,hit.slide)
       }
     }
-    if(network) for(const prop of farmProps) {
+    if(network && open) for(const prop of farmProps) {
       if(!prop.obstacle || Math.abs(prop.x-car.x)>6 || Math.abs(prop.z-car.z)>6) continue
       for(const arm of arms) {
         if(!push(car,prop.obstacle,Math.sin(car.yaw)*arm,-Math.cos(car.yaw)*arm) || !contact) continue
@@ -240,7 +279,7 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
         contact.tangent = Math.max(contact.tangent,hit.slide)
       }
     }
-    for(const yard of yards) {
+    if(open) for(const yard of yards) {
       if((car.x-yard.x)**2+(car.z-yard.z)**2>yard.reach**2) continue
       for(const log of yard.logs) for(const arm of arms) {
         if(!push(car,log,Math.sin(car.yaw)*arm,-Math.cos(car.yaw)*arm) || !contact) continue
@@ -255,6 +294,7 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
       for(let k=0;k<tile.objects.length;k++) {
         const o = tile.objects[k]
         if(Math.abs(o.x-car.x)>5 || Math.abs(o.z-car.z)>5) continue
+        if(height(o.x,o.z)>car.y+overhead) continue
         for(const arm of arms) {
           if(!push(car,o,Math.sin(car.yaw)*arm,-Math.cos(car.yaw)*arm) || !contact) continue
           if(o.radius<.5) {
@@ -269,5 +309,5 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
       }
     }
   }
-  return {active,update,resolve,forest,works,rivers,bridges,water,flow:view.update}
+  return {active,update,resolve,forest,works,rivers,bridges,tunnels,water,flow:view.update}
 }

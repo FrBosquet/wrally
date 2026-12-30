@@ -63,6 +63,20 @@ const outlets:Record<Exclude<Family['body'],'impero'>,readonly [x:number,y:numbe
   st158:[[-.376,.228,1.976],[.376,.228,1.976]],
   alpes:[[-.376,.228,1.976],[.376,.228,1.976]]
 }
+// Lit lenses on the right side of each car, measured on its export. The left mirrors them.
+export const headlights:Record<Family['body'],readonly [x:number,y:number,z:number][]> = {
+  impero:[[.59,.6,-2.03]],
+  crusader:[[.69,.67,-1.96],[.56,.67,-2.03]],
+  scola:[[.64,.71,-1.94]],
+  fjordal:[[.686,.59,-1.72]],
+  shrike:[[.7,.5,-1.87],[.68,.42,-1.97]],
+  toscana:[[.725,.67,-1.88]],
+  bled:[[.647,.665,-2.06]],
+  silberfuchs:[[.707,.605,-1.71]],
+  predator:[[.725,.65,-1.68],[.695,.557,-1.8]],
+  st158:[[.557,.65,-1.87]],
+  alpes:[[.56,.65,-1.87],[.266,.494,-1.95]]
+}
 // Pipe ends of the kits with an exhaust of their own.
 const kitOutlets:Partial<Record<Family['body'],Record<string,readonly [x:number,y:number,z:number][]>>> = {
   toscana:{gtr:[[-.172,.303,2.273],[-.075,.303,2.273],[.075,.303,2.273],[.172,.303,2.273]]},

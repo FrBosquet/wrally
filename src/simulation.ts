@@ -18,9 +18,10 @@ export type Circuit = {
   recoveryDistance:number
   freeRoam?:boolean
   roadAt?(x:number,z:number):{grass:number,paved:boolean}
-  // The bridge that a car at this height is on. Everything else describes the ground.
+  // The bridge that a car at this height is on, or the tunnel it is in. Everything else
+  // describes the ground.
   footing?(x:number,z:number,y:number):Footing|undefined
-  // The samples of the road that are on a bridge.
+  // The samples of the road that are on a bridge or in a tunnel.
   raised?:readonly boolean[]
   // The level of the water at a point, or -Infinity where there is none.
   water?(x:number,z:number):number
@@ -52,7 +53,7 @@ export function createSimulation(circuit:Circuit) {
   const {sample,heading,drivingHeight,grade,halfWidth,shoulder,resolve,recoveryDistance} = circuit
   function start(index = 0) {
     const {x,z} = sample(index)
-    const bridge = circuit.raised?.[index] ? circuit.footing?.(x,z,Infinity) : undefined
+    const bridge = circuit.raised?.[index] ? circuit.footing?.(x,z,Infinity) ?? circuit.footing?.(x,z,-Infinity) : undefined
     return {...stationary(),x,z,y:bridge ? bridge.height(x,z) : drivingHeight(x,z,0),index,yaw:heading(index),offset:0}
   }
   // Distance to the centreline, projected onto nearby segments to avoid a
@@ -170,7 +171,8 @@ export function createSimulation(circuit:Circuit) {
     const first = circuit.freeRoam ? 0 : index-2
     const end = circuit.freeRoam ? circuit.road.length : index+3
     for (let i=first; i<end; i++) {
-      // From below, the way back to the road is not up on the bridge.
+      // From below, the way back to the road is not up on the bridge, nor from the
+      // top of a hill down in its tunnel.
       if(circuit.raised?.[i] && !raised) continue
       const p = sample(i)
       const dist = (c.x-p.x)**2 + (c.z-p.z)**2
@@ -190,8 +192,9 @@ export function createSimulation(circuit:Circuit) {
     c.landing = 0
     const level = below.bridge || !circuit.water ? -Infinity : circuit.water(c.x,c.z)
     c.depth = c.airborne && c.y>level ? 0 : Math.max(0,level-below.height)
-    // Over the edge of a bridge there is nothing to follow down.
-    if(bridge && !below.bridge && last-below.height>.3) {
+    // Over the edge of a bridge or of a portal there is nothing to follow down.
+    const drop = last-below.height
+    if(bridge && !below.bridge && drop>.3 || circuit.footing && drop>1.5) {
       c.airborne = true
       c.load = 0
     }
