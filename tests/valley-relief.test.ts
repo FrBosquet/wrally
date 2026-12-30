@@ -92,5 +92,5 @@ test('a road on ground that is too steep is rejected with its name',()=>{
   checkClimbs(createNetwork({...map,roads:map.roads.map(road=>({...road,heights:undefined,bridges:undefined}))}),()=>0)
   // Roads lie on the ground that the rivers leave.
   checkClimbs(net,createRivers(rivers,grade,net,lakes).height)
-  assert.throws(()=>checkClimbs(net,(x,z)=>.5*z),/alameda: el relieve sube un \d+ % en X/)
+  assert.throws(()=>checkClimbs(net,(x,z)=>.5*z),/avenue: the relief climbs \d+% at X/)
 })

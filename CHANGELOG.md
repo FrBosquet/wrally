@@ -1,4 +1,5 @@
-- 2026-12-30 Merge language settings into main and preserve tunnel map labels
+- 2026-12-30 Rename Valle.blend to Valley.blend and translate its contents, linked building kits, Blender scripts, exporter messages and road names to English
+- 2026-12-30 `ca17fed` Merge language settings into main and preserve tunnel map labels
 - 2026-12-30 `85ed79e` Merge pull request #20 from FrBosquet/codex/game-language-options
 - 2026-12-30 `0a19881` Add Spanish and English language settings
 - 2026-12-30 `73a9f20` Paint the ground of the valley in Blender with sand, rock, earth, scree or grass, each with its own look, plants, grip, drag and dust

@@ -18,7 +18,7 @@ import { seaSheet } from '../src/sea-sheet.ts'
 const z0 = 600, plain = (x:number)=>x*.02
 const line = (from:number,to:number,radii = [1,1]):River=>{
   const xs = [0,1/3,2/3,1].map(t=>from+(to-from)*t)
-  return {name:'Prueba',width:8,depth:.4,points:xs.map(x=>[x,z0]),heights:xs.map(x=>plain(x)-1.5),radii}
+  return {name:'Test',width:8,depth:.4,points:xs.map(x=>[x,z0]),heights:xs.map(x=>plain(x)-1.5),radii}
 }
 const brook = line(-420,-620), pool = line(-420,-620,[1.6,1.6])
 const idle = {throttle:0,steer:0,slide:false}
@@ -120,13 +120,13 @@ test('the river of the valley fits its lake, its bridges and its ford',()=>{
   checkRivers(network,rivers,lakes,[])
   const dug = createRivers(rivers,grade,network,lakes), works = createEarthworks(network,dug.height)
   checkWater(network,lakes,[],dug.height,(x,z)=>dug.near(x,z,1))
-  // Senda goes through the water. The others stay dry.
+  // Trail goes through the water. The others stay dry.
   let deepest = 0
   for(const edge of network.edges) edge.points.forEach((p,i)=>{
     if(edge.bridges.some(b=>i>=b.a && i<=b.b)) return
     const depth = dug.level(p.x,p.z)-works.height(p.x,p.z)
     if(depth<=0) return
-    assert.equal(edge.id,'senda')
+    assert.equal(edge.id,'trail')
     deepest = Math.max(deepest,depth)
   })
   assert.ok(Math.abs(deepest-fordDepth)<.05,'Ford of '+deepest)
@@ -135,14 +135,14 @@ test('the river of the valley fits its lake, its bridges and its ford',()=>{
 test('rivers that cannot work are rejected',()=>{
   const network = createNetwork(), check = (river:River)=>checkRivers(network,[river],[],[],plain)
   check(brook)
-  assert.throws(()=>check({...brook,heights:[...brook.heights].reverse()}),/sube/)
-  assert.throws(()=>check({...brook,width:60}),/ancho/)
-  assert.throws(()=>check({...brook,heights:[40,20,0,-20]}),/deprisa/)
-  assert.throws(()=>check({...brook,points:[[-420,z0],[-620,z0],[-620,z0+30],[-420,z0+30]]}),/curva|pisa/)
+  assert.throws(()=>check({...brook,heights:[...brook.heights].reverse()}),/climbs/)
+  assert.throws(()=>check({...brook,width:60}),/m wide/)
+  assert.throws(()=>check({...brook,heights:[40,20,0,-20]}),/too steeply/)
+  assert.throws(()=>check({...brook,points:[[-420,z0],[-620,z0],[-620,z0+30],[-420,z0+30]]}),/bend|overlaps/)
   // Along a road, not across it.
-  const road = network.edges.find(e=>e.id==='mina')!, part = road.points.slice(40,140)
+  const road = network.edges.find(e=>e.id==='mine')!, part = road.points.slice(40,140)
   const at = (t:number)=>part[Math.round(t*(part.length-1))]
-  assert.throws(()=>check({...brook,points:[0,1/3,2/3,1].map(t=>[at(t).x+4,at(t).z]),heights:[0,-.1,-.2,-.3].map(y=>y-1.5)}),/inunda|terraplén|a lo largo/)
+  assert.throws(()=>check({...brook,points:[0,1/3,2/3,1].map(t=>[at(t).x+4,at(t).z]),heights:[0,-.1,-.2,-.3].map(y=>y-1.5)}),/floods|embankment|runs along/)
 })
 
 test('the water of the river is drawn over its bed, without broken points',()=>{
@@ -158,7 +158,7 @@ test('the water of the river is drawn over its bed, without broken points',()=>{
 
 test('the feet of the bridges stand where the river can break against them',()=>{
   const {rivers,bridges} = createLand(new Scene(),createNetwork())
-  for(const id of ['barranco','pinar']) {
+  for(const id of ['ravine','pinewood']) {
     const feet = bridges.plans.filter(p=>p.bridge.edge.id.startsWith(id)).flatMap(p=>p.feet)
     assert.ok(feet.some(f=>(rivers.at(f.x,f.z,10)?.out ?? 10)<Math.min(f.along,f.across)),id)
     for(const f of feet) assert.ok(Math.abs(Math.hypot(f.dx,f.dz)-1)<1e-9 && f.along>0 && f.across>0)

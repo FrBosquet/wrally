@@ -34,24 +34,24 @@ test('the committed roads survive a round trip in any order and pass every check
 })
 
 test('nearby ends snap to one junction, which keeps its name when it moves',()=>{
-  const [x,z] = data.nodes.centro
+  const [x,z] = data.nodes.centre
   const list = curves()
-  const meeting = data.roads.filter(r=>r.from==='centro' || r.to==='centro').length
+  const meeting = data.roads.filter(r=>r.from==='centre' || r.to==='centre').length
   for(const {points} of list) for(const p of points) if(p[0]===x && p[1]===z) p[0] += 4
-  const vado = list.find(c=>c.id==='vado')!
-  vado.points[0][0] += 2
+  const ford = list.find(c=>c.id==='ford')!
+  ford.points[0][0] += 2
   const {nodes,roads} = buildGraph(list,data)
-  assert.ok(Math.abs(nodes.centro[0]-(x+4+2/meeting))<.001)
-  assert.equal(nodes.centro[1],z)
-  assert.equal(roads.find(r=>r.id==='vado')!.from,'centro')
+  assert.ok(Math.abs(nodes.centre[0]-(x+4+2/meeting))<.001)
+  assert.equal(nodes.centre[1],z)
+  assert.equal(roads.find(r=>r.id==='ford')!.from,'centre')
   assert.deepEqual(Object.keys(nodes),Object.keys(data.nodes))
 })
 
 test('a new road adds its own dead end after the known roads',()=>{
-  const {nodes,roads} = buildGraph([straight('atajo',data.nodes.mirador,[-200,-650]),...curves()],data)
+  const {nodes,roads} = buildGraph([straight('shortcut',data.nodes.viewpoint,[-200,-650]),...curves()],data)
   assert.equal(roads[0].id,data.roads[0].id)
-  assert.equal(roads.at(-1)!.id,'atajo')
-  assert.equal(roads.at(-1)!.from,'mirador')
+  assert.equal(roads.at(-1)!.id,'shortcut')
+  assert.equal(roads.at(-1)!.from,'viewpoint')
   const end = roads.at(-1)!.to
   assert.ok(!(end in data.nodes))
   assert.deepEqual(nodes[end],[-200,-650])
@@ -60,38 +60,38 @@ test('a new road adds its own dead end after the known roads',()=>{
 test('layouts that would break the mesh are rejected with the road name',()=>{
   const main = straight('main',[0,0],[0,200])
   check([main,straight('side',[0,200],[150,200])])
-  assert.throws(()=>check([main,straight('side',[-100,100],[100,100])]),/main y side se pisan/)
-  assert.throws(()=>check([main,straight('side',[6,100],[100,100])]),/main y side se pisan/)
-  assert.throws(()=>check([main,straight('side',[0,200],[40,0])]),/main y side se pisan/)
-  assert.throws(()=>check([main,straight('side',[10,100],[100,100])]),/side acaba a 10 m de main sin unirse/)
-  assert.throws(()=>check([main,straight('side',[300,0],[300,200])]),/Sin conexión con main: side/)
-  assert.throws(()=>check([main,straight('side',[0,200],[0,225])]),/side es demasiado corta/)
-  assert.throws(()=>check([main,straight('side',[0,200],[0,745])]),/side se sale del valle/)
-  assert.throws(()=>check([straight('main',[0,0],[0,200],20)]),/ancho/)
-  assert.throws(()=>check([{...main,points:[[0,0],[0,60],[0,100],[0,100],[0,100],[40,100],[100,100]]}]),/curva demasiado cerrada/)
-  assert.throws(()=>check([{...main,points:[[0,0],[300,100],[-200,100],[100,0]]}]),/main se pisa a sí misma/)
-  assert.throws(()=>check([{...main,points:[[0,0],[200,200],[-200,200],[0,0]]}]),/mismo cruce/)
+  assert.throws(()=>check([main,straight('side',[-100,100],[100,100])]),/main and side overlap/)
+  assert.throws(()=>check([main,straight('side',[6,100],[100,100])]),/main and side overlap/)
+  assert.throws(()=>check([main,straight('side',[0,200],[40,0])]),/main and side overlap/)
+  assert.throws(()=>check([main,straight('side',[10,100],[100,100])]),/side ends 10 m from main without joining it/)
+  assert.throws(()=>check([main,straight('side',[300,0],[300,200])]),/Not connected to main: side/)
+  assert.throws(()=>check([main,straight('side',[0,200],[0,225])]),/side is too short/)
+  assert.throws(()=>check([main,straight('side',[0,200],[0,745])]),/side leaves the valley/)
+  assert.throws(()=>check([straight('main',[0,0],[0,200],20)]),/width/)
+  assert.throws(()=>check([{...main,points:[[0,0],[0,60],[0,100],[0,100],[0,100],[40,100],[100,100]]}]),/bend too tight/)
+  assert.throws(()=>check([{...main,points:[[0,0],[300,100],[-200,100],[100,0]]}]),/main overlaps itself/)
+  assert.throws(()=>check([{...main,points:[[0,0],[200,200],[-200,200],[0,0]]}]),/same junction/)
 })
 
 test('La Cantera keeps its roads, their direction and enough length',()=>{
   const stage = (list:RoadCurve[])=>checkStage(createNetwork(buildGraph(list,data)))
-  assert.throws(()=>stage(curves().filter(c=>c.id!=='ladera')),/necesita la carretera ladera/)
+  assert.throws(()=>stage(curves().filter(c=>c.id!=='hillside')),/needs the road hillside/)
   const list = curves()
-  list.find(c=>c.id==='puerto')!.points.reverse()
-  assert.throws(()=>stage(list),/unidas en ese sentido/)
+  list.find(c=>c.id==='pass')!.points.reverse()
+  assert.throws(()=>stage(list),/joined in that direction/)
 })
 
 test('yards touch a road, clear their building and cover everything there is to do',()=>{
-  const {roads,nodes} = data, houses = [{name:'Posada',x:66,z:-37}]
-  const good = data.yards.find(y=>y.building==='Posada')!
-  const yards = (list:typeof data.yards,needed=['Posada'])=>checkYards(createNetwork({nodes,roads,yards:list}),houses,needed)
+  const {roads,nodes} = data, houses = [{name:'Inn',x:66,z:-37}]
+  const good = data.yards.find(y=>y.building==='Inn')!
+  const yards = (list:typeof data.yards,needed=['Inn'])=>checkYards(createNetwork({nodes,roads,yards:list}),houses,needed)
   yards([good])
-  assert.throws(()=>yards([{...good,building:'Molino'}]),/no hay ningún edificio Molino/)
-  assert.throws(()=>yards([good,good]),/está repetido/)
-  assert.throws(()=>yards([{...good,x:good.x+9}]),/queda debajo del edificio/)
-  assert.throws(()=>yards([{...good,size:[13,5]}]),/al menos 6 m/)
-  assert.throws(()=>yards([{...good,x:140,z:-100}]),/no toca ninguna carretera/)
-  assert.throws(()=>yards([]),/Falta el rectángulo "Aparcamiento Posada"/)
+  assert.throws(()=>yards([{...good,building:'Mill'}]),/there is no building Mill/)
+  assert.throws(()=>yards([good,good]),/is repeated/)
+  assert.throws(()=>yards([{...good,x:good.x+9}]),/lies under its building/)
+  assert.throws(()=>yards([{...good,size:[13,5]}]),/at least 6 m/)
+  assert.throws(()=>yards([{...good,x:140,z:-100}]),/does not touch any road/)
+  assert.throws(()=>yards([]),/The rectangle "Yard Inn" is missing/)
 })
 
 // A fixed copy of the roads on a fixed relief, all of them on the ground.
@@ -102,10 +102,10 @@ function lift(curve:RoadCurve,metres:Record<number,number>):RoadCurve {
 }
 
 test('only points away from the terrain keep their height',()=>{
-  const list = grounded().map(c=>c.id==='cumbre' ? lift(c,{1:.8,2:-7}) : c.id==='mina' ? lift(c,{1:-.5}) : c)
+  const list = grounded().map(c=>c.id==='summit' ? lift(c,{1:.8,2:-7}) : c.id==='mine' ? lift(c,{1:-.5}) : c)
   const {roads} = buildGraph(list,fixed,hills)
-  assert.equal(roads.find(r=>r.id==='mina')!.heights,undefined)
-  const {heights} = roads.find(r=>r.id==='cumbre')!
+  assert.equal(roads.find(r=>r.id==='mine')!.heights,undefined)
+  const {heights} = roads.find(r=>r.id==='summit')!
   assert.deepEqual(heights!.map(y=>y!==null),heights!.map((_,i)=>i>=5 && i<=7))
   const net = createNetwork(buildGraph(list,fixed,hills))
   checkRoads(net)
@@ -114,12 +114,12 @@ test('only points away from the terrain keep their height',()=>{
 
 test('slopes that do not fit are rejected with the road name',()=>{
   const net = (metres:Record<number,number>,extra:RoadCurve[] = [])=>createNetwork(buildGraph(
-    [...grounded().map(c=>c.id==='cumbre' ? lift(c,metres) : c),...extra],fixed,hills))
-  checkSlopes(net({2:-7}),[{name:'Lejos',x:300,z:300,radius:8}],hills)
-  assert.throws(()=>checkSlopes(net({0:4}),[],hills),/cumbre: los extremos deben apoyarse/)
-  assert.throws(()=>checkSlopes(net({2:-19}),[],hills),/cumbre se separa 1\d m/)
-  const at = fixed.roads.find(r=>r.id==='cumbre')!.via[5]
-  assert.throws(()=>checkSlopes(net({2:-7}),[{name:'Ermita',x:at[0]+14,z:at[1],radius:5}],hills),/taludes de cumbre invaden Ermita/)
+    [...grounded().map(c=>c.id==='summit' ? lift(c,metres) : c),...extra],fixed,hills))
+  checkSlopes(net({2:-7}),[{name:'Far',x:300,z:300,radius:8}],hills)
+  assert.throws(()=>checkSlopes(net({0:4}),[],hills),/summit: both ends must rest/)
+  assert.throws(()=>checkSlopes(net({2:-19}),[],hills),/summit is 1\d m/)
+  const at = fixed.roads.find(r=>r.id==='summit')!.via[5]
+  assert.throws(()=>checkSlopes(net({2:-7}),[{name:'Chapel',x:at[0]+14,z:at[1],radius:5}],hills),/slopes of summit reach Chapel/)
   const [x,z] = at
-  assert.throws(()=>checkSlopes(net({2:-7},[straight('vecina',[x-80,z+13],[x+80,z+13])]),[],hills),/taludes de cumbre invaden vecina/)
+  assert.throws(()=>checkSlopes(net({2:-7},[straight('neighbour',[x-80,z+13],[x+80,z+13])]),[],hills),/slopes of summit reach neighbour/)
 })

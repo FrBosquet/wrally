@@ -117,7 +117,7 @@ for y in (-4.64,4.4998):
 box(3.6,.59,8.48,.72,.69,1.91,'wall')
 box(3.6,.59,10.39,.83,.8,.14,'wood')
 box(3.6,.59,10.53,.91,.86,.12,'tile')
-house=module('Posada · Edificio')
+house=module('Inn · Building')
 bake(house,floor,deck,front)
 
 # These objects have their origins at the base for reuse outside the assembly.
@@ -127,7 +127,7 @@ for s in (-1,1):
 box(0,0,.46,1.8,.46,.085,'oak')
 for z in (.65,.86):
     box(0,.11,z,1.8,.08,.14,'oak')
-bench=module('Banco de la galería')
+bench=module('Porch Bench')
 box(0,0,.73,.85,.82,.08,'oak')
 for s in (-1,1):
     for y in (-.31,.31):
@@ -143,7 +143,7 @@ box(0,-.015,.81,.45,.87,.02,'cream')
 panel(0,.48,.45,.35,'cream',-.45)
 for z in (.51,.58):
     panel(0,z,.45,.031,'red',-.456)
-table=module('Mesa y sillas')
+table=module('Table and Chairs')
 box(0,0,.09,.24,.24,.35,'glass')
 for s in (-1,1):
     for t in (-1,1):
@@ -151,7 +151,7 @@ for s in (-1,1):
 for z in (.04,.44):
     box(0,0,z,.31,.31,.05,'iron')
 box(0,.18,.49,.065,.54,.06,'iron')
-lamp=module('Farol')
+lamp=module('Lantern')
 
 def cluster(p,d,c):
     bm=bmesh.new()
@@ -173,9 +173,9 @@ for i,(x,y,z) in enumerate([(-.08,-.24,2.91),(.25,-.36,3.44),(-.12,-.55,3.84),
     cluster((x+.28,y-.08,z+.21),(.31,.22,.28),'olive_lit')
     if i in (1,4,6,8,11):
         cluster((x,y-.16,z-.35),(.132,.12,.22),'grape')
-vine=module('Parra')
+vine=module('Grapevine')
 
-group=bpy.data.node_groups.new('WR · Posada','GeometryNodeTree')
+group=bpy.data.node_groups.new('WR · Inn','GeometryNodeTree')
 group.is_modifier=True
 group.asset_mark()
 def socket(name,kind,direction='INPUT'):
@@ -210,7 +210,7 @@ attach(bench,-3.84,-2.64,floor)
 attach(table,3.82,-2.98,floor)
 attach(vine,-5.63,-4.38,0)
 attach(lamp,1.22,-2.58,2.19)
-offset=socket('Desnivel','Float')
+offset=socket('Ground Offset','Float')
 offset.min_value,offset.max_value=-.5,1.5
 height=node('ShaderNodeCombineXYZ',420,-240)
 wire(node('NodeGroupInput',200,-210).outputs[offset.name],height.inputs['Z'])
@@ -218,14 +218,14 @@ move=node('GeometryNodeTransform',650,0)
 wire(height.outputs[0],move.inputs['Translation'])
 wire(join.outputs[0],move.inputs[0])
 wire(move.outputs[0],node('NodeGroupOutput',900,0).inputs[0])
-master=bpy.data.objects.new('Posada',bpy.data.meshes.new('Base'))
+master=bpy.data.objects.new('Inn',bpy.data.meshes.new('Base'))
 scene.collection.objects.link(master)
-master.modifiers.new('Posada','NODES').node_group=group
+master.modifiers.new('Inn','NODES').node_group=group
 
 scene.render.engine='CYCLES'
 scene.cycles.samples=4
 scene.render.resolution_x,scene.render.resolution_y=1050,760
-scene.world=bpy.data.worlds.new('Cielo')
+scene.world=bpy.data.worlds.new('Sky')
 scene.world.color=(.91,.91,.92)
 bpy.ops.object.camera_add(location=(11,-29,12))
 scene.camera=bpy.context.object
@@ -233,7 +233,7 @@ scene.camera.rotation_euler=(Vector((0,-.3,4.55))-scene.camera.location).to_trac
 bpy.ops.object.light_add(type='SUN',rotation=(.82,.38,.16))
 bpy.context.object.data.energy=3
 bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,.29))
-sand=bpy.data.materials.new('Tierra')
+sand=bpy.data.materials.new('Earth')
 sand.use_nodes=True
 sand.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(.51,.35,.17,1)
 bpy.context.object.data.materials.append(sand)
@@ -241,8 +241,8 @@ bpy.ops.object.select_all(action='DESELECT')
 master.select_set(True)
 bpy.context.view_layer.objects.active=master
 scene.view_settings.view_transform='Standard'
-scene.render.filepath='//Posada.png'
+scene.render.filepath='//Inn.png'
 bpy.context.preferences.filepaths.save_version=0
-dest=Path('scenery/architecture/mediterranean/Posada.blend').resolve()
+dest=Path('scenery/architecture/mediterranean/Inn.blend').resolve()
 bpy.ops.wm.save_as_mainfile(filepath=str(dest),compress=True)
 bpy.ops.render.render(write_still=True)

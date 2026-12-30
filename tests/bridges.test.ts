@@ -14,8 +14,8 @@ import { stub } from './helpers.ts'
 import { rock, still } from '../src/sway.ts'
 import { gravel } from '../src/vehicle.ts'
 
-// Two roads on flat ground in an empty corner of the valley. `alto` runs east at
-// ten metres and crosses over `bajo`, which runs south.
+// Two roads on flat ground in an empty corner of the valley. `high` runs east at
+// ten metres and crosses over `low`, which runs south.
 const flat = ()=>0, top = 10, cross = -550, middle = 600
 const bridge:BridgeDefinition = {from:110,to:190,material:'stone',left:true,right:true}
 function draw(bridges:BridgeDefinition[]=[bridge],shift=0,height=top) {
@@ -27,10 +27,10 @@ function draw(bridges:BridgeDefinition[]=[bridge],shift=0,height=top) {
   }
   Object.assign(map.nodes,{a:[-700,middle],b:[-400,middle],c:[cross+shift,480],d:[cross+shift,720]})
   map.roads.push(
-    {id:'alto',from:'a',to:'b',width:7,surface:'asphalt',bridges,
+    {id:'high',from:'a',to:'b',width:7,surface:'asphalt',bridges,
       via:Array.from({length:8},(_,i)=>[-700+100/3*(i+1),middle]),
       heights:[null,null,height,height,height,height,height,height,null,null]},
-    {id:'bajo',from:'c',to:'d',width:6,surface:'gravel',via:[]})
+    {id:'low',from:'c',to:'d',width:6,surface:'gravel',via:[]})
   return map
 }
 function world(bridges?:BridgeDefinition[]) {
@@ -46,7 +46,7 @@ function put(car:Car,x:number,z:number,y:number,yaw:number,v:number) {
 test('a bridge replaces the embankment and leaves the terrain below it whole',()=>{
   const net = createNetwork(draw()), works = createEarthworks(net,flat)
   const filled = createEarthworks(createNetwork(draw([])),flat)
-  const edge = net.edges.find(e=>e.id==='alto')!, over = works.along(edge)
+  const edge = net.edges.find(e=>e.id==='high')!, over = works.along(edge)
   for(const {x,z} of edge.points) {
     assert.ok(Math.abs(over(x,z)-filled.height(x,z))<1e-6,'The road keeps its height')
     if(x<-592 || x>-508) assert.ok(Math.abs(works.height(x,z)-filled.height(x,z))<1e-6,'The embankment is whole up to the bridge')
@@ -59,14 +59,14 @@ test('a bridge replaces the embankment and leaves the terrain below it whole',()
 test('footing tells the road above from the ground below',()=>{
   const works = createEarthworks(createNetwork(draw()),flat)
   assert.equal(works.footing(cross,middle,0),undefined)
-  assert.equal(works.footing(cross,middle,top)?.edge.id,'alto')
-  assert.equal(works.footing(cross,middle,top+5)?.edge.id,'alto')
+  assert.equal(works.footing(cross,middle,top)?.edge.id,'high')
+  assert.equal(works.footing(cross,middle,top+5)?.edge.id,'high')
   assert.equal(works.footing(cross,middle+20,top),undefined)
 })
 
 test('a car drives over the bridge and another one below it, each on its own road',()=>{
   const {net,simulation,edge} = world(), {start,step} = simulation
-  for(const [id,height] of [['alto',top],['bajo',0]] as const) {
+  for(const [id,height] of [['high',top],['low',0]] as const) {
     const road = edge(id), last = road.points.length-1
     const car = start(road.offset+40)
     let seen = 0
@@ -78,14 +78,14 @@ test('a car drives over the bridge and another one below it, each on its own roa
       seen++
       assert.ok(Math.abs(car.y-height)<.01,id+' '+car.y)
       const grass = simulation.wheelGrass(car)
-      assert.deepEqual([grass.frontLeft,grass.rearRight,grass.paved!.frontLeft],[0,0,id==='alto'])
+      assert.deepEqual([grass.frontLeft,grass.rearRight,grass.paved!.frontLeft],[0,0,id==='high'])
     }
     assert.ok(seen>10 && car.index-road.offset>=last-30,id)
   }
   // Going back to the road stays on the same level.
-  const samples = net.edges.find(e=>e.id==='bajo')!
+  const samples = net.edges.find(e=>e.id==='low')!
   assert.equal(start(samples.offset+120).y,0)
-  assert.ok(Math.abs(start(edge('alto').offset+150).y-top)<1e-6)
+  assert.ok(Math.abs(start(edge('high').offset+150).y-top)<1e-6)
 })
 
 test('a parapet holds the car, and without one it falls to the ground',()=>{
@@ -244,17 +244,17 @@ test('bridges that do not work are rejected with the road name',()=>{
   const net = check([bridge])
   checkSlopes(net,[],flat)
   // Everything but the missing junction is fine, and only thanks to the bridge.
-  assert.throws(()=>checkRoads(net),/Sin conexión/)
-  assert.throws(()=>checkRoads(createNetwork(draw([]))),/alto y bajo se pisan/)
-  assert.throws(()=>check([{...bridge,from:5}]),/alto: el puente en 98 m debe quedar a más de 20 m/)
-  assert.throws(()=>check([{...bridge,to:120}]),/al menos 16 m/)
-  assert.throws(()=>check([{...bridge,to:140},{...bridge,from:145}]),/a menos de 16 m del anterior/)
-  assert.throws(()=>check([bridge],0,2),/alto: el puente en .* demasiado cerca del suelo/)
-  assert.throws(()=>check([bridge],0,4.5),/bajo no cabe por debajo/)
-  assert.throws(()=>check([bridge],-34),/bajo no cabe por debajo/)
+  assert.throws(()=>checkRoads(net),/Not connected/)
+  assert.throws(()=>checkRoads(createNetwork(draw([]))),/high and low overlap/)
+  assert.throws(()=>check([{...bridge,from:5}]),/high: the bridge at 98 m must be more than 20 m/)
+  assert.throws(()=>check([{...bridge,to:120}]),/at least 16 m/)
+  assert.throws(()=>check([{...bridge,to:140},{...bridge,from:145}]),/less than 16 m from the previous/)
+  assert.throws(()=>check([bridge],0,2),/high: the bridge at .* too close to the ground/)
+  assert.throws(()=>check([bridge],0,4.5),/low does not fit below/)
+  assert.throws(()=>check([bridge],-34),/low does not fit below/)
   const map = draw()
-  delete map.roads.find(r=>r.id==='alto')!.heights
-  assert.throws(()=>checkSpans(map,()=>300),/necesita que la carretera tenga Altura propia/)
+  delete map.roads.find(r=>r.id==='high')!.heights
+  assert.throws(()=>checkSpans(map,()=>300),/needs a road with Own Height/)
 })
 
 test('the camera stays under a bridge and rises again behind it',()=>{

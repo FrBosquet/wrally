@@ -6,7 +6,7 @@ import type { Room, Talk } from './room.ts'
 
 export const posada:Room = {
   id:'posada',
-  building:'Posada',
+  building:'Inn',
   title:'Posada',
   name:'la Posada',
   spots:[

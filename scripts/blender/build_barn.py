@@ -1,4 +1,4 @@
-"""Generate the linked Valle hay barn and its catalogue from the repository root."""
+"""Generate the linked Valley hay barn and its catalogue from the repository root."""
 from math import sin, cos, pi
 from pathlib import Path
 import sys
@@ -97,7 +97,7 @@ for y in (-2.21,2.2):
 for i,lip in enumerate((4.63,4.59,4.65,4.55,4.58,4.49,4.54,4.32,4.23)):
     x=2.58+i*.6
     roof(x,4.74-i*.2,x+.6,4.54-i*.2,-lip,4.62,i==0,i==8)
-structure=module('Pajar · estructura')
+structure=module('Barn · Structure')
 
 def covered(poly):
     x,y,z = poly.center
@@ -107,7 +107,7 @@ def covered(poly):
         return False
     return (abs(x-cx)<1.86 and -4.1<y< -1.82) or (x>=2.65 and y<3.45 and z<4.6)
 
-bake_surfaces(structure,'pajar',covered)
+bake_surfaces(structure,'barn',covered)
 
 def bale(x,y,z,dark=False):
     # Clipped corners and two bands of twine.
@@ -127,9 +127,9 @@ def bale(x,y,z,dark=False):
 for j,count in enumerate((3,2)):
     for i in range(count):
         bale((i-(count-1)/2)*1.19,0,.554*j,(j+i)%2==1)
-stack=module('Balas de paja')
+stack=module('Hay Stack')
 bale(0,0,0,True)
-single=module('Bala suelta')
+single=module('Loose Bale')
 
 def doors(worn):
     for s in (-1,1):
@@ -153,7 +153,7 @@ def doors(worn):
             x=3.32+i*.46
             beam((x,-.4,floor),(x+.12*sin(i),-.4,1.19+.23*sin(i*3)),.42,'grey_oak',.09)
         box(4.91,-.32,.75,3.82,.12,.17,'wood')
-    return module('Portones desvencijados' if worn else 'Portones cerrados')
+    return module('Broken Gates' if worn else 'Closed Gates')
 
 closed,open_gate = doors(False),doors(True)
 
@@ -167,7 +167,7 @@ def barrel():
             face([point(i,a,z),point(i+1,a,z),point(i+1,b,h),point(i,b,h)],
                  'iron' if j in (1,4) else 'oak' if i%2 else 'grey_oak')
     face([point(i,.35,1.04) for i in range(12)],'oak')
-    return module('Barril')
+    return module('Barrel')
 cask=barrel()
 
 def wheel_point(i,r,y):
@@ -179,18 +179,18 @@ for i in range(16):
     if i%2==0:
         beam(wheel_point(i,.08,0),wheel_point(i,.69,0),.067,'oak')
 box(0,0,.68,.22,.35,.22,'wood')
-wheel=module('Rueda de carro')
+wheel=module('Cart Wheel')
 for i in range(4):
     x=.093*(i-1.5)
     box(x,0,0,.028,.05,.38,'iron')
 box(0,0,.38,.35,.05,.06,'iron')
 beam((0,0,.41),(.31,.19,2.01),.059,'oak')
-fork=module('Horca')
+fork=module('Pitchfork')
 for i in range(3):
     a=pi*i/3
     face([(x*cos(a),x*sin(a),z) for x,z in [(-.74,-.08),(.74,-.08),(.74,.87),(-.74,.87)]],'dry')
-grass=module('Hierba seca')
-# The two outdoor clumps have separate ground anchors in Valle.
+grass=module('Dry Grass')
+# The two outdoor clumps have separate ground anchors in Valley.
 verge=[]
 for i in range(2):
     obj=grass.copy()
@@ -201,7 +201,7 @@ for i in range(2):
         f.value=7+i
     verge.append(obj)
 
-group=bpy.data.node_groups.new('WR · Pajar','GeometryNodeTree')
+group=bpy.data.node_groups.new('WR · Barn','GeometryNodeTree')
 group.is_modifier=True
 group.asset_mark()
 wire=group.links.new
@@ -214,9 +214,9 @@ def socket(name,kind,direction='INPUT'):
     return group.interface.new_socket(name=name,in_out=direction,socket_type='NodeSocket'+kind)
 socket('Geometry','Geometry','OUTPUT')
 socket('Geometry','Geometry')
-for name in ['Abandonado','Paja','Utensilios','Vegetación']:
-    socket(name,'Bool').default_value=name!='Abandonado'
-offset=socket('Desnivel','Float')
+for name in ['Abandoned','Straw','Tools','Vegetation']:
+    socket(name,'Bool').default_value=name!='Abandoned'
+offset=socket('Ground Offset','Float')
 offset.min_value,offset.max_value=-.5,2.5
 join=node('GeometryNodeJoinGeometry',620,0)
 
@@ -240,31 +240,31 @@ def attach(obj,locations,control=None,reverse=False):
         wire(tr.outputs[0],join.inputs[0])
 
 attach(structure,[(0,0,0)])
-attach(closed,[(0,0,0)],'Abandonado',True)
-attach(open_gate,[(0,0,0)],'Abandonado')
-attach(stack,[(cx,-3.49,loft),(4.83,-1.34,floor)],'Paja')
-attach(single,[(cx-.72,-2.61,floor),(3.89,-2.24,floor)],'Paja')
-attach(cask,[(6.46,-2.44,floor),(6.11,-3.27,floor)],'Utensilios')
-attach(wheel,[(3.48,-3.84,floor)],'Utensilios')
-attach(fork,[(6.94,-4.08,floor)],'Utensilios')
-attach(grass,[(7.13,-3.42,floor),(3.03,-3.41,floor)],'Vegetación')
+attach(closed,[(0,0,0)],'Abandoned',True)
+attach(open_gate,[(0,0,0)],'Abandoned')
+attach(stack,[(cx,-3.49,loft),(4.83,-1.34,floor)],'Straw')
+attach(single,[(cx-.72,-2.61,floor),(3.89,-2.24,floor)],'Straw')
+attach(cask,[(6.46,-2.44,floor),(6.11,-3.27,floor)],'Tools')
+attach(wheel,[(3.48,-3.84,floor)],'Tools')
+attach(fork,[(6.94,-4.08,floor)],'Tools')
+attach(grass,[(7.13,-3.42,floor),(3.03,-3.41,floor)],'Vegetation')
 for obj,x in zip(verge,(-6.62,.96)):
-    attach(obj,[(x,-4.26,0)],'Vegetación')
+    attach(obj,[(x,-4.26,0)],'Vegetation')
 height=node('ShaderNodeCombineXYZ',600,-310)
-wire(node('NodeGroupInput',380,-360).outputs['Desnivel'],height.inputs['Z'])
+wire(node('NodeGroupInput',380,-360).outputs['Ground Offset'],height.inputs['Z'])
 move=node('GeometryNodeTransform',850,0)
 wire(height.outputs[0],move.inputs['Translation'])
 wire(join.outputs[0],move.inputs[0])
 wire(move.outputs[0],node('NodeGroupOutput',1100,0).inputs[0])
-master=bpy.data.objects.new('Pajar',bpy.data.meshes.new('Base'))
+master=bpy.data.objects.new('Barn',bpy.data.meshes.new('Base'))
 scene.collection.objects.link(master)
-modifier=master.modifiers.new('Pajar','NODES')
+modifier=master.modifiers.new('Barn','NODES')
 modifier.node_group=group
 
 scene.render.engine='CYCLES'
 scene.cycles.samples=4
 scene.render.resolution_x,scene.render.resolution_y=1060,640
-scene.world=bpy.data.worlds.new('Cielo')
+scene.world=bpy.data.worlds.new('Sky')
 scene.world.color=(.91,.91,.92)
 bpy.ops.object.camera_add(location=(9,-28,11))
 scene.camera=bpy.context.object
@@ -272,7 +272,7 @@ scene.camera.rotation_euler=(Vector((0,-.3,3.55))-scene.camera.location).to_trac
 bpy.ops.object.light_add(type='SUN',rotation=(.82,.38,.16))
 bpy.context.object.data.energy=3
 bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,0))
-sand=bpy.data.materials.new('Tierra')
+sand=bpy.data.materials.new('Earth')
 sand.use_nodes=True
 sand.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(.51,.35,.17,1)
 bpy.context.object.data.materials.append(sand)
@@ -280,13 +280,13 @@ bpy.ops.object.select_all(action='DESELECT')
 master.select_set(True)
 bpy.context.view_layer.objects.active=master
 scene.view_settings.view_transform='Standard'
-scene.render.filepath='//Pajar.png'
+scene.render.filepath='//Barn.png'
 bpy.context.preferences.filepaths.save_version=0
-dest=Path('scenery/architecture/mediterranean/Pajar.blend').resolve()
+dest=Path('scenery/architecture/mediterranean/Barn.blend').resolve()
 bpy.ops.wm.save_as_mainfile(filepath=str(dest),compress=True)
 bpy.ops.render.render(write_still=True)
-for name,value in [('Abandonado',True),('Paja',False),('Utensilios',False)]:
+for name,value in [('Abandoned',True),('Straw',False),('Tools',False)]:
     modifier.properties.inputs[group.interface.items_tree[name].identifier]['value']=value
 master.update_tag()
-scene.render.filepath='//Pajar-abandonado.png'
+scene.render.filepath='//Barn-abandoned.png'
 bpy.ops.render.render(write_still=True)

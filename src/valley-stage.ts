@@ -10,7 +10,7 @@ const across = (g:Gate,p:Position)=>(p.x-g.x)*Math.cos(g.yaw)+(p.z-g.z)*Math.sin
 
 // Roads are traversed in their authored direction. Keep the end clear of the cul-de-sac.
 export function valleyStage(net:Network) {
-  const route = ['alameda','puerto','ladera','mina'].map(id=>net.edges.find(e=>e.id===id)!)
+  const route = ['avenue','pass','hillside','mine'].map(id=>net.edges.find(e=>e.id===id)!)
   type Edge = typeof route[number]
   function gate(edge:Edge,k:number):Gate {
     const index = edge.offset+k

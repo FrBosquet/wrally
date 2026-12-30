@@ -1,5 +1,5 @@
 // One texel per 30/512 metres. The two large squares hold masonry and roofing.
-// Rectangles match the door, window, shutter and plant dimensions in build_masia.py.
+// Rectangles match the door, window, shutter and plant dimensions in build_farmhouse.py.
 import {crc32,deflateSync} from 'node:zlib'
 import {writeFileSync} from 'node:fs'
 
@@ -193,11 +193,11 @@ function save(name){
     chunk('IDAT',deflateSync(Buffer.concat(rows))),chunk('IEND',Buffer.alloc(0))
   ]))
 }
-save('masia')
+save('farmhouse')
 // Masonry, roof and door relief. Cutout cards and panes must stay flat.
 for(let y=0;y<512;y++)for(let x=0;x<512;x++){
   const p=4*(y*512+x)
   const value=relief[p/4]
   pixels.set([value,value,value,255],p)
 }
-save('masia-height')
+save('farmhouse-height')

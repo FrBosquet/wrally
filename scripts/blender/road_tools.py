@@ -1,8 +1,8 @@
-"""Adds "Pegar al terreno", "Poner puente" and "Poner túnel" to the right-click menu of the road points in Blender.
+"""Adds "Snap to Terrain", "Add Bridge" and "Add Tunnel" to the right-click menu of the road points in Blender.
 
 The first lowers or raises points back to the terrain, which they follow again in
 the game. The others lay a bridge or dig a tunnel between two points. A copy lives
-inside scenery/Valle.blend, where Blender registers it on load.
+inside scenery/Valley.blend, where Blender registers it on load.
 """
 import bmesh
 import bpy
@@ -13,17 +13,17 @@ from mathutils.bvhtree import BVHTree
 
 class CURVE_OT_glue_to_terrain(bpy.types.Operator):
     bl_idname = 'curve.glue_to_terrain'
-    bl_label = 'Pegar al terreno'
-    bl_description = 'Devuelve al terreno los puntos seleccionados de la carretera'
+    bl_label = 'Snap to Terrain'
+    bl_description = 'Puts the selected points of the road back on the terrain'
     bl_options = {'REGISTER', 'UNDO'}
 
     @classmethod
     def poll(cls, context):
-        return context.mode == 'EDIT_CURVE' and 'Relieve base' in bpy.data.objects
+        return context.mode == 'EDIT_CURVE' and 'Relief Base' in bpy.data.objects
 
     def execute(self, context):
         # The visible relief has holes at the cuttings. The hidden copy is whole.
-        relief = bpy.data.objects['Relieve base']
+        relief = bpy.data.objects['Relief Base']
         mesh = bmesh.new()
         mesh.from_mesh(relief.data)
         mesh.transform(relief.matrix_world)
@@ -48,11 +48,11 @@ class CURVE_OT_glue_to_terrain(bpy.types.Operator):
                     count += 1
             obj.data.update_tag()
         if outside:
-            self.report({'WARNING'}, f'{outside} puntos están fuera del relieve')
+            self.report({'WARNING'}, f'{outside} points are outside the relief')
         elif not count:
-            self.report({'WARNING'}, 'Selecciona antes algún punto de la carretera')
+            self.report({'WARNING'}, 'Select some points of the road first')
         else:
-            self.report({'INFO'}, f'{count} puntos pegados al terreno')
+            self.report({'INFO'}, f'{count} points snapped to the terrain')
         return {'FINISHED'} if count else {'CANCELLED'}
 
 
@@ -64,14 +64,14 @@ class SpanBetweenPoints:
     def poll(cls, context):
         obj = context.object
         return context.mode == 'EDIT_CURVE' and cls.group in bpy.data.node_groups and any(
-            m.type == 'NODES' and m.node_group and m.node_group.name == 'Carretera' for m in obj.modifiers)
+            m.type == 'NODES' and m.node_group and m.node_group.name == 'Road' for m in obj.modifiers)
 
     def execute(self, context):
         obj = context.object
         points = obj.data.splines[0].bezier_points
         chosen = [i for i, p in enumerate(points) if p.select_control_point]
         if len(chosen) < 2:
-            self.report({'WARNING'}, f'Selecciona el punto donde empieza el {self.group.lower()} y el punto donde acaba')
+            self.report({'WARNING'}, f'Select the point where the {self.group.lower()} starts and the point where it ends')
             return {'CANCELLED'}
         # Metres from the start of the road to each point.
         along = [0]
@@ -83,8 +83,8 @@ class SpanBetweenPoints:
         mod = obj.modifiers.new(self.group, 'NODES')
         mod.node_group = group
         for item in group.interface.items_tree:
-            if item.name in ('Posición', 'Largo'):
-                value = (start + end) / 2 if item.name == 'Posición' else end - start
+            if item.name in ('Position', 'Length'):
+                value = (start + end) / 2 if item.name == 'Position' else end - start
                 getattr(mod.properties.inputs, item.identifier).value = value
         obj.update_tag()
         return {'FINISHED'}
@@ -92,16 +92,16 @@ class SpanBetweenPoints:
 
 class CURVE_OT_lay_bridge(SpanBetweenPoints, bpy.types.Operator):
     bl_idname = 'curve.lay_bridge'
-    bl_label = 'Poner puente'
-    bl_description = 'Pone un puente entre los puntos seleccionados de la carretera'
-    group = 'Puente'
+    bl_label = 'Add Bridge'
+    bl_description = 'Adds a bridge between the selected points of the road'
+    group = 'Bridge'
 
 
 class CURVE_OT_dig_tunnel(SpanBetweenPoints, bpy.types.Operator):
     bl_idname = 'curve.dig_tunnel'
-    bl_label = 'Poner túnel'
-    bl_description = 'Pone un túnel entre los puntos seleccionados de la carretera'
-    group = 'Túnel'
+    bl_label = 'Add Tunnel'
+    bl_description = 'Adds a tunnel between the selected points of the road'
+    group = 'Tunnel'
 
 
 def draw(self, context):

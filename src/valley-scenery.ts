@@ -35,7 +35,7 @@ function sceneryMaterial(atlas?:string){
     map.colorSpace = T.SRGBColorSpace
     map.magFilter = T.NearestFilter
     map.minFilter = T.NearestMipmapLinearFilter
-    cached = new T.MeshLambertMaterial({map,bumpMap:load('-height'),bumpScale:atlas==='asistencia' ? .55 : 1.35,
+    cached = new T.MeshLambertMaterial({map,bumpMap:load('-height'),bumpScale:atlas==='service-tent' ? .55 : 1.35,
       side:T.DoubleSide,vertexColors:true,flatShading:true,alphaTest:.5})
     textured.set(atlas,cached)
   }

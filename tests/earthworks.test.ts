@@ -31,7 +31,7 @@ function raise(changes:Record<string,Record<number,number>>) {
   }
   return createNetwork(map)
 }
-const net = raise({cumbre:{6:-7,9:6},ladera:{6:5,9:-6}})
+const net = raise({summit:{6:-7,9:6},hillside:{6:5,9:-6}})
 const works = createEarthworks(net,grade)
 const road = (id:string)=>net.edges.find(e=>e.id===id)!
 function beside(id:string,i:number,d:number) {
@@ -55,7 +55,7 @@ test('without heights the ground is the terrain itself',()=>{
 })
 
 test('a road passes through the height of its points and lies level across',()=>{
-  for(const [id,control,metres] of [['cumbre',6,-7],['cumbre',9,6],['ladera',6,5],['ladera',9,-6]] as const) {
+  for(const [id,control,metres] of [['summit',6,-7],['summit',9,6],['hillside',6,5],['hillside',9,-6]] as const) {
     const i = sampleAt(id,control), c = road(id).rise!.controls[control]
     const y = grade(c.x,c.z)+metres
     for(const d of [-1,-.5,0,.5,1]) {
@@ -66,7 +66,7 @@ test('a road passes through the height of its points and lies level across',()=>
 })
 
 test('slopes rise from a cutting and fall from an embankment until they meet the terrain',()=>{
-  for(const [id,control,sign] of [['cumbre',6,1],['cumbre',9,-1]] as const) {
+  for(const [id,control,sign] of [['summit',6,1],['summit',9,-1]] as const) {
     const i = sampleAt(id,control)
     for(const side of [-1,1]) {
       let last = works.height(beside(id,i,0).x,beside(id,i,0).z), met = false
@@ -88,7 +88,7 @@ test('slopes rise from a cutting and fall from an embankment until they meet the
 })
 
 test('the edge between a slope and the terrain is rounded',()=>{
-  for(const [id,control] of [['cumbre',6],['cumbre',9],['ladera',6],['ladera',9]] as const) {
+  for(const [id,control] of [['summit',6],['summit',9],['hillside',6],['hillside',9]] as const) {
     const i = sampleAt(id,control), level = (d:number)=>{ const p = beside(id,i,d); return works.height(p.x,p.z) }
     // The foot of the slope, next to the road, may bend sharply.
     let bend = 0
@@ -100,7 +100,7 @@ test('the edge between a slope and the terrain is rounded',()=>{
 
 test('the ground has no steps, and junctions stay on the terrain',()=>{
   let steepest = 0
-  for(const id of ['cumbre','ladera']) road(id).points.forEach((_,i)=>{
+  for(const id of ['summit','hillside']) road(id).points.forEach((_,i)=>{
     for(let d=-30;d<30;d+=.7) {
       const a = beside(id,i,d), b = beside(id,i,d+.1)
       steepest = Math.max(steepest,Math.abs(works.height(a.x,a.z)-works.height(b.x,b.z))/.1)
@@ -195,7 +195,7 @@ test('trees and rocks keep off the slopes',()=>{
 
 test('a car drives through the cutting and over the embankment on the road',()=>{
   const {simulation} = mount(new Scene(),true,undefined,net,grade), {start,step} = simulation
-  const edge = road('cumbre')
+  const edge = road('summit')
   const car = start(edge.offset+20)
   let lowest = 0, highest = 0
   for(let n=0;n<60/dt && car.index-edge.offset<edge.points.length-25;n++) {
@@ -214,7 +214,7 @@ test('a car drives through the cutting and over the embankment on the road',()=>
 
 test('a fast car does not fly up the face of a cutting',()=>{
   const {simulation} = mount(new Scene(),true,undefined,net,grade), {start,step} = simulation
-  const edge = road('cumbre'), i = sampleAt('cumbre',6)
+  const edge = road('summit'), i = sampleAt('summit',6)
   const car = start(edge.offset+i), floor = car.y
   car.yaw += Math.PI/2
   car.vx = 30*Math.sin(car.yaw)
@@ -248,7 +248,7 @@ test('wheels raise earth dust on the slopes and grass only beyond them',()=>{
     return colors
   }
   const name = (rgb:readonly number[])=>rgb.map(c=>Math.fround(c).toFixed(3)).join()
-  for(const [id,control] of [['cumbre',6],['cumbre',9],['ladera',6],['ladera',9]] as const) {
+  for(const [id,control] of [['summit',6],['summit',9],['hillside',6],['hillside',9]] as const) {
     assert.deepEqual([...thrown(id,control,road(id).width/2+berm+3)],[name(dustColors.gravel)],id+' '+control)
     const field = thrown(id,control,40)
     assert.ok(field.has(name(dustColors.grass)) && field.has(name(dustColors.blade)),id+' '+control)

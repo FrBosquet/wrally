@@ -17,8 +17,8 @@ import { mount } from '../src/valley.ts'
 import data from './roads.json' with { type:'json' }
 import { stub } from './helpers.ts'
 
-// Two roads in an empty corner of a flat valley. `bajo` runs east ten metres below
-// the ground, and `alto` runs south over its tunnel.
+// Two roads in an empty corner of a flat valley. `low` runs east ten metres below
+// the ground, and `high` runs south over its tunnel.
 const flat = ()=>0, deep = -10, cross = -550, middle = 600
 const tunnel:TunnelDefinition = {from:110,to:190,finish:'stone'}
 function draw(tunnels:TunnelDefinition[]=[tunnel],height=deep) {
@@ -30,10 +30,10 @@ function draw(tunnels:TunnelDefinition[]=[tunnel],height=deep) {
   }
   Object.assign(map.nodes,{a:[-700,middle],b:[-400,middle],c:[cross,480],d:[cross,720]})
   map.roads.push(
-    {id:'bajo',from:'a',to:'b',width:7,surface:'asphalt',tunnels,
+    {id:'low',from:'a',to:'b',width:7,surface:'asphalt',tunnels,
       via:Array.from({length:8},(_,i)=>[-700+100/3*(i+1),middle]),
       heights:[null,null,height,height,height,height,height,height,null,null]},
-    {id:'alto',from:'c',to:'d',width:6,surface:'gravel',via:[]})
+    {id:'high',from:'c',to:'d',width:6,surface:'gravel',via:[]})
   return map
 }
 function world(tunnels?:TunnelDefinition[]) {
@@ -209,13 +209,13 @@ test('tunnels that do not work are rejected with the road name',()=>{
   const net = check([tunnel])
   checkSlopes(net,[],flat)
   // Everything but the missing junction is fine, and only thanks to the tunnel.
-  assert.throws(()=>checkRoads(net),/Sin conexión/)
-  assert.throws(()=>checkRoads(createNetwork(draw([]))),/bajo y alto se pisan/)
-  assert.throws(()=>check([{...tunnel,from:5}]),/bajo: el túnel en 98 m debe quedar a más de 20 m/)
-  assert.throws(()=>check([{...tunnel,to:120}]),/al menos 25 m/)
-  assert.throws(()=>check([{...tunnel,to:140},{...tunnel,from:150}]),/a menos de 16 m de otro túnel/)
-  assert.throws(()=>check([tunnel],-4),/bajo: el túnel en .* asoma por encima del terreno/)
+  assert.throws(()=>checkRoads(net),/Not connected/)
+  assert.throws(()=>checkRoads(createNetwork(draw([]))),/low and high overlap/)
+  assert.throws(()=>check([{...tunnel,from:5}]),/low: the tunnel at 98 m must be more than 20 m/)
+  assert.throws(()=>check([{...tunnel,to:120}]),/at least 25 m/)
+  assert.throws(()=>check([{...tunnel,to:140},{...tunnel,from:150}]),/less than 16 m from another tunnel/)
+  assert.throws(()=>check([tunnel],-4),/low: the tunnel at .* shows above the terrain/)
   const map = draw()
-  delete map.roads.find(r=>r.id==='bajo')!.heights
-  assert.throws(()=>checkSpans(map,()=>300),/necesita que la carretera tenga Altura propia/)
+  delete map.roads.find(r=>r.id==='low')!.heights
+  assert.throws(()=>checkSpans(map,()=>300),/needs a road with Own Height/)
 })

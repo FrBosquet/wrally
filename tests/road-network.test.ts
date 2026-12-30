@@ -13,7 +13,7 @@ const {simulation} = mount(new Scene())
 
 test('all roads join the same graph and their surface covers the whole centreline',()=>{
   const {edges,links} = network
-  const reached = new Set(['centro'])
+  const reached = new Set(['centre'])
   for(const node of reached) for(const edge of edges) {
     if(edge.from===node) reached.add(edge.to)
     if(edge.to===node) reached.add(edge.from)
@@ -47,7 +47,7 @@ test('there are no phantom connections between unrelated sample ranges',()=>{
 })
 
 test('the central intersection puts the left tyres on asphalt and the right tyres on dirt',()=>{
-  // Alameda starts at the crossroads and Vado leaves it to the east.
+  // Avenue starts at the crossroads and Ford leaves it to the east.
   const {x,z} = simulation.start()
   const car = {...simulation.start(),x:x+4,z,yaw:0,vz:-12,pressure:1}
   const ground = simulation.wheelGrass(car)

@@ -6,6 +6,18 @@ import type { Car } from './simulation.ts'
 import { shops } from './places.ts'
 import { cell, key, tiles, size } from './valley-land.ts'
 
+// What the map calls each road and yard. Blender names them in English, and copies
+// of a road, such as ford.001, share its name.
+const names:Readonly<Record<string,string>> = {
+  avenue:'Alameda', corniche:'Cornisa', ford:'Vado', forest:'Bosque', hillside:'Ladera', meadow:'Pradera',
+  mine:'Mina', pass:'Puerto', pinewood:'Pinar', ravine:'Barranco', summit:'Cumbre', trail:'Senda',
+  Inn:'Posada', 'Service Tent':'Asistencia'
+}
+function title(id:string) {
+  const name = id.replace(/\.\d+$/,'')
+  return t(names[name] ?? name).toUpperCase()
+}
+
 // North is -Z. World positions and tile boxes share one metres-to-pixels scale.
 export function valleyMap(network:Network,active:ReadonlyMap<number,unknown>) {
   const panel = document.createElement('canvas')
@@ -101,7 +113,7 @@ export function valleyMap(network:Network,active:ReadonlyMap<number,unknown>) {
     ctx.fillStyle = '#fff9ed'
     const edge = network.edges.find(e=>car.index>=e.offset && car.index<e.offset+e.points.length)!
     const location = tunnel ? {yard:undefined,grass:0,paved:tunnel.paved} : network.at(car.x,car.z,ground)
-    const name = location.yard && location.grass<1 ? location.yard.toUpperCase()+' · '+t('Tierra') : location.grass===1 ? t('Campo') : edge.id.toUpperCase()+' · '+t(location.paved ? 'Asfalto' : 'Tierra')
+    const name = location.yard && location.grass<1 ? title(location.yard)+' · '+t('Tierra') : location.grass===1 ? t('Campo') : title(edge.id)+' · '+t(location.paved ? 'Asfalto' : 'Tierra')
     ctx.fillText(name,10,226)
     ctx.font = '10px Arial'
     ctx.fillStyle = '#bbbbaf'

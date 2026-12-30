@@ -109,7 +109,7 @@ export function farmPath({x,z,angle,seed,width,barn}:Entrance,network:Network) {
     const material=new T.MeshLambertMaterial({map,transparent:true,alphaTest:.05,depthWrite:false,
       polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
     const mesh=new T.Mesh(geometry,material)
-    mesh.name=barn ? 'Camino de pajar' : 'Camino de masía'
+    mesh.name=barn ? 'Barn track' : 'Farmhouse track'
     mesh.receiveShadow=true
     group.add(mesh)
     return ()=>{geometry.dispose();map.dispose();material.dispose()}

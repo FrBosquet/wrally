@@ -1,4 +1,4 @@
-"""Shared Blender scene, palette and metric mesh builder for the Valle architecture kits."""
+"""Shared Blender scene, palette and metric mesh builder for the Valley architecture kits."""
 from math import cos, sin, pi
 from pathlib import Path
 import bpy
@@ -6,20 +6,20 @@ from mathutils import Vector
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
-parts = bpy.data.collections.new('Piezas')
+parts = bpy.data.collections.new('Parts')
 scene.collection.children.link(parts)
 parts.hide_render = parts.hide_viewport = True
 palette = {}
-atlas = bpy.data.images.load(str(Path('public/models/masia.png').resolve()))
+atlas = bpy.data.images.load(str(Path('public/models/farmhouse.png').resolve()))
 atlas.pack()
-heightmap = bpy.data.images.load(str(Path('public/models/masia-height.png').resolve()))
+heightmap = bpy.data.images.load(str(Path('public/models/farmhouse-height.png').resolve()))
 heightmap.colorspace_settings.name = 'Non-Color'
 heightmap.pack()
 for key, color in dict(wall='ffdfaa', tile='f08849', door='ffffff', pane='ffffff',
                        shutter='939c83', blue='599292', red='b65939', flower='ff468a',
                        plaster='fff6db', light='ffe3b5', sandstone='e6c692', reveal='ab8059', bronze='988567', wood='693e2b', iron='554a40',
                        olive='889947', olive_dark='6c8139', olive_lit='9aa953', oak='cf945b', stone='c5a27e', herb='ffffff', lavender='bf91ed', leaf='ffffff', pot='bf633b', cream='fff4de', grape='814562', glass='ffbf54', pine='657878', moss='9caa43', straw='ffffff', straw_dark='cda875', grey_oak='a99378', plank='ae8053', faded='9c896e', dry='ffcf80', shadow='392d27').items():
-    mat = bpy.data.materials.new('Masía · '+key)
+    mat = bpy.data.materials.new('Farmhouse · '+key)
     mat.diffuse_color = [((int(color[i:i+2],16)/255+.055)/1.055)**2.4 for i in (0,2,4)] + [1]
     mat.use_nodes = True
     nodes = mat.node_tree.nodes
@@ -112,7 +112,7 @@ def panel(x,z,w,h,c,y=-.035):
 def module(name,prop=0):
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(verts,[],faces)
-    layer = mesh.uv_layers.new(name='MasiaUV')
+    layer = mesh.uv_layers.new(name='FarmhouseUV')
     for loop,value in zip(layer.data,uv):
         loop.uv = value
     keys = sorted(set(colors))

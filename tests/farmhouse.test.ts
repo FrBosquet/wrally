@@ -5,8 +5,8 @@ import {DoubleSide,Group, MeshLambertMaterial, NearestFilter, SRGBColorSpace} fr
 import {buildings,farmProps} from '../src/valley-scenery.ts'
 import data from '../src/valley-scenery.json' with {type:'json'}
 
-test('Valle farmhouses share the cutout atlas and preserve triangle corner UVs',()=>{
-  const png = readFileSync(new URL('../public/models/masia.png',import.meta.url))
+test('Valley farmhouses share the cutout atlas and preserve triangle corner UVs',()=>{
+  const png = readFileSync(new URL('../public/models/farmhouse.png',import.meta.url))
   assert.equal(png.readUInt32BE(16),512)
   assert.equal(png.readUInt32BE(20),512)
   assert.equal(png[25],6) // RGBA
@@ -21,14 +21,14 @@ test('Valle farmhouses share the cutout atlas and preserve triangle corner UVs',
     house.place(group,0)
     const {geometry,material} = house.mesh!
     assert.ok(material instanceof MeshLambertMaterial)
-    if(house.name==='Asistencia') continue
-    const inn=house.name.startsWith('Posada')
-    const barn=house.name.startsWith('Pajar')
-    if(!inn && !barn && !house.name.startsWith('Caserío')){
+    if(house.name==='Service Tent') continue
+    const inn=house.name.startsWith('Inn')
+    const barn=house.name.startsWith('Barn')
+    if(!inn && !barn && !house.name.startsWith('Farmhouse')){
       assert.equal(material.map,null)
       continue
     }
-    assert.equal(model.atlas,'masia')
+    assert.equal(model.atlas,'farmhouse')
     const uv = geometry.getAttribute('uv')
     assert.equal(uv.count,geometry.getAttribute('position').count)
     assert.ok(model.uv?.every(v=>v>0 && v<1))
@@ -42,7 +42,7 @@ test('Valle farmhouses share the cutout atlas and preserve triangle corner UVs',
     if(inn || barn){
       const pool=inn ? innMaterials : barnMaterials
       pool.add(material)
-      assert.equal(model.aoMap,inn ? 'posada' : 'pajar')
+      assert.equal(model.aoMap,inn ? 'inn' : 'barn')
       assert.equal(material.aoMap?.channel,1)
       assert.equal(material.aoMap.magFilter,NearestFilter)
       const occlusion=geometry.getAttribute('uv1')
@@ -65,14 +65,14 @@ test('Valle farmhouses share the cutout atlas and preserve triangle corner UVs',
   assert.equal(barnMaterials.size,1)
   assert.equal(new Set([...innMaterials,...barnMaterials]).size,2)
   assert.equal(atlases.size,1)
-  const ao = readFileSync(new URL('../public/models/posada-ao.png',import.meta.url))
+  const ao = readFileSync(new URL('../public/models/inn-ao.png',import.meta.url))
   assert.equal(ao.readUInt32BE(16),512)
   assert.equal(ao.readUInt32BE(20),512)
   assert.equal(ao[25],0) // Grayscale
 })
 
 test('the exported roof has a soffit and the same grain as the stone on each wing',()=>{
-  const models=data.models.filter(m=>m.atlas==='masia')
+  const models=data.models.filter(m=>m.atlas==='farmhouse')
   let roofs=0
   for(const {points,faces,uv} of models){
     if(!uv) continue
@@ -186,7 +186,7 @@ test('the olive uses pine bark and crown shading and the bench back meets its up
 })
 
 test('the recessed doorway has one continuous surface on each jamb',()=>{
-  for(const h of data.houses.filter(h=>h.name.startsWith('Caserío'))){
+  for(const h of data.houses.filter(h=>h.name.startsWith('Farmhouse'))){
     const {points,faces,uv}=data.models[h.model]
     assert.ok(uv)
     const door=faces.flatMap(([a,b,c],i)=>{
@@ -232,14 +232,14 @@ test('the recessed doorway has one continuous surface on each jamb',()=>{
   }
 })
 
-test('Asistencia uses its own canvas atlas without moving the parking boundary',()=>{
-  const service = buildings.find(b=>b.name==='Asistencia')!
+test('the service tent uses its own canvas atlas without moving the parking boundary',()=>{
+  const service = buildings.find(b=>b.name==='Service Tent')!
   const model = data.models[data.houses.find(h=>h.name===service.name)!.model]
-  assert.equal(model.atlas,'asistencia')
+  assert.equal(model.atlas,'service-tent')
   assert.ok(model.uv?.every(v=>v>0 && v<1))
   assert.equal(model.uv.length,model.faces.length*6)
   for(const suffix of ['','-height']){
-    const png = readFileSync(new URL(`../public/models/asistencia${suffix}.png`,import.meta.url))
+    const png = readFileSync(new URL(`../public/models/service-tent${suffix}.png`,import.meta.url))
     assert.equal(png.readUInt32BE(16),256)
     assert.equal(png.readUInt32BE(20),256)
   }
@@ -254,7 +254,7 @@ test('Asistencia uses its own canvas atlas without moving the parking boundary',
 })
 
 test('inn instances share one mesh and retain the original parking footprint',()=>{
-  const inns=data.houses.filter(h=>h.name.startsWith('Posada'))
+  const inns=data.houses.filter(h=>h.name.startsWith('Inn'))
   assert.ok(inns.length>=3)
   assert.equal(new Set(inns.map(h=>h.model)).size,1)
   for(const instance of inns){
@@ -267,8 +267,8 @@ test('inn instances share one mesh and retain the original parking footprint',()
   }
 })
 
-test('Valle barn variants keep the original collision footprint and hayloft',()=>{
-  const barns=data.houses.filter(h=>h.name.startsWith('Pajar'))
+test('Valley barn variants keep the original collision footprint and hayloft',()=>{
+  const barns=data.houses.filter(h=>h.name.startsWith('Barn'))
   assert.equal(barns.length,4)
   const hay=barns.map(h=>{
     const {points,faces,uv}=data.models[h.model]
@@ -280,7 +280,7 @@ test('Valle barn variants keep the original collision footprint and hayloft',()=
     return faces.some(([a],i)=>points[a][1]>3.9 && uv[i*6]*512>=288 && uv[i*6]*512<=376 && uv[i*6+1]*512>400)
   })
   assert.ok(hay.includes(true) && hay.includes(false))
-  assert.ok(readFileSync(new URL('../public/models/pajar-ao.png',import.meta.url)).length>0)
+  assert.ok(readFileSync(new URL('../public/models/barn-ao.png',import.meta.url)).length>0)
 })
 
 test('all four barn tracks reach the verge from the gate without painting the road',async()=>{
@@ -288,7 +288,7 @@ test('all four barn tracks reach the verge from the gate without painting the ro
   const {farmPath}=await import('../src/farm-path.ts')
   const {Mesh,PlaneGeometry}=await import('three')
   const network=createNetwork()
-  const barns=buildings.filter(b=>b.name.startsWith('Pajar'))
+  const barns=buildings.filter(b=>b.name.startsWith('Barn'))
   assert.equal(barns.length,4)
   for(const barn of barns){
     const gate=barn.entrance

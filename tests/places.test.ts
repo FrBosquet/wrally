@@ -14,7 +14,7 @@ import { mount } from '../src/valley.ts'
 const net = createNetwork(), world = mount(new Scene())
 const at = (x:number,z:number,vx=0)=>({...world.simulation.start(),x,z,vx,vz:0})
 const yard = (building:string)=>net.yards.find(y=>y.building===building)!
-const inn = yard('Posada'), marquee = yard(tent)
+const inn = yard('Inn'), marquee = yard(tent)
 
 test('Enter offers La Cantera beside the tent and the Posada in its yard',()=>{
   assert.equal(world.place!(world.simulation.start()),undefined)

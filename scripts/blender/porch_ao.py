@@ -31,7 +31,7 @@ def bake(house, floor, deck, front):
         return slab or (front+.01<c.y< -2.13 and floor<=c.z<=deck+.001 and abs(c.x)<5.98)
     def flip(c,n):
         return n.dot(Vector((0,-3.1,2.4))-c)<0 and (abs(c.x)>5.5 or c.z>deck-.01)
-    bake_surfaces(house,'posada',inside,flip,lambda p:p.y<=-2.1 and abs(p.x)<=5.98)
+    bake_surfaces(house,'inn',inside,flip,lambda p:p.y<=-2.1 and abs(p.x)<=5.98)
 
 def bake_surfaces(house,name,inside,flip=lambda c,n:False,visible=lambda p:True):
     mesh = house.data

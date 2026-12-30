@@ -12,8 +12,8 @@ export type Place = {title:string,detail:string,ready:boolean} & (
 )
 type Shop = {room:Room,x:number,z:number}
 
-// The service tent where La Cantera is offered, by its name in Valle.blend.
-export const tent = 'Asistencia'
+// The service tent where La Cantera is offered, by its name in Valley.blend.
+export const tent = 'Service Tent'
 
 // Slower than a walking pace, in metres per second.
 const stopped = 1.5

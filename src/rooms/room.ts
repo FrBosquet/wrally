@@ -10,7 +10,7 @@ export type Talk = {who?:string,text:string,replies?:Reply[]}
 export type Room = {
   // Names scenery/interiors/<id>.blend and public/models/interiors/<id>.glb.
   id:string
-  // The object in Valle.blend that the driver walks into.
+  // The object in Valley.blend that the driver walks into.
   building:string
   title:string
   // With its article, as in "Entrando en la Posada".

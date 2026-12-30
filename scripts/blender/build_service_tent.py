@@ -1,4 +1,4 @@
-"""Rebuild Asistencia from the original Valle marshal and procedural workshop parts."""
+"""Rebuild the service tent from the original Valley marshal and procedural workshop parts."""
 from math import sin, cos, pi
 from pathlib import Path
 from random import Random
@@ -11,7 +11,7 @@ from mathutils import Vector
 root = Path(__file__).resolve().parents[2]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
-parts = bpy.data.collections.new('Taller')
+parts = bpy.data.collections.new('Workshop')
 scene.collection.children.link(parts)
 parts.hide_render = parts.hide_viewport = True
 
@@ -53,7 +53,7 @@ def chunk(tag,data):
     return struct.pack('>I',len(data))+tag+data+struct.pack('>I',zlib.crc32(tag+data))
 
 def texture(height):
-    path = root/'public/models'/('asistencia-height.png' if height else 'asistencia.png')
+    path = root/'public/models'/('service-tent-height.png' if height else 'service-tent.png')
     raw = bytearray()
     for row in pixels:
         raw.append(0)
@@ -75,7 +75,7 @@ palette = {}
 def material(color):
     if color in palette:
         return palette[color]
-    mat = bpy.data.materials.new('Taller · '+color)
+    mat = bpy.data.materials.new('Workshop · '+color)
     mat.diffuse_color = [((c/255+.055)/1.055)**2.4 for c in bytes.fromhex(color)]+[1]
     mat.use_nodes = True
     nodes = mat.node_tree.nodes
@@ -140,7 +140,7 @@ def lathe(profile,n=12):
         last = ring
     face(last,color)
 
-group = bpy.data.node_groups.new('WR · Asistencia','GeometryNodeTree')
+group = bpy.data.node_groups.new('WR · Service Tent','GeometryNodeTree')
 group.is_modifier = True
 group.asset_mark()
 group.interface.new_socket(name='Geometry',in_out='OUTPUT',socket_type='NodeSocketGeometry')
@@ -170,7 +170,7 @@ def part(name,locations,optional=True):
         polys.append(poly)
         coords.extend(uv)
     mesh.from_pydata(verts,[],polys)
-    layer = mesh.uv_layers.new(name='AsistenciaUV')
+    layer = mesh.uv_layers.new(name='ServiceTentUV')
     for loop,coord in zip(layer.data,coords):
         loop.uv = coord
     for polygon,(_,color,_) in zip(mesh.polygons,faces):
@@ -274,7 +274,7 @@ for sign in (-1,1):
         beam((px,py,1.83),(px-sign*.54,py,2.34),.05,steel)
         beam((px,py,1.83),(px,py*.72,2.34),.05,steel)
         box(px,py,ground(px,py)[2]-.07,.29,.29,.18,ink)
-part('Carpa',[(0,0,0)],False)
+part('Canopy',[(0,0,0)],False)
 
 for i in range(4):
     z = i*.235
@@ -284,7 +284,7 @@ for i in range(4):
     for a in range(0,12,3):
         t = a*pi/6+pi/12
         beam((.337*cos(t),.337*sin(t),z+.07),(.337*cos(t),.337*sin(t),z+.15),.026,cream)
-part('Neumáticos',[ground(-2.11,-1.37),ground(-1.39,-1.05)])
+part('Tyres',[ground(-2.11,-1.37),ground(-1.39,-1.05)])
 
 box(0,0,.115,1.13,.58,.82,red)
 for x in (-.43,.43):
@@ -296,7 +296,7 @@ for i in range(5):
 box(0,0,.935,1.19,.64,.06,ink)
 box(-.28,0,.995,.38,.26,.18,'425765')
 box(-.28,0,1.175,.17,.05,.05,steel)
-part('Carro de herramientas',[ground(1.86,-1.22)])
+part('Tool Trolley',[ground(1.86,-1.22)])
 
 for x in (-.18,.18):
     for y in (-.16,.16):
@@ -305,11 +305,11 @@ for x in (-.18,.18):
 box(0,0,.31,.12,.12,.16,orange)
 box(0,0,.47,.071,.071,.15,steel)
 box(0,0,.62,.22,.11,.055,ink)
-part('Caballetes',[ground(.95,-1.32),ground(.55,-.89)])
+part('Jack Stands',[ground(.95,-1.32),ground(.55,-.89)])
 
 box(0,0,-.055,.43,.43,.09,rubber)
 lathe([(.186,.035,orange),(.118,.29,orange),(.081,.43,cream),(.033,.61,orange)],8)
-part('Conos',[ground(-2.43,-2.775),ground(2.43,-2.775)])
+part('Cones',[ground(-2.43,-2.775),ground(2.43,-2.775)])
 
 box(0,0,.81,2.54,.87,.09,'a5764a')
 for x in (-1,1):
@@ -322,22 +322,22 @@ box(-.6,.146,.97,.5,.025,.285,'69919c')
 box(.13,-.14,.9,.39,.31,.02,cream)
 box(.89,0,.9,.38,.34,.46,'39516a')
 box(.89,0,1.36,.41,.37,.075,white)
-part('Mesa de control',[ground(-.31,1.21)])
+part('Control Table',[ground(-.31,1.21)])
 
-# Valle retains its unmodified base mesh under the linked modifier.
-with bpy.data.libraries.load(str(root/'scenery/Valle.blend')) as (_,out):
-    out.meshes = ['Asistencia']
+# Valley retains its unmodified base mesh under the linked modifier.
+with bpy.data.libraries.load(str(root/'scenery/Valley.blend')) as (_,out):
+    out.meshes = ['Service Tent']
 original = out.meshes[0]
 for poly in original.polygons:
     if poly.center.y < -2.35 and .78 < poly.center.x < 1.73:
         color = original.materials[poly.material_index].name[:6]
         face([original.vertices[i].co-Vector((1.25,-2.68,-.18)) for i in poly.vertices],color)
 assert len(faces)>100
-part('Comisario',[(1.25,-2.68,-.235)])
+part('Marshal',[(1.25,-2.68,-.235)])
 
-master = bpy.data.objects.new('Puesto de asistencia',bpy.data.meshes.new('Puesto'))
+master = bpy.data.objects.new('Service Tent',bpy.data.meshes.new('Service Tent'))
 scene.collection.objects.link(master)
-master.modifiers.new('Asistencia','NODES').node_group = group
+master.modifiers.new('Service Tent','NODES').node_group = group
 bpy.ops.object.camera_add(location=(-4.3,-13.7,7.3))
 scene.camera = bpy.context.object
 scene.camera.rotation_euler = (Vector((0,-.32,1.38))-scene.camera.location).to_track_quat('-Z','Y').to_euler()
@@ -346,12 +346,12 @@ bpy.context.object.data.energy = 3
 bpy.ops.mesh.primitive_plane_add(size=200)
 floor = bpy.context.object
 floor.rotation_euler = (.041,.0867,0)
-sand = bpy.data.materials.new('Arena')
+sand = bpy.data.materials.new('Sand')
 sand.diffuse_color = (.46,.31,.155,1)
 sand.use_nodes = True
 sand.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value = sand.diffuse_color
 floor.data.materials.append(sand)
-scene.world = bpy.data.worlds.new('Tarde')
+scene.world = bpy.data.worlds.new('Afternoon')
 scene.world.color = (.73,.76,.82)
 scene.render.engine = 'CYCLES'
 scene.cycles.samples = 5
@@ -361,6 +361,6 @@ bpy.ops.object.select_all(action='DESELECT')
 master.select_set(True)
 bpy.context.view_layer.objects.active = master
 bpy.context.preferences.filepaths.save_version = 0
-scene.render.filepath = '//Asistencia.png'
-bpy.ops.wm.save_as_mainfile(filepath=str(root/'scenery/architecture/Asistencia.blend'))
+scene.render.filepath = '//ServiceTent.png'
+bpy.ops.wm.save_as_mainfile(filepath=str(root/'scenery/architecture/ServiceTent.blend'))
 bpy.ops.render.render(write_still=True)

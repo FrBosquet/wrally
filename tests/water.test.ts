@@ -14,7 +14,7 @@ import { sink } from '../src/valley-ground.ts'
 // A bowl in an empty corner of the valley: a metre deeper every ten towards the middle.
 const x0 = -550, z0 = 600
 const bowl = (x:number,z:number)=>Math.min(0,Math.hypot(x-x0,z-z0)/10-4)
-const pond:Lake = {name:'Charca',x:x0,z:z0,angle:.4,size:[80,70],level:-1.5}
+const pond:Lake = {name:'Pond',x:x0,z:z0,angle:.4,size:[80,70],level:-1.5}
 const idle = {throttle:0,steer:0,slide:false}
 const world = (lake = pond)=>mount(new Scene(),true,undefined,createNetwork(),bowl,[lake]).simulation
 // `out` metres from the middle, driving towards it.
@@ -149,7 +149,7 @@ test('the lakes of the valley close their shore, and nothing grows in them',()=>
 
 // A beach that comes down to the west, and past z = 0 a cliff.
 const beach = (x:number,z:number)=>z<0 ? .06*(x+600) : x>-600 ? 9 : Math.max(-9,9+3*(x+600))
-const sea:Lake = {name:'Mar',x:-850,z:0,angle:0,size:[600,2400],level:0}
+const sea:Lake = {name:'Sea',x:-850,z:0,angle:0,size:[600,2400],level:0}
 const coast = ()=>mount(new Scene(),true,undefined,createNetwork(),beach,[sea],[]).simulation
 const float = (simulation:ReturnType<typeof coast>,x:number,z:number):Car=>
   Object.assign(simulation.start(),{x,z,y:-wading,yaw:0,vx:0,vz:0,afloat:dt,depth:-beach(x,z)})
@@ -187,11 +187,11 @@ test('water that does not fit is rejected with its name',()=>{
   const network = createNetwork(), check = (lake:Partial<Lake>,houses:Parameters<typeof checkWater>[2] = [])=>
     ()=>checkWater(network,[{...pond,...lake}],houses,bowl)
   check({})()
-  assert.throws(check({size:[30,30]}),/Charca llega al borde de su rectángulo/)
-  assert.throws(check({level:-5}),/Charca queda seco/)
-  assert.throws(check({x:-730}),/Charca se sale del valle/)
-  assert.throws(check({},[{name:'Ermita',x:x0+20,z:z0,radius:5}]),/Charca inunda Ermita/)
+  assert.throws(check({size:[30,30]}),/Pond reaches the edge of its rectangle/)
+  assert.throws(check({level:-5}),/Pond stays dry/)
+  assert.throws(check({x:-730}),/Pond leaves the valley/)
+  assert.throws(check({},[{name:'Chapel',x:x0+20,z:z0,radius:5}]),/Pond floods Chapel/)
   const [road] = network.edges, p = road.points[Math.floor(road.points.length/2)]
   const dip = (x:number,z:number)=>Math.min(0,Math.hypot(x-p.x,z-p.z)/10-4)
-  assert.throws(()=>checkWater(network,[{...pond,x:p.x,z:p.z}],[],dip),/Charca inunda alameda/)
+  assert.throws(()=>checkWater(network,[{...pond,x:p.x,z:p.z}],[],dip),/Pond floods avenue/)
 })

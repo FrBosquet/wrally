@@ -9,7 +9,7 @@ import { mount } from '../src/valley.ts'
 import { inYard, yardDistance, yardLogs, yardOutline } from '../src/yards.ts'
 
 const net = createNetwork()
-const inn = net.yards.find(y=>y.building==='Posada')!, house = buildings.find(b=>b.name==='Posada')!
+const inn = net.yards.find(y=>y.building==='Inn')!, house = buildings.find(b=>b.name==='Inn')!
 
 test('a yard is gravel up to its rounded edge',()=>{
   for(const yard of net.yards) {
@@ -32,7 +32,7 @@ test('logs mark bays on the side of the building, and a lay-by has none',()=>{
     assert.ok(yardDistance(inn,p.x,p.z)<-.2)
     assert.ok(towards*inYard(inn,p).v>inn.size[1]/2-4)
   }
-  assert.deepEqual(yardLogs(net.yards.find(y=>y.building==='Asistencia')!,{x:33,z:1}),[])
+  assert.deepEqual(yardLogs(net.yards.find(y=>y.building==='Service Tent')!,{x:33,z:1}),[])
 })
 
 test('a car can pull off the road into a bay, where a log stops it',()=>{
@@ -43,7 +43,7 @@ test('a car can pull off the road into a bay, where a log stops it',()=>{
   car.vx = 4*Math.sin(yaw)
   car.vz = -4*Math.cos(yaw)
   for(let i=0;i<6/dt;i++) step(car,{throttle:.12,steer:0,slide:false})
-  assert.equal(net.at(car.x,car.z).yard,'Posada')
+  assert.equal(net.at(car.x,car.z).yard,'Inn')
   const ahead = {x:car.x+2.3*Math.sin(yaw),z:car.z-2.3*Math.cos(yaw)}
   assert.ok(yardDistance(inn,ahead.x,ahead.z)<.6)
   assert.ok(Math.hypot(car.vx,car.vz)<1)
@@ -78,8 +78,8 @@ test('only buildings with something to do light up',()=>{
     world.point!(new Ray(from,target.clone().sub(from).normalize()))
     return mesh.children.length===1
   }
-  assert.ok(lit('Posada') && lit('Asistencia'))
-  assert.ok(!lit('Caserío') && !lit('Posada.001'))
+  assert.ok(lit('Inn') && lit('Service Tent'))
+  assert.ok(!lit('Farmhouse') && !lit('Inn.001'))
   world.point!(undefined)
   assert.ok(buildings.every(b=>!b.mesh?.children.length))
 })

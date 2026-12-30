@@ -15,10 +15,10 @@ const blender = process.env.BLENDER || (existsSync(mac) ? mac : 'blender')
 const temp = mkdtempSync(join(tmpdir(),'wrally-valley-'))
 try {
   const file = join(temp,'valley.json'), roads = join(temp,'roads.json'), ground = join(temp,'relief.json'), water = join(temp,'water.json')
-  const result = spawnSync(blender,['-b','--factory-startup','--disable-autoexec','scenery/Valle.blend',
+  const result = spawnSync(blender,['-b','--factory-startup','--disable-autoexec','scenery/Valley.blend',
     '--python-exit-code','1','-P','scripts/blender/export_valley.py','--',file,roads,ground,water],{stdio:'inherit'})
   if(result.error) throw result.error
-  if(result.status) throw Error('Error al exportar Valle')
+  if(result.status) throw Error('Could not export the valley')
   const {models,houses,forests} = JSON.parse(readFileSync(file,'utf8'))
   const drawn = JSON.parse(readFileSync(roads,'utf8'))
   const {heights,spacing,kinds} = JSON.parse(readFileSync(ground,'utf8'))
@@ -31,14 +31,14 @@ try {
   checkRoads(net)
   checkStage(net)
   // The service tent and every room need somewhere to stop the car.
-  checkYards(net,houses,['Asistencia',...rooms.map(room=>room.building)])
+  checkYards(net,houses,['Service Tent',...rooms.map(room=>room.building)])
   const reach = ({model,scale})=>Math.max(...models[model].points.map(([u,,v])=>Math.hypot(u*scale[0],v*scale[2])))
   for(const house of houses) {
     const {x,z,name} = house, radius = reach(house)
-    if(Math.max(Math.abs(x),Math.abs(z))+radius>745) throw Error(name+' fuera del valle')
+    if(Math.max(Math.abs(x),Math.abs(z))+radius>745) throw Error(name+' is outside the valley')
     for(const edge of net.edges) {
       if(edge.points.some(p=>Math.hypot(p.x-x,p.z-z)<radius+edge.width/2+3))
-        throw Error(name+' demasiado cerca de '+edge.id)
+        throw Error(name+' is too close to '+edge.id)
     }
   }
   const sized = houses.map(house=>({...house,radius:reach(house)}))
@@ -64,9 +64,9 @@ try {
   const spans = net.edges.reduce((sum,e)=>sum+e.bridges.length,0), bores = net.edges.reduce((sum,e)=>sum+e.tunnels.length,0)
   const ponds = lakes.filter(lake=>!isSea(lake)).length
   const metres = net.edges.reduce((sum,e)=>sum+e.length,0)
-  console.log(houses.length+' edificios, '+forests.length+' bosques, '+net.edges.length+' carreteras, '
-    +net.links.size+' cruces y finales, '+net.yards.length+' aparcamientos, '+(spans===1 ? '1 puente, ' : spans+' puentes, ')+(bores===1 ? '1 túnel, ' : bores+' túneles, ')+(ponds===1 ? '1 lago, ' : ponds+' lagos, ')+(ponds<lakes.length ? 'mar, ' : '')+(rivers.length===1 ? '1 río, ' : rivers.length+' ríos, ')+(metres/1000).toFixed(1)+' km, relieve de '+Math.round(heights.reduce((a,b)=>Math.min(a,b)))+' a '+Math.round(heights.reduce((a,b)=>Math.max(a,b)))+' m, '
-    +(100*kinds.filter(kind=>kind).length/kinds.length).toFixed(1).replace('.',',')+' % del suelo pintado')
+  console.log(houses.length+' buildings, '+forests.length+' woods, '+net.edges.length+' roads, '
+    +net.links.size+' junctions and ends, '+net.yards.length+' yards, '+(spans===1 ? '1 bridge, ' : spans+' bridges, ')+(bores===1 ? '1 tunnel, ' : bores+' tunnels, ')+(ponds===1 ? '1 lake, ' : ponds+' lakes, ')+(ponds<lakes.length ? 'sea, ' : '')+(rivers.length===1 ? '1 river, ' : rivers.length+' rivers, ')+(metres/1000).toFixed(1)+' km, relief from '+Math.round(heights.reduce((a,b)=>Math.min(a,b)))+' to '+Math.round(heights.reduce((a,b)=>Math.max(a,b)))+' m, '
+    +(100*kinds.filter(kind=>kind).length/kinds.length).toFixed(1)+'% of the ground painted')
 } finally {
   rmSync(temp,{recursive:true,force:true})
 }

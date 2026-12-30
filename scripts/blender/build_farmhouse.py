@@ -1,4 +1,4 @@
-"""Rebuild the linked Masía kit. Run from repository root with Blender 5.3."""
+"""Rebuild the linked farmhouse kit. Run from repository root with Blender 5.3."""
 from math import sin, cos, pi
 from pathlib import Path
 
@@ -179,7 +179,7 @@ def house(i):
         for j in range(6):
             box(a+.22+j*.56,-.73,2.68,.21,1.62,.12,'wood')
         box(a+1.6,-1.29,2.52,3.12,.16,.16,'wood')
-    return module('Casa %02d'%(i+1)),d,h,door
+    return module('House %02d'%(i+1)),d,h,door
 
 houses = [house(i) for i in range(6)]
 # Clip both cutouts inside the masonry, before the inner edge at x=-.93.
@@ -188,7 +188,7 @@ for c,y in [('leaf',-.155),('flower',-.17)]:
     end = (right-left)/2.35
     face([(left,y,0),(right,y,0),(right,y,3.56),(left,y,3.56)],c,
          [(0,0),(end,0),(end,1),(0,1)])
-flowers = module('Buganvilla')
+flowers = module('Bougainvillea')
 # Objects are assets in their own right. The exporter detaches them from the
 # rectangular building collider and the game seats each on the local slope.
 for y in (-.13,.08):
@@ -200,22 +200,22 @@ for x in (-.69,.69):
 box(0,.196,.16,1.37,.082,.095,'wood')
 for z in (.61,.815):
     box(0,.14,z,1.76,.06,.17,'oak')
-bench = module('Banco',1)
+bench = module('Bench',1)
 for i in range(8):
     for (r,z),(t,h) in zip([(.19,-.08),(.33,.38),(.19,.68)],[(.33,.38),(.19,.68),(.23,.74)]):
         face([(q*cos(j*pi/4),q*sin(j*pi/4),k)
               for j,q,k in [(i,r,z),(i+1,r,z),(i+1,t,h),(i,t,h)]],'pot')
 face([(.22*cos(i*pi/4),.22*sin(i*pi/4),.72) for i in range(8)],'iron')
-jar = module('Vasija',2)
+jar = module('Jar',2)
 for i in range(3):
     for c,off in [('herb',0),('lavender',.009)]:
         a=i*pi/3
         face([(x*cos(a)+off*sin(a),x*sin(a)-off*cos(a),z)
               for x,z in [(-.72,-.09),(.72,-.09),(.72,1.02),(-.72,1.02)]],c)
-bush = module('Lavanda',3)
+bush = module('Lavender',3)
 box(0,0,-.33,.42,2.1,1,'stone')
 box(0,0,.67,.47,2.15,.095,'light')
-wall = module('Murete',4)
+wall = module('Low Wall',4)
 # Bent wood and overlapping, closed lobes instead of intersecting sprites.
 fork = (-.19,0,1.23)
 limb((0,0,-.4),fork,.235,.155)
@@ -241,18 +241,18 @@ crown(1.03,.14,2.55,1.04,1.01,.71,'olive')
 crown(.06,-.85,2.44,1.18,.85,.67,'olive')
 crown(-.32,.56,2.99,1.26,.98,.79,'olive_lit')
 crown(.35,-.18,3.21,1.04,.98,.68,'olive_lit')
-tree = module('Olivo',5)
+tree = module('Olive Tree',5)
 for angle in (0,pi/3,2*pi/3):
     face([(x*cos(angle),x*sin(angle),z)
           for x,z in [(-.57,-.15),(.57,-.15),(.57,.74),(-.57,.74)]],'herb')
-sage = module('Romero',6)
+sage = module('Rosemary',6)
 
 box(1.46,3,-1,.64,.68,2.7,'plaster')
 box(1.46,3,1.7,.68,.72,.24,'wood')
 box(1.46,3,1.94,.83,.88,.15,'tile')
-chimney = module('Chimenea')
+chimney = module('Chimney')
 
-group = bpy.data.node_groups.new('WR · Masía','GeometryNodeTree')
+group = bpy.data.node_groups.new('WR · Farmhouse','GeometryNodeTree')
 group.is_modifier = True
 group.asset_mark()
 interface = group.interface
@@ -264,20 +264,20 @@ def control(name,kind,value,low=None,high=None):
         item.min_value,item.max_value = low,high
     item.default_value = value
 
-control('Modelo','Int',5,1,6)
-for name in ['Ancho','Fondo','Altura']:
+control('Model','Int',5,1,6)
+for name in ['Width','Depth','Height']:
     control(name,'Float',1,.8,1.25)
-control('Buganvilla','Bool',True)
+control('Bougainvillea','Bool',True)
 # Retire Socket_7 without renumbering linked modifiers in existing maps.
 retired = interface.new_socket(name='Reserved',in_out='INPUT',socket_type='NodeSocketBool')
-control('Chimenea','Bool',True)
+control('Chimney','Bool',True)
 interface.remove(retired)
-finishes = {'Fachada':'wall','Contraventanas':'shutter','Flores':'flower','Teja':'tile'}
+finishes = {'Facade':'wall','Shutters':'shutter','Flowers':'flower','Roof Tiles':'tile'}
 for name,key in finishes.items():
     control(name,'Material',palette[key])
 
-control('Entorno','Bool',True)
-control('Semilla','Int',37,0,1000000)
+control('Garden','Bool',True)
+control('Seed','Int',37,0,1000000)
 
 def node(kind,x,y):
     n = group.nodes.new(kind)
@@ -301,7 +301,7 @@ def choose(kind,values,x,y):
     n.data_type = kind
     while len(n.index_switch_items)<7:
         n.index_switch_items.new()
-    wire(inputs(x-240,y+400)['Modelo'],n.inputs[0])
+    wire(inputs(x-240,y+400)['Model'],n.inputs[0])
     for j,val in enumerate(values,1):
         if kind=='GEOMETRY':
             wire(info(val,x-460,y-j*260),n.inputs[j+1])
@@ -340,13 +340,13 @@ def random_value(key,x,y):
         noise.noise_dimensions = '2D'
         pair = node('ShaderNodeCombineXYZ',x-200,y)
         pair.inputs[1].default_value = key
-        wire(inputs(x-440,y-220)['Semilla'],pair.inputs[0])
+        wire(inputs(x-440,y-220)['Seed'],pair.inputs[0])
         wire(pair.outputs[0],noise.inputs['Vector'])
         return noise.outputs['Value']
     rand = node('FunctionNodeRandomValue',x,y)
     rand.data_type = 'FLOAT'
     wire(key,rand.inputs['ID'])
-    wire(inputs(x-240,y-230)['Semilla'],rand.inputs['Seed'])
+    wire(inputs(x-240,y-230)['Seed'],rand.inputs['Seed'])
     return next(s for s in rand.outputs if s.enabled)
 
 def compare(op,a,b,x,y):
@@ -385,7 +385,7 @@ for j,(asset,offsets,out,prob) in enumerate([
     placed = move(info(asset,-1550,y+280),[u,-out,0],-1110,y+280)
     include = compare('LESS_THAN',random_value(101+j,-1180,y),prob,-900,y)
     wire(either('GEOMETRY',include,None,placed,-420,y),garden.inputs[0])
-wire(either('GEOMETRY',inputs(-170,-2790)['Entorno'],None,garden.outputs[0],60,-2480),join.inputs[0])
+wire(either('GEOMETRY',inputs(-170,-2790)['Garden'],None,garden.outputs[0],60,-2480),join.inputs[0])
 
 # Keep the selected pair of leaves at each window. State zero is ordinary mesh.
 def attribute(name,x,y):
@@ -418,7 +418,7 @@ geo = move(delete.outputs[0],[0,choose('FLOAT',[-h[1]/2 for h in houses],250,-65
 scale = node('GeometryNodeTransform',1030,50)
 vec = node('ShaderNodeCombineXYZ',800,-470)
 settings = inputs(550,-420)
-for j,name in enumerate(['Ancho','Fondo','Altura']):
+for j,name in enumerate(['Width','Depth','Height']):
     wire(settings[name],vec.inputs[j])
 wire(vec.outputs[0],scale.inputs['Scale'])
 wire(geo,scale.inputs[0])
@@ -437,14 +437,14 @@ for n in group.nodes:
             s.hide = not s.is_linked
 
 for i in range(6):
-    obj = bpy.data.objects.new('Masía %02d'%(i+1),bpy.data.meshes.new('Base'))
+    obj = bpy.data.objects.new('Farmhouse %02d'%(i+1),bpy.data.meshes.new('Base'))
     scene.collection.objects.link(obj)
     obj.location = ((i%3-1)*16, (1-i//3)*22,0)
-    mod = obj.modifiers.new('Masía','NODES')
+    mod = obj.modifiers.new('Farmhouse','NODES')
     mod.node_group = group
-    for k,v in {'Modelo':i+1,'Semilla':76 if i==4 else 71+i,'Buganvilla':i in (2,4),'Chimenea':i in (1,5),
-                'Fachada':palette['plaster' if i==3 else 'wall'],
-                'Contraventanas':palette[['shutter','blue','red','blue','shutter','shutter'][i]]}.items():
+    for k,v in {'Model':i+1,'Seed':76 if i==4 else 71+i,'Bougainvillea':i in (2,4),'Chimney':i in (1,5),
+                'Facade':palette['plaster' if i==3 else 'wall'],
+                'Shutters':palette[['shutter','blue','red','blue','shutter','shutter'][i]]}.items():
         mod.properties.inputs[interface.items_tree[k].identifier]['value'] = v
     if i==4:
         bpy.context.view_layer.objects.active = obj
@@ -454,22 +454,22 @@ scene.render.engine = 'CYCLES'
 scene.cycles.samples = 8
 scene.render.resolution_x = 1800
 scene.render.resolution_y = 1080
-scene.world = bpy.data.worlds.new('Cielo')
+scene.world = bpy.data.worlds.new('Sky')
 scene.world.color = (.72,.72,.72)
-camera = bpy.data.objects.new('Vista',bpy.data.cameras.new('Vista'))
+camera = bpy.data.objects.new('View',bpy.data.cameras.new('View'))
 scene.collection.objects.link(camera)
 camera.location = (11,-60,54)
 camera.rotation_euler = (Vector((0,11,3))-camera.location).to_track_quat('-Z','Y').to_euler()
 camera.data.type = 'ORTHO'
 camera.data.ortho_scale = 54
 scene.camera = camera
-sun = bpy.data.objects.new('Sol',bpy.data.lights.new('Sol','SUN'))
+sun = bpy.data.objects.new('Sun',bpy.data.lights.new('Sun','SUN'))
 scene.collection.objects.link(sun)
 sun.rotation_euler = (.73,-.48,-.4)
 sun.data.energy = 3.6
 sun.data.angle = .14
 box(0,0,-.2,150,150,.2,'cream')
-floor = module('Suelo')
+floor = module('Ground')
 scene.collection.objects.link(floor)
 parts.objects.unlink(floor)
 bpy.context.view_layer.update()
@@ -488,5 +488,5 @@ for area in bpy.context.screen.areas:
     if area.type=='PROPERTIES':
         area.spaces.active.context = 'MODIFIER'
 bpy.context.preferences.filepaths.save_version = 0
-dest = Path('scenery/architecture/mediterranean/Masia.blend').resolve()
+dest = Path('scenery/architecture/mediterranean/Farmhouse.blend').resolve()
 bpy.ops.wm.save_as_mainfile(filepath=str(dest),compress=True)

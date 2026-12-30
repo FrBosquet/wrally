@@ -29,12 +29,12 @@ test('the painting survives packing and answers with the nearest value',()=>{
 test('the exported painting covers the whole valley, with the grounds of the Blender panel',()=>{
   assert.equal(painted.side,side)
   const names = [...readFileSync('scripts/blender/ground_tools.py','utf8').split('GROUNDS = {')[1].split('}')[0].matchAll(/'(.+)':/g)]
-  assert.deepEqual(names.map(m=>m[1]),['Automático','Hierba','Arena','Roca','Tierra','Pedregal'])
+  assert.deepEqual(names.map(m=>m[1]),['Automatic','Grass','Sand','Rock','Earth','Scree'])
   assert.equal(names.length,soils.length)
 })
 
 test('paint comes before the beach and the cliffs that the sea leaves',()=>{
-  const sea = {name:'Mar',x:-1000,z:0,angle:0,size:[800,2200],level:0}
+  const sea = {name:'Sea',x:-1000,z:0,angle:0,size:[800,2200],level:0}
   const beach = (x:number,z:number)=>z<0 ? .06*(x+600) : x<-600 ? -4 : 8*Math.min(1,(x+600)/6)
   const at = (soils?:ReturnType<typeof paint>)=>createLand(new Scene(),createNetwork(),undefined,undefined,beach,[sea],[],soils)
   const bare = at(), grown = at(paint('grass')), half = at(paint('scree',(_,z)=>z<0))

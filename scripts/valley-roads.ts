@@ -60,9 +60,9 @@ export function buildGraph(curves:RoadCurve[],previous:Definition,terrain:Height
   }
   let n = 1
   for(const group of groups) if(!names.has(group)) {
-    while(taken.has('cruce-'+n) || previous.nodes['cruce-'+n]) n++
-    names.set(group,'cruce-'+n)
-    taken.add('cruce-'+n)
+    while(taken.has('junction-'+n) || previous.nodes['junction-'+n]) n++
+    names.set(group,'junction-'+n)
+    taken.add('junction-'+n)
   }
   const order = [...Object.keys(previous.nodes),...[...taken].filter(name=>!previous.nodes[name])]
   for(const name of order) {
@@ -77,10 +77,10 @@ export function buildGraph(curves:RoadCurve[],previous:Definition,terrain:Height
     return heights.map((y,i)=>own[Math.round(i/3)*3] ? y : null)
   }
   const roads = sorted.map(({id,width,surface,points,heights,bridges,tunnels})=>{
-    if(!(width>=3 && width<=16)) throw Error(id+': el ancho debe estar entre 3 y 16 m')
+    if(!(width>=3 && width<=16)) throw Error(id+': the width must be between 3 and 16 m')
     const name = (side:End['side'])=>names.get(groups.find(g=>g.some(e=>e.id===id && e.side===side))!)!
     const from = name('from'), to = name('to')
-    if(from===to) throw Error(id+' empieza y acaba en el mismo cruce. Divídela en dos carreteras')
+    if(from===to) throw Error(id+' starts and ends at the same junction. Split it into two roads')
     const via = points.slice(1,-1).map(p=>[...p])
     // Carry each handle along when its end snaps to the junction.
     function carry(handle:Position,end:Position,node:Position) {
@@ -100,20 +100,20 @@ export function checkSpans({roads}:Definition,length:(id:string)=>number) {
     const metres = Math.round(length(id))
     let last = -Infinity
     for(const {from,to} of bridges) {
-      const name = id+': el puente en '+Math.round((from+to)/2)+' m'
-      if(!heights) throw Error(name+' necesita que la carretera tenga Altura propia y puntos por encima del terreno')
-      if(from<2*apron || to>metres-2*apron) throw Error(name+' debe quedar a más de '+2*apron+' m de los extremos. La carretera mide '+metres+' m')
-      if(to-from<16) throw Error(name+' debe medir al menos 16 m')
-      if(from<last+betweenBridges) throw Error(name+' está a menos de '+betweenBridges+' m del anterior. Sepáralos o júntalos en uno')
+      const name = id+': the bridge at '+Math.round((from+to)/2)+' m'
+      if(!heights) throw Error(name+' needs a road with Own Height and points above the terrain')
+      if(from<2*apron || to>metres-2*apron) throw Error(name+' must be more than '+2*apron+' m from the ends. The road is '+metres+' m long')
+      if(to-from<16) throw Error(name+' must be at least 16 m long')
+      if(from<last+betweenBridges) throw Error(name+' is less than '+betweenBridges+' m from the previous one. Move them apart or join them')
       last = to
     }
     for(const [i,{from,to}] of tunnels.entries()) {
-      const name = id+': el túnel en '+Math.round((from+to)/2)+' m'
-      if(!heights) throw Error(name+' necesita que la carretera tenga Altura propia y puntos por debajo del terreno')
-      if(from<2*apron || to>metres-2*apron) throw Error(name+' debe quedar a más de '+2*apron+' m de los extremos. La carretera mide '+metres+' m')
-      if(to-from<shortestTunnel) throw Error(name+' debe medir al menos '+shortestTunnel+' m')
+      const name = id+': the tunnel at '+Math.round((from+to)/2)+' m'
+      if(!heights) throw Error(name+' needs a road with Own Height and points below the terrain')
+      if(from<2*apron || to>metres-2*apron) throw Error(name+' must be more than '+2*apron+' m from the ends. The road is '+metres+' m long')
+      if(to-from<shortestTunnel) throw Error(name+' must be at least '+shortestTunnel+' m long')
       if([...bridges,...tunnels.slice(0,i)].some(o=>from<o.to+betweenBridges && o.from<to+betweenBridges))
-        throw Error(name+' está a menos de '+betweenBridges+' m de otro túnel o de un puente. Sepáralos')
+        throw Error(name+' is less than '+betweenBridges+' m from another tunnel or a bridge. Move them apart')
     }
   }
 }
@@ -123,15 +123,15 @@ export function checkTunnels(net:Network,terrain:Height = grade) {
   const works = createEarthworks(net,terrain)
   for(const tunnel of works.tunnels) {
     const {edge,a,b,half} = tunnel, {points} = edge, plan = planTunnel(tunnel,works,net)
-    const name = edge.id+': el túnel en '+place(points[Math.round((a+b)/2)])
+    const name = edge.id+': the tunnel at '+place(points[Math.round((a+b)/2)])
     for(let i=a+1;i<b;i++) {
       const turn = Math.abs(Math.sin(net.heading(edge.offset+i+1)-net.heading(edge.offset+i)))
-      if(turn*(half+1.5)>1) throw Error(name+' gira demasiado en '+place(points[i])+'. Suaviza la curva')
+      if(turn*(half+1.5)>1) throw Error(name+' bends too tightly at '+place(points[i])+'. Smooth the curve')
     }
     for(let s=a;s<=b;s+=.5) for(let d=-half;d<=half;d+=half/6) {
       const p = plan.place(s,d), short = plan.deck(s)+tunnel.clear(d)+cover-works.beside(p.x,p.z,true)
-      if(short>0) throw Error(name+' asoma por encima del terreno en '+place(p)+'. Faltan '+short.toFixed(1)
-        +' m de tierra. Baja la carretera, sube el relieve o acorta el túnel')
+      if(short>0) throw Error(name+' shows above the terrain at '+place(p)+'. It needs '+short.toFixed(1)
+        +' m more earth. Lower the road, raise the relief or shorten the tunnel')
     }
   }
 }
@@ -141,37 +141,37 @@ export function checkBridges(net:Network,terrain:Height = grade) {
   const works = createEarthworks(net,terrain)
   for(const bridge of works.bridges) {
     const {edge,a,b,half} = bridge, plan = planBridge(bridge,works,net)
-    const middle = edge.points[Math.round((a+b)/2)], name = edge.id+': el puente en '+place(middle)
-    if(plan.to-plan.from<=4) throw Error(name+' está demasiado cerca del suelo. Sube la carretera, alarga el puente o quítalo')
+    const middle = edge.points[Math.round((a+b)/2)], name = edge.id+': the bridge at '+place(middle)
+    if(plan.to-plan.from<=4) throw Error(name+' is too close to the ground. Raise the road, lengthen the bridge or remove it')
     for(const p of plan.below) {
       const room = p.edge.width/2+shoulder
       for(let s=a;s<=b;s+=.5) for(const d of [-half,0,half]) {
         const q = plan.place(s,d)
         if(Math.hypot(q.x-p.x,q.z-p.z)>room) continue
         const free = plan.deck(s)-plan.under(s)-plan.ground(s,d)
-        if(free<roadHeadroom) throw Error(name+': '+p.edge.id+' no cabe por debajo. '
-          +(free>0 ? 'Quedan '+free.toFixed(1)+' m libres y necesita '+roadHeadroom : 'Choca con un pilar o un estribo'))
+        if(free<roadHeadroom) throw Error(name+': '+p.edge.id+' does not fit below. '
+          +(free>0 ? 'It has '+free.toFixed(1)+' m of headroom and needs '+roadHeadroom : 'It hits a pier or an abutment'))
       }
     }
-    if(!plan.fits) throw Error(name+': no hay sitio para los pilares. Cambia su largo, su posición o el material')
+    if(!plan.fits) throw Error(name+': there is no room for the piers. Change its length, position or material')
   }
 }
 
 export function checkRoads(net:Network) {
   const {edges} = net
-  if(!edges.length) throw Error('No hay carreteras')
+  if(!edges.length) throw Error('There are no roads')
   for(const edge of edges) {
     const {id,points,width} = edge
-    if(edge.length<4*apron) throw Error(id+' es demasiado corta. Necesita al menos '+4*apron+' m')
+    if(edge.length<4*apron) throw Error(id+' is too short. It needs at least '+4*apron+' m')
     const out = points.find(p=>Math.max(Math.abs(p.x),Math.abs(p.z))+width/2>edgeOfMap)
-    if(out) throw Error(id+' se sale del valle en '+place(out))
+    if(out) throw Error(id+' leaves the valley at '+place(out))
     // Below this radius the inner kerb folds over itself.
     const radius = width/2+shoulder+1
     for(let i=1;i<points.length-1;i++) {
       const a = points[i-1], b = points[i], c = points[i+1]
       const turn = Math.atan2((b.x-a.x)*(c.z-b.z)-(b.z-a.z)*(c.x-b.x),(b.x-a.x)*(c.x-b.x)+(b.z-a.z)*(c.z-b.z))
       if(Math.abs(turn)*radius>Math.hypot(c.x-b.x,c.z-b.z))
-        throw Error(id+': curva demasiado cerrada en '+place(b)+'. El radio mínimo es '+radius+' m')
+        throw Error(id+': bend too tight at '+place(b)+'. The minimum radius is '+radius+' m')
     }
   }
   const level = (edge:Network['edges'][number],i:number)=>edge.bridges.some(p=>i>=p.a && i<=p.b) ? 1
@@ -186,8 +186,8 @@ export function checkRoads(net:Network) {
       if(a!==b && level(a,i)!==level(b,j)) continue
       const node = near(a,i), other = near(b,j)
       if(node && (node===b.from || node===b.to) || other && (other===a.from || other===a.to)) continue
-      if(a===b) throw Error(a.id+' se pisa a sí misma en '+place(p))
-      throw Error(a.id+' y '+b.id+' se pisan en '+place(p)+'. Sepáralas, pon un puente o un túnel, o corta ambas y une sus extremos en un cruce')
+      if(a===b) throw Error(a.id+' overlaps itself at '+place(p))
+      throw Error(a.id+' and '+b.id+' overlap at '+place(p)+'. Move them apart, add a bridge or a tunnel, or split both and join their ends at a junction')
     }
   }
   // A road that stops just short of another is a missed junction.
@@ -198,8 +198,8 @@ export function checkRoads(net:Network) {
       if(other===edge) continue
       const distance = Math.min(...other.points.map(p=>Math.hypot(p.x-end.x,p.z-end.z)))
       if(distance<(edge.width+other.width)/2+10)
-        throw Error(edge.id+' acaba a '+Math.round(distance)+' m de '+other.id+' sin unirse en '+place(end)
-          +'. Junta los extremos a menos de '+snap+' m o sepáralos más')
+        throw Error(edge.id+' ends '+Math.round(distance)+' m from '+other.id+' without joining it at '+place(end)
+          +'. Bring the ends within '+snap+' m or move them further apart')
     }
   }
   const reached = new Set([edges[0].from])
@@ -208,7 +208,7 @@ export function checkRoads(net:Network) {
     if(e.to===node) reached.add(e.from)
   }
   const apart = edges.filter(e=>!reached.has(e.from))
-  if(apart.length) throw Error('Sin conexión con '+edges[0].id+': '+apart.map(e=>e.id).join(', '))
+  if(apart.length) throw Error('Not connected to '+edges[0].id+': '+apart.map(e=>e.id).join(', '))
 }
 
 // Cuttings and embankments need room, and a car has to manage the ramps.
@@ -222,10 +222,10 @@ export function checkSlopes(net:Network, houses:readonly {name:string,x:number,z
       if(y===null || i%3) return
       const c = rise.controls[i], at = place({x:c.x,z:c.z})
       if(i===0 || i===rise.heights.length-1)
-        throw Error(id+': los extremos deben apoyarse en el terreno. Baja o sube el de '+at)
+        throw Error(id+': both ends must rest on the terrain. Lower or raise the one at '+at)
       const sample = points.reduce((best,p,k)=>Math.hypot(p.x-c.x,p.z-c.z)<Math.hypot(points[best].x-c.x,points[best].z-c.z) ? k : best,0)
       if(Math.min(sample,last-sample)<rampEnd)
-        throw Error(id+': el punto con altura en '+at+' debe estar a más de '+rampEnd+' m de los extremos')
+        throw Error(id+': the raised or lowered point at '+at+' must be more than '+rampEnd+' m from the ends')
     })
     const works = createEarthworks({...net,edges:[edge]},terrain)
     const road = works.along(edge), level = points.map(p=>road(p.x,p.z))
@@ -236,18 +236,18 @@ export function checkSlopes(net:Network, houses:readonly {name:string,x:number,z
       Math.abs((x-m.x)*m.dx+(z-m.z)*m.dz)<2 && Math.hypot(x-m.x,z-m.z)<m.wide+2)
     points.forEach((p,i)=>{
       const depth = Math.abs(level[i]-terrain(p.x,p.z)), most = over(i) ? highestBridge : deepest
-      if(depth>most && !under(i)) throw Error(id+' se separa '+Math.round(depth)+' m del terreno en '+place(p)+'. El máximo es '+most+' m'+(over(i) ? '' : ', salvo en un puente o un túnel'))
+      if(depth>most && !under(i)) throw Error(id+' is '+Math.round(depth)+' m from the terrain at '+place(p)+'. The maximum is '+most+' m'+(over(i) ? '' : ', except on a bridge or in a tunnel'))
       // Only the ramps that were drawn. The terrain has its own slopes.
       const a = Math.max(0,i-5), b = Math.min(last,i+5), slope = Math.abs(level[b]-level[a])/(b-a)
       if(depth>.3 && slope>steepest)
-        throw Error(id+': rampa del '+Math.round(slope*100)+' % en '+place(p)+'. El máximo es '+steepest*100+' %')
+        throw Error(id+': ramp of '+Math.round(slope*100)+'% at '+place(p)+'. The maximum is '+steepest*100+'%')
       // Where a road returns close to itself at another height, one slope would become a wall.
       const c = points[Math.max(0,i-1)], d = points[Math.min(last,i+1)], length = Math.hypot(d.x-c.x,d.z-c.z)
       const nx = (c.z-d.z)/length, nz = (d.x-c.x)/length
       for(let k=1;k<=60;k++) for(const side of [-1,1]) {
         const x = p.x+side*k*nx, z = p.z+side*k*nz
         if(!works.touches(x,z) || portal(x,z)) continue
-        if(Math.abs(works.height(x,z)-works.height(x-side*nx,z-side*nz))>2.5) throw Error(id+': los taludes no caben entre dos tramos en '+place({x,z}))
+        if(Math.abs(works.height(x,z)-works.height(x-side*nx,z-side*nz))>2.5) throw Error(id+': the slopes do not fit between two stretches at '+place({x,z}))
       }
     })
     // A few centimetres next to a shared junction do no harm.
@@ -257,19 +257,19 @@ export function checkSlopes(net:Network, houses:readonly {name:string,x:number,z
       other.points.forEach((p,i)=>{
         const yaw = net.heading(other.offset+i), dx = Math.cos(yaw)*other.width/2, dz = Math.sin(yaw)*other.width/2
         if([-1,0,1].some(side=>spoils(p.x+side*dx,p.z+side*dz)))
-          throw Error('Los taludes de '+id+' invaden '+other.id+' en '+place(p))
+          throw Error('The slopes of '+id+' reach '+other.id+' at '+place(p))
       })
     }
     for(const {name,x,z,radius} of houses) {
       if(!points.some(p=>Math.hypot(p.x-x,p.z-z)<radius+80)) continue
       for(let dx=-radius;dx<=radius;dx++) for(let dz=-radius;dz<=radius;dz++)
-        if(Math.hypot(dx,dz)<=radius && spoils(x+dx,z+dz)) throw Error('Los taludes de '+id+' invaden '+name)
+        if(Math.hypot(dx,dz)<=radius && spoils(x+dx,z+dz)) throw Error('The slopes of '+id+' reach '+name)
     }
     for(const yard of net.yards) {
       const reach = Math.hypot(...yard.size)/2
       for(let dx=-reach;dx<=reach;dx++) for(let dz=-reach;dz<=reach;dz++)
         if(yardDistance(yard,yard.x+dx,yard.z+dz)<=0 && spoils(yard.x+dx,yard.z+dz))
-          throw Error('Los taludes de '+id+' invaden el Aparcamiento '+yard.building)
+          throw Error('The slopes of '+id+' reach Yard '+yard.building)
     }
   }
 }
@@ -282,8 +282,8 @@ export function checkClimbs(net:Network,terrain:Height = grade) {
     const {id,points} = edge, road = works.along(edge), level = points.map(p=>road(p.x,p.z))
     for(let i=0;i+10<points.length;i++) {
       const slope = Math.abs(level[i+10]-level[i])/10
-      if(slope>steepestGround) throw Error(id+': el relieve sube un '+Math.round(slope*100)+' % en '+place(points[i+5])
-        +'. El máximo es '+steepestGround*100+' %. Suavízalo, mueve la carretera o dale altura propia')
+      if(slope>steepestGround) throw Error(id+': the relief climbs '+Math.round(slope*100)+'% at '+place(points[i+5])
+        +'. The maximum is '+steepestGround*100+'%. Smooth it, move the road or give it its own height')
     }
   }
 }
@@ -291,17 +291,17 @@ export function checkClimbs(net:Network,terrain:Height = grade) {
 // A car has to reach each yard, and every building with something to do needs one.
 export function checkYards({yards,edges}:Network, houses:readonly {name:string,x:number,z:number}[], needed:readonly string[]) {
   for(const yard of yards) {
-    const {building,size} = yard, name = 'Aparcamiento '+building
+    const {building,size} = yard, name = 'Yard '+building
     const house = houses.find(h=>h.name===building)
-    if(!house) throw Error(name+': no hay ningún edificio '+building)
-    if(yards.filter(other=>other.building===building).length>1) throw Error(name+' está repetido')
-    if(Math.min(...size)<6) throw Error(name+' debe medir al menos 6 m de ancho y de fondo')
-    if(yardDistance(yard,house.x,house.z)<1) throw Error(name+' queda debajo del edificio')
+    if(!house) throw Error(name+': there is no building '+building)
+    if(yards.filter(other=>other.building===building).length>1) throw Error(name+' is repeated')
+    if(Math.min(...size)<6) throw Error(name+' must be at least 6 m wide and deep')
+    if(yardDistance(yard,house.x,house.z)<1) throw Error(name+' lies under its building')
     if(!edges.some(e=>e.points.some(p=>yardDistance(yard,p.x,p.z)<e.width/2-.5)))
-      throw Error(name+' no toca ninguna carretera')
+      throw Error(name+' does not touch any road')
   }
   for(const building of needed) if(!yards.some(y=>y.building===building))
-    throw Error('Falta el rectángulo "Aparcamiento '+building+'" en Aparcamientos')
+    throw Error('The rectangle "Yard '+building+'" is missing from Yards')
 }
 
 // La Cantera drives fixed roads in their drawn direction.
@@ -314,16 +314,16 @@ export function checkWater(net:Network, lakes:readonly Lake[],
   for(const lake of lakes) {
     const {name,level,angle} = lake, [width,length] = lake.size, c = Math.cos(angle), s = Math.sin(angle)
     const at = (u:number,v:number)=>({x:lake.x+u*c+v*s,z:lake.z-u*s+v*c})
-    if(Math.min(width,length)<6) throw Error(name+' debe medir al menos 6 m de ancho y de largo')
+    if(Math.min(width,length)<6) throw Error(name+' must be at least 6 m wide and long')
     // The sea goes on past the map, so far that the haze hides its end.
     const sea = isSea(lake), outside = (p:{x:number,z:number})=>Math.max(Math.abs(p.x),Math.abs(p.z))
     if(!sea && [[1,1],[1,-1],[-1,1],[-1,-1]].some(([i,j])=>{
       const p = at(i*width/2,j*length/2)
       return outside(p)>edgeOfMap
-    })) throw Error(name+' se sale del valle')
+    })) throw Error(name+' leaves the valley')
     if(sea) for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]]) {
       const p = at(i*width/2,j*length/2)
-      if(outside(p)>edgeOfMap && outside(p)<horizon) throw Error(name+' se sale del valle. Un lago debe caber entero, y el mar salir al menos '+(horizon-mapSize)+' m para que no se vea dónde acaba')
+      if(outside(p)>edgeOfMap && outside(p)<horizon) throw Error(name+' leaves the valley. A lake must fit inside, and the sea must go on for at least '+(horizon-mapSize)+' m so that its end stays out of sight')
     }
     const across = Math.ceil(width/2), down = Math.ceil(length/2)
     let flooded = false
@@ -331,29 +331,29 @@ export function checkWater(net:Network, lakes:readonly Lake[],
       const p = at((i/across-.5)*width,(j/down-.5)*length)
       if(outside(p)>mapSize || works.height(p.x,p.z)>=level) continue
       flooded = true
-      if((!i || !j || i===across || j===down) && !open(p.x,p.z)) throw Error('El agua de '+name+' llega al borde de su rectángulo en '+place(p)
-        +'. Agrándalo o baja el nivel')
+      if((!i || !j || i===across || j===down) && !open(p.x,p.z)) throw Error('The water of '+name+' reaches the edge of its rectangle at '+place(p)
+        +'. Enlarge it or lower the level')
     }
-    if(!flooded) throw Error(name+' queda seco. Sube el nivel o excava el terreno')
+    if(!flooded) throw Error(name+' stays dry. Raise the level or dig the terrain')
     for(const edge of net.edges) {
       const p = edge.points.find((p,i)=>covers(lake,p.x,p.z,edge.width/2) && !edge.bridges.some(b=>i>=b.a && i<=b.b)
         && [-1,0,1].some(side=>{
           const heading = net.heading(edge.offset+i), d = side*(edge.width/2+shoulder)
           return works.height(p.x+d*Math.cos(heading),p.z+d*Math.sin(heading))<level+damp
         }))
-      if(p) throw Error(name+' inunda '+edge.id+' en '+place(p)+'. Baja el nivel o sube la carretera')
+      if(p) throw Error(name+' floods '+edge.id+' at '+place(p)+'. Lower the level or raise the road')
     }
     for(const house of houses) {
       if(!covers(lake,house.x,house.z,house.radius)) continue
       for(let k=0;k<16;k++) {
         const x = house.x+house.radius*Math.cos(k*Math.PI/8), z = house.z+house.radius*Math.sin(k*Math.PI/8)
-        if(covers(lake,x,z) && works.height(x,z)<level+damp) throw Error(name+' inunda '+house.name)
+        if(covers(lake,x,z) && works.height(x,z)<level+damp) throw Error(name+' floods '+house.name)
       }
     }
     for(const yard of net.yards) if(yardDistance(yard,lake.x,lake.z)<Math.hypot(width,length)) {
       for(let j=0;j<=down;j++) for(let i=0;i<=across;i++) {
         const p = at((i/across-.5)*width,(j/down-.5)*length)
-        if(yardDistance(yard,p.x,p.z)<0 && works.height(p.x,p.z)<level+damp) throw Error(name+' inunda el Aparcamiento '+yard.building)
+        if(yardDistance(yard,p.x,p.z)<0 && works.height(p.x,p.z)<level+damp) throw Error(name+' floods Yard '+yard.building)
       }
     }
   }
@@ -367,28 +367,28 @@ export function checkRivers(net:Network, drawn:readonly River[], lakes:readonly 
   houses:readonly {name:string,x:number,z:number,radius:number}[], relief:Height = grade) {
   const rivers = createRivers(drawn,relief,net,lakes), works = createEarthworks(net,rivers.height)
   for(const {river:{name,depth},samples} of rivers.courses) {
-    if(!(depth>=.1 && depth<=2)) throw Error(name+': el Fondo debe estar entre 0,1 y 2 m')
+    if(!(depth>=.1 && depth<=2)) throw Error(name+': the Depth must be between 0.1 and 2 m')
     samples.forEach((p,i)=>{
       const at = place(p)
-      if(p.half*2<narrowest || p.half*2>widest) throw Error(name+' mide '+(2*p.half).toFixed(1)+' m de ancho en '+at+'. Debe estar entre '+narrowest+' y '+widest)
-      if(Math.max(Math.abs(p.x),Math.abs(p.z))+p.half>edgeOfMap) throw Error(name+' se sale del valle en '+at)
+      if(p.half*2<narrowest || p.half*2>widest) throw Error(name+' is '+(2*p.half).toFixed(1)+' m wide at '+at+'. It must be between '+narrowest+' and '+widest)
+      if(Math.max(Math.abs(p.x),Math.abs(p.z))+p.half>edgeOfMap) throw Error(name+' leaves the valley at '+at)
       const a = samples[Math.max(0,i-5)], b = samples[Math.min(samples.length-1,i+5)]
-      if(b.drawn>a.drawn+.1) throw Error(name+' sube en '+at+'. El agua solo puede bajar desde el primer punto de la curva hasta el último')
-      if((a.level-b.level)/10>steepestRiver) throw Error(name+' cae demasiado deprisa en '+at+'. El máximo es '+100*steepestRiver+' %')
+      if(b.drawn>a.drawn+.1) throw Error(name+' climbs at '+at+'. The water can only go down from the first point of the curve to the last')
+      if((a.level-b.level)/10>steepestRiver) throw Error(name+' falls too steeply at '+at+'. The maximum is '+100*steepestRiver+'%')
       const turn = Math.abs(Math.atan2(a.dx*b.dz-a.dz*b.dx,a.dx*b.dx+a.dz*b.dz))
-      if(turn*(p.half+2)>10) throw Error(name+': curva demasiado cerrada en '+at)
+      if(turn*(p.half+2)>10) throw Error(name+': bend too tight at '+at)
       const lake = lakes.find(l=>covers(l,p.x,p.z))
-      if(lake && Math.abs(p.level-lake.level)>.03) throw Error(name+' llega a '+lake.name+' por debajo de su nivel. Súbelo a Z '+lake.level+' o más antes de '+at)
+      if(lake && Math.abs(p.level-lake.level)>.03) throw Error(name+' reaches '+lake.name+' below its level. Raise it to Z '+lake.level+' or more before '+at)
       for(let j=i+60;j<samples.length;j++) {
         const q = samples[j]
-        if(Math.hypot(p.x-q.x,p.z-q.z)<p.half+q.half+4) throw Error(name+' se pisa a sí mismo en '+at)
+        if(Math.hypot(p.x-q.x,p.z-q.z)<p.half+q.half+4) throw Error(name+' overlaps itself at '+at)
       }
-      if(!lake && works.height(p.x,p.z)>p.level-.05) throw Error('Un terraplén corta '+name+' en '+at+'. Alarga el puente o baja la carretera')
+      if(!lake && works.height(p.x,p.z)>p.level-.05) throw Error('An embankment cuts off '+name+' at '+at+'. Lengthen the bridge or lower the road')
     })
   }
   for(const {edge,a,b} of works.tunnels) {
     const wet = edge.points.slice(a,b+1).find(p=>rivers.at(p.x,p.z,edge.width/2))
-    if(wet) throw Error('Un río pasa por encima del túnel de '+edge.id+' en '+place(wet)+'. Aparta uno del otro')
+    if(wet) throw Error('A river runs over the tunnel of '+edge.id+' at '+place(wet)+'. Move them apart')
   }
   for(const edge of net.edges) {
     // A ford crosses the river. It does not follow it.
@@ -396,7 +396,7 @@ export function checkRivers(net:Network, drawn:readonly River[], lakes:readonly 
     edge.points.forEach((p,i)=>{
       const near = !edge.bridges.some(b=>i>=b.a && i<=b.b) && rivers.at(p.x,p.z,0)
       wet = near ? wet+1 : 0
-      if(near && wet>5*near.half) throw Error('El río corre a lo largo de '+edge.id+' en '+place(p)+'. Aparta uno del otro o crúzalos de frente')
+      if(near && wet>5*near.half) throw Error('The river runs along '+edge.id+' at '+place(p)+'. Move them apart or cross them head on')
     })
   }
   for(const edge of net.edges) edge.points.forEach((p,i)=>{
@@ -406,7 +406,7 @@ export function checkRivers(net:Network, drawn:readonly River[], lakes:readonly 
       const d = side*edge.width/2, x = p.x+d*Math.cos(heading), z = p.z+d*Math.sin(heading)
       const near = rivers.at(x,z,1.5)
       if(near && near.level-works.height(x,z)>fordDepth+.1)
-        throw Error('El río inunda '+edge.id+' en '+place(p)+'. Aparta uno del otro, crúzalos de frente o pon un puente')
+        throw Error('The river floods '+edge.id+' at '+place(p)+'. Move them apart, cross them head on or add a bridge')
     }
   })
   for(const bridge of works.bridges) {
@@ -419,25 +419,25 @@ export function checkRivers(net:Network, drawn:readonly River[], lakes:readonly 
       free = plan.under(s)-near.level
       over = q
     }
-    if(over && free<overWater) throw Error(bridge.edge.id+': el puente en '+place(over)+' queda a '+free.toFixed(1)+' m del agua y necesita '+overWater+'. Sube la carretera')
+    if(over && free<overWater) throw Error(bridge.edge.id+': the bridge at '+place(over)+' is '+free.toFixed(1)+' m above the water and needs '+overWater+'. Raise the road')
   }
   const dug = (x:number,z:number)=>Math.abs(rivers.height(x,z)-relief(x,z))>.3
   for(const {name,x,z,radius} of houses) for(let dx=-radius;dx<=radius;dx++) for(let dz=-radius;dz<=radius;dz++)
-    if(Math.hypot(dx,dz)<=radius && dug(x+dx,z+dz)) throw Error('Un río invade '+name)
+    if(Math.hypot(dx,dz)<=radius && dug(x+dx,z+dz)) throw Error('A river reaches '+name)
   for(const yard of net.yards) {
     const reach = Math.hypot(...yard.size)/2
     for(let dx=-reach;dx<=reach;dx++) for(let dz=-reach;dz<=reach;dz++)
-      if(yardDistance(yard,yard.x+dx,yard.z+dz)<=0 && dug(yard.x+dx,yard.z+dz)) throw Error('Un río invade el Aparcamiento '+yard.building)
+      if(yardDistance(yard,yard.x+dx,yard.z+dz)<=0 && dug(yard.x+dx,yard.z+dz)) throw Error('A river reaches Yard '+yard.building)
   }
 }
 
 export function checkStage(net:Network) {
-  for(const id of ['alameda','puerto','ladera','mina']) {
+  for(const id of ['avenue','pass','hillside','mine']) {
     const edge = net.edges.find(e=>e.id===id)
-    if(!edge) throw Error('La Cantera necesita la carretera '+id)
-    if(edge.length<120) throw Error('La Cantera necesita al menos 120 m en '+id)
+    if(!edge) throw Error('La Cantera needs the road '+id)
+    if(edge.length<120) throw Error('La Cantera needs at least 120 m on '+id)
   }
-  if(net.edges[0].id!=='alameda') throw Error('La salida está en alameda, que debe ser la primera carretera')
+  if(net.edges[0].id!=='avenue') throw Error('The car starts on avenue, which must be the first road')
   try { valleyStage(net) }
-  catch { throw Error('La Cantera necesita alameda → puerto → ladera → mina unidas en ese sentido') }
+  catch { throw Error('La Cantera needs avenue → pass → hillside → mine joined in that direction') }
 }
