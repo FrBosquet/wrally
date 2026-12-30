@@ -1,6 +1,6 @@
 # How the Predator was measured
 
-The two concept images (`../render_front.png`, `../render_rear.png`) were measured directly. No other renders were made.
+The two concept images (`../render_front_ns.png`, `../render_rear_ns.png`) were measured directly. The pink studio views are for presentation only.
 
 - `cam.py` solves both cameras from the rims and the points in `../trace.json`, with a free radius for the front rims. The width is loose: 2.00 to 2.30 m fit almost equally well. Fran fixed 2.00 m.
 - `tri.py`, `tri2.py` find curves seen twice, in both images or on both sides of one. `even.py` fits curves that cross the centre, `surf.py` a surface through them.

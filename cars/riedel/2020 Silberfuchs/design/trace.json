@@ -1,7 +1,7 @@
 {
  "images": {
-  "front": "render_front.png",
-  "rear": "render_rear.png"
+  "front": "render_front_ns.png",
+  "rear": "render_rear_ns.png"
  },
  "tyre_diameter": 680,
  "tyre_ratio": 1.23,
