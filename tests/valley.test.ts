@@ -50,7 +50,7 @@ test('moving east preloads ahead, retains near the threshold and releases GPU re
   assert.ok(!land.active.has(key(0,0)))
   assert.equal(group.parent,null)
   land.update(position(0))
-  assert.equal(scene.children.length,9)
+  assert.equal(scene.children.filter(o=>/^Valley -?\d/.test(o.name)).length,9)
   assert.deepEqual(land.active.get(key(0,0))!.objects,home.objects)
 })
 

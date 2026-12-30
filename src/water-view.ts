@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { speck } from './surfaces.ts'
-import { noise, sink } from './valley-ground.ts'
+import { sink } from './valley-ground.ts'
+import { noise } from './ground-paint.ts'
 import { covers, damp, inland, isSea, sheer, strand, type Lake } from './water.ts'
 import { breakers, earshot, period, ragged } from './breakers.ts'
 import { seaSheet } from './sea-sheet.ts'

@@ -101,7 +101,9 @@ function sizeSprays(source:string){
     #endif`)
 }
 
-export function pineTrial(assets:Foliage){
+// The pines of the valley: the trunk of each GLB variant with a crown of sprays. The
+// same silhouette holds all the way to the haze.
+export function pineSprays(assets:Foliage){
   const spray=assets.bark.clone()
   spray.alphaMap=pineSpray()
   spray.onBeforeCompile=(shader,renderer)=>{
@@ -129,26 +131,17 @@ export function pineTrial(assets:Foliage){
   }
   const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
   depth.onBeforeCompile=shader=>{shader.vertexShader=sizeSprays(shader.vertexShader)}
-  const styles=assets.pines.map((geo,n)=>{
+  const geometries=assets.pines.map((geo,n)=>{
     const flag=geo.getAttribute('woodUV')
-    const core=geo.clone(), points=core.getAttribute('position')
-    const bounds=crowns[n]
-    for(let i=0;i<flag.count;i++){
-      if(flag.getZ(i)>.5) continue
-      const center=(axis:'x'|'y'|'z')=>(bounds[axis][0]+bounds[axis][1])/2
-      points.setXYZ(i,.82*points.getX(i)+.18*center('x'),.53*points.getY(i)+.47*center('y')+.32,.82*points.getZ(i)+.18*center('z'))
-    }
-
     const foliage=cards(geo,n)
     const leaves=foliage.getAttribute('position').count
     const base=flag.count
     const trunk=Array.from({length:base},(_,i)=>i).filter(i=>flag.getZ(i)>.5)
-    const crown=Array.from({length:base},(_,i)=>i).filter(i=>flag.getZ(i)<.5)
     const planes:number[]=[]
     for(let i=base;i<base+leaves;i+=4) planes.push(i,i+1,i+2,i+2,i+3,i)
     const combined=new T.BufferGeometry()
     for(const key of ['position','color','normal','uv','woodUV']){
-      const source=core.getAttribute(key)
+      const source=geo.getAttribute(key)
       const size=source.itemSize
       const values=new Float32Array((base+leaves)*size)
       if(key==='woodUV'){
@@ -172,43 +165,8 @@ export function pineTrial(assets:Foliage){
     combined.getAttribute('uv').array.fill(.5/128)
     mask.set(foliage.getAttribute('uv1').array,base*2)
     combined.setAttribute('uv1',new T.BufferAttribute(mask,2))
-    function style(hybrid:boolean){
-      const g=new T.BufferGeometry()
-      for(const [key,attr] of Object.entries(combined.attributes)) g.setAttribute(key,attr)
-      g.setIndex([...trunk,...planes,...(hybrid?crown:[])])
-      return g
-    }
-    return [geo,style(false),style(true)]
+    combined.setIndex([...trunk,...planes])
+    return combined
   })
-  const names=['Original','Branches','Hybrid']
-  const params=new URLSearchParams(location.search)
-  let current=({original:0,branches:1,hybrid:2} as Record<string,number>)[params.get('pines')??'branches']??1
-  let dirty=true
-  const button=document.createElement('button')
-  button.style.cssText='position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:5;background:#18191ada;color:white;border:0;border-left:4px solid #ff4624;padding:7px 12px;font:bold 13px Arial;cursor:pointer'
-  function label(){button.textContent='P · Pines · '+names[current]}
-  button.onclick=()=>{
-    current=(current+1)%3
-    dirty=true
-    label()
-    button.blur()
-  }
-  window.addEventListener('keydown',e=>{
-    if(e.code==='KeyP'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!document.querySelector('dialog[open]')) button.click()
-  })
-  label()
-  document.body.append(button)
-  return {
-    refresh(){const changed=dirty;dirty=false;return changed},
-    // Keep the selected silhouette all the way to the fog. The old two-lobe
-    // proxy has neither the same canopy outline nor the same trunk.
-    apply(mesh:T.InstancedMesh,n:number){
-      const next=styles[n][current]
-      if(mesh.geometry===next) return
-      mesh.geometry=next
-      mesh.material=current!==0?spray:assets.bark
-      mesh.customDepthMaterial=current!==0?depth:undefined
-      mesh.boundingSphere=null
-    }
-  }
+  return {geometries,material:spray,depth}
 }

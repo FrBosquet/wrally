@@ -1,10 +1,11 @@
 import { foliageAssets, loadPines } from './foliage.ts'
 import { needleEffects } from './needle-effects.ts'
 import { valleySun } from './valley-sun.ts'
+import { valleySky } from './valley-sky.ts'
 import { valleyStage } from './valley-stage.ts'
 import { stageView } from './stage-view.ts'
 import { createNetwork } from './road-network.ts'
-import { speckledTexture } from './surfaces.ts'
+import { paints } from './road-mesh.ts'
 import { lip } from './earthworks.ts'
 import type { Lake } from './water.ts'
 import type { River } from './river.ts'
@@ -63,9 +64,8 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets(),
   })
   land.update(simulation.start())
   const map = network && typeof document!=='undefined' ? valleyMap(network,land.active) : undefined
-  scene.background = new T.Color(0xffe6bf)
-  scene.fog = new T.Fog(0xffe6bf,100,315)
   const sun = valleySun(scene)
+  valleySky(scene,sun.direction)
   sun.follow(simulation.start())
 
   // Mark the physical stop at the edge of the playable terrain.
@@ -103,7 +103,7 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets(),
   const start = simulation.start()
   return {
     simulation, probe:new T.Vector3(start.x,start.y+1.5,start.z), coastRecords:false,
-    stage,focus:assets.focus,roof:land.bridges.roof,bore:land.tunnels.bore,depth:land.tunnels.depth,breakers:land.breakers,setTuftDensity:land.forest.setTuftDensity,
+    stage,focus:assets.focus,roof:land.bridges.roof,bore:land.tunnels.bore,depth:land.tunnels.depth,breakers:land.breakers,setTuftDensity:land.field.setDensity,
     place:stage && (car=>placeAt(car,stage,network)),
     point(ray) {
       const standing = buildings.flatMap(b=>b.mesh?.parent?.parent===scene ? b.mesh : [])
@@ -111,7 +111,7 @@ export function mount(scene:T.Scene,freeRoam=true,assets=foliageAssets(),
       outline.show(mesh && inviting.has(mesh.name) ? mesh : undefined)
     },
     note(text) { note = text },
-    setLongShadows:sun.setLongShadows,refreshShadows:()=>sun.refresh() || !!land.forest.refreshPines?.(),
+    setLongShadows:sun.setLongShadows,refreshShadows:()=>sun.refresh(),
     reset() {
       stage?.reset()
       needles.reset()
@@ -149,10 +149,10 @@ function lapCourse(scene:T.Scene,grade:(x:number,z:number)=>number) {
     const x = c.x+side*Math.cos(yaw), z = c.z+side*Math.sin(yaw)
     return new T.Vector3(x,grade(x,z)+lift,z)
   }
-  function strip(a:number,b:number,lift:number,color:number) {
-    const vertices:number[] = [], indices:number[] = [], uv:number[] = []
+  function strip(a:number,b:number,lift:number,material:T.Material) {
+    const vertices:number[] = [], indices:number[] = [], lanes:number[] = [], driven = material===edging ? 0 : 1
     for(let i=0;i<=road.length;i++) {
-      uv.push(0,i/10,1,i/10)
+      lanes.push(a,i,halfWidth,driven,b,i,halfWidth,driven)
       vertices.push(...point(i,a,lift).toArray(),...point(i,b,lift).toArray())
       if(i===road.length) break
       const n = 2*i, m = n+2
@@ -160,23 +160,22 @@ function lapCourse(scene:T.Scene,grade:(x:number,z:number)=>number) {
     }
     const geo = new T.BufferGeometry()
     geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    geo.setAttribute('lane',new T.Float32BufferAttribute(lanes,4))
     geo.setIndex(indices)
     geo.computeVertexNormals()
-    const mesh = new T.Mesh(geo,new T.MeshLambertMaterial({color}))
+    const mesh = new T.Mesh(geo,material)
     mesh.receiveShadow = true
     course.add(mesh)
     return mesh
   }
-  const edging = speckledTexture('asphalt',shoulder,10)
+  const edging = paints.shoulder()
   for(const side of [-1,1]) {
     const a = side*halfWidth, b = side*(halfWidth+shoulder)
-    strip(Math.min(a,b),Math.max(a,b),-.015,0xd0ad7e).material.map = edging
+    strip(Math.min(a,b),Math.max(a,b),-.015,edging)
   }
-  const track = strip(-halfWidth,halfWidth,0,0xbe8957)
-  const dirt = speckledTexture('earth',2*halfWidth,10), asphalt = speckledTexture('asphalt',2*halfWidth,10)
-  track.material.map = dirt
-  const paint = [-1,1].map(side=>strip(side*3.7-.06,side*3.7+.06,.012,0xfff2ce))
+  const dirt = paints.gravel(), asphalt = paints.asphalt(), white = paints.markings()
+  const track = strip(-halfWidth,halfWidth,0,dirt)
+  const paint = [-1,1].map(side=>strip(side*3.7-.06,side*3.7+.06,.012,white))
 
   // Alternating boards make the bends readable on the otherwise bare test track.
   const count = Math.floor(road.length/12)
@@ -203,8 +202,7 @@ function lapCourse(scene:T.Scene,grade:(x:number,z:number)=>number) {
   return {
     group:course,
     showAsphalt(paved:boolean) {
-      track.material.map = paved ? asphalt : dirt
-      track.material.color.setHex(paved ? 0x55545a : 0xbe8957)
+      track.material = paved ? asphalt : dirt
       for(const stripe of paint) stripe.visible = paved
     }
   }

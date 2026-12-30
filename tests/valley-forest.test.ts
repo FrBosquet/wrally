@@ -20,55 +20,42 @@ const assets = foliageAssets(glb.scene)
 const tile = {x:0,z:0,i:0,j:0,id:key(0,0)}
 const position = (x:number,z=0)=>({x,z,vx:0,vz:0})
 
-test('the three GLB variants switch detail without shifting the trunk or flickering at the threshold',()=>{
+test('the pines of the three GLB trunks stand on their obstacles and drop out in the fog',()=>{
   const forest = valleyForest(assets,grade,size)
   const group = new Group()
   const trees = Array.from({length:24},(_,i)=>({x:1+i,z:12,dx:0,dz:0,length:0,radius:.35}))
   const grove = forest.plant(group,tile,trees)
-  const models = new Set<number>()
+  const shapes = new Set<unknown>()
   for(const id of grove.ids) {
     const tree = forest.tree(id)!
-    models.add(tree.variant)
     const p = pinePoint(tree,trunk.x,0,trunk.z)
     assert.ok(Math.hypot(p.x-tree.obstacle.x,p.z-tree.obstacle.z)<1e-6)
     const {mesh} = tree.instance!
-    assert.ok(mesh.castShadow && mesh.receiveShadow)
-    assert.equal(mesh.geometry,assets.pines[tree.variant])
-    assert.ok(mesh.geometry.hasAttribute('woodUV'))
+    shapes.add(mesh.geometry)
+    // The shadow needs the leaves cut out too.
+    assert.ok(mesh.castShadow && mesh.receiveShadow && mesh.customDepthMaterial)
+    assert.ok(mesh.geometry.getAttribute('position').count>assets.pines[tree.variant].getAttribute('position').count/2)
   }
-  assert.equal(models.size,3)
-  const at = (distance:number)=>grove.update({x:37.5+distance,z:37.5})
-  const tree = forest.tree(grove.ids[0])!, {mesh} = tree.instance!
-  const original = mesh.geometry
-  at(170)
-  assert.ok(mesh.geometry.getAttribute('position').count<original.getAttribute('position').count/5)
-  at(150)
-  assert.equal(mesh.geometry,assets.distant[tree.variant])
-  at(140)
-  assert.equal(mesh.geometry,original)
-  at(150)
-  assert.equal(mesh.geometry,original)
-  at(410)
+  assert.equal(shapes.size,3)
+  const {mesh} = forest.tree(grove.ids[0])!.instance!
+  grove.update({x:37.5+170,z:37.5})
+  assert.equal(mesh.visible,true)
+  grove.update({x:37.5+410,z:37.5})
   assert.equal(mesh.visible,false)
   grove.remove()
-  assert.equal(forest.tree(tree.id),undefined)
+  assert.equal(forest.tree(grove.ids[0]),undefined)
 })
 
-test('new chunks inherit the grass budget and roadside plants stay off the road',()=>{
+test('the scrub beside the roads stays off them',()=>{
   const net = createNetwork(), scene = new Scene(), land = createLand(scene,net,assets)
-  land.forest.setTuftDensity(.5)
   land.update(position(46,25))
   land.update(position(418,25))
-  let grass = 0, scrub = 0
+  let scrub = 0
   const pose = new Matrix4()
   scene.traverse(o=>{
-    if(!(o instanceof InstancedMesh) || !['Valley grass','Valley scrub'].includes(o.name)) return
-    const tuft = o.name==='Valley grass'
-    if(tuft) {
-      grass += o.count
-      assert.equal(o.count,Math.round(o.instanceMatrix.count/2))
-    } else scrub += o.count
-    for(let i=0;i<o.instanceMatrix.count;i++) {
+    if(!(o instanceof InstancedMesh) || o.name!=='Valley scrub') return
+    scrub += o.count
+    for(let i=0;i<o.count;i++) {
       o.getMatrixAt(i,pose)
       const m = pose.elements
       // Over a tunnel they stand on the hill, above its vault.
@@ -76,10 +63,7 @@ test('new chunks inherit the grass budget and roadside plants stay off the road'
       assert.ok(over || net.at(m[12],m[14]).clearance>.5)
     }
   })
-  assert.ok(grass>0 && scrub>0)
-  land.forest.setTuftDensity(1)
-  const mesh = scene.getObjectByName('Valley grass') as InstancedMesh
-  assert.equal(mesh.count,mesh.instanceMatrix.count)
+  assert.ok(scrub>0)
 })
 
 test('a Valley collision shakes the right GLB instance, emits debris and releases the tree on unload',()=>{

@@ -38,14 +38,19 @@ export function farmPath({x,z,angle,seed,width,barn}:Entrance,network:Network) {
     const {u,v}=local(px,pz)
     return [(u-left)/(w*speck),(v+1)/(h*speck)]
   }
+  // Metres from the middle of the track.
+  function away(u:number,v:number) {
+    const t=T.MathUtils.clamp(v/end.v,0,1)
+    const centre=end.u*t*t*(2-t)+bend*Math.sin(t*Math.PI)
+    return turn ? Math.abs(Math.hypot(Math.max(0,end.v-turn*u),v)-end.v) : Math.abs(u-centre)
+  }
   function texture() {
     const bytes=new Uint8Array(w*h*4)
     for(let j=1;j<h-1;j++) {
-      const v=(j+.5)*speck-1, t=T.MathUtils.clamp(v/end.v,0,1)
-      const centre=end.u*t*t*(2-t)+bend*Math.sin(t*Math.PI)
+      const v=(j+.5)*speck-1
       for(let i=1;i<w-1;i++) {
         const u=(i+.5)*speck+left
-        const off=turn ? Math.abs(Math.hypot(Math.max(0,end.v-turn*u),v)-end.v) : Math.abs(u-centre)
+        const off=away(u,v)
         if(off>2.1 && v>4) continue
         const dot=hash(i+j*w,seed), patch=hash((i>>3)+(j>>3)*w,seed)
         const yard=1-Math.hypot(u/(width-.9),(v-1)/2.05)
@@ -75,7 +80,7 @@ export function farmPath({x,z,angle,seed,width,barn}:Entrance,network:Network) {
   }
   // Copy only overlapping terrain triangles. Sharing their exact elevations
   // avoids a floating quad on slopes and also works across tile boundaries.
-  return function paint(group:T.Group,grounds:T.Mesh[]) {
+  function paint(group:T.Group,grounds:T.Mesh[]) {
     const positions:number[]=[], coords:number[]=[]
     for(const ground of grounds) {
       const geo=ground.geometry, index=geo.getIndex()!, p=geo.getAttribute('position')
@@ -109,4 +114,11 @@ export function farmPath({x,z,angle,seed,width,barn}:Entrance,network:Network) {
     group.add(mesh)
     return ()=>{geometry.dispose();map.dispose();material.dispose()}
   }
+  // Metres of grass between a point and the track or the ground in front of the door.
+  return Object.assign(paint,{room(px:number,pz:number){
+    const {u,v}=local(px,pz)
+    if(v<-1 || v>end.v+(turn ? 5 : 2) || u<left || u>right) return 9
+    const ahead=turn ? (u-end.u)*turn : v-end.v
+    return Math.min(Math.max(away(u,v)-1.25,ahead),Math.hypot(u/(width-.9),(v-1)/2.05)*2-2)
+  }})
 }

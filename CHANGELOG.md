@@ -1,4 +1,5 @@
-- 2026-12-30 Fan the river out into the sea so that no waves cross its mouth
+- 2026-12-30 Paint the valley grounds, roads and boulders in shaders, grow grass over the open ground, give the valley a blue sky and keep only the new pines
+- 2026-12-30 `1255c7d` Fan the river out into the sea so that no waves cross its mouth
 - 2026-12-30 `3d531b7` Open the west of the valley to the sea, with a beach, cliffs, waves that are seen and heard, and the coast road Cornisa over the river mouth
 - 2026-12-30 `82a4929` Add a gravel road over the Puerto tunnel between Cumbre and Vado, and give the road tests a fixed map
 - 2026-12-30 `02e2d78` Add tunnels to the valley roads from a Blender modifier, in three finishes, with headlights and tail lights, a lower camera, an echo and the forest above, and wire the brake lamps of the 158s

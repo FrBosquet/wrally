@@ -25,7 +25,15 @@ test('Valley roads follow driving height and meet across junctions and tiles',()
       assert.ok(mesh instanceof Mesh)
       names.add(mesh.name)
       mesh.geometry.addEventListener('dispose',()=>released++)
-      if(mesh.name==='Road markings') continue
+      if(mesh.name==='Road markings') {
+        // Dust gathers by the edge, so the paint has to know how far away it is.
+        const p = mesh.geometry.getAttribute('position'), lane = mesh.geometry.getAttribute('lane')
+        for(let i=0;i<p.count;i++) {
+          const inside = lane.getZ(i)-Math.abs(lane.getX(i))
+          assert.ok(inside>.1 && Math.abs(inside+net.at(p.getX(i),p.getZ(i)).asphalt)<.05,'Line '+inside)
+        }
+        continue
+      }
       if(mesh.name==='Road yard') {
         // Just over the terrain, and out of sight below the roads.
         const p = mesh.geometry.getAttribute('position')

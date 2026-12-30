@@ -11,7 +11,9 @@ export const beam = {place:{value:new T.Vector3()},way:{value:new T.Vector3(0,0,
 
 // The surfaces of a tunnel. Each vertex says in `day` how much daylight it gets.
 export function buried<M extends T.MeshLambertMaterial>(material:M) {
-  material.onBeforeCompile = shader=>{
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey()
+  material.onBeforeCompile = (shader,renderer)=>{
+    before.call(material,shader,renderer)
     Object.assign(shader.uniforms,{lampPlace:beam.place,lampWay:beam.way,lampPower:beam.power})
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>',`#include <common>
@@ -43,7 +45,7 @@ export function buried<M extends T.MeshLambertMaterial>(material:M) {
         outgoingLight = outgoingLight*vDay+diffuseColor.rgb*(${gloom.toFixed(2)}*(1.-vDay)+shine*vec3(1.,.9,.7));
         #include <opaque_fragment>`)
   }
-  material.customProgramCacheKey = ()=>'tunnel'
+  material.customProgramCacheKey = ()=>'tunnel '+key
   return material
 }
 

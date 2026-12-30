@@ -41,5 +41,5 @@ export function valleySun(scene:T.Scene) {
     dirty = false
     return changed
   }
-  return {follow,refresh,setLongShadows}
+  return {direction,follow,refresh,setLongShadows}
 }

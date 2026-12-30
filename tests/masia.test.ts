@@ -142,13 +142,15 @@ test('a rotated farm path reaches the verge without painting a curved road',asyn
     {id:'bend',from:'a',to:'b',width:6,surface:'asphalt',via:[[11,-4],[11,4]]}
   ]})
   const group=new Group(), ground=new Mesh(new PlaneGeometry(40,40).rotateX(-Math.PI/2))
-  const release=farmPath({x:0,z:0,angle:Math.PI/2,width:6,seed:54},network)(group,[ground])
+  const path=farmPath({x:0,z:0,angle:Math.PI/2,width:6,seed:54},network), release=path(group,[ground])
   const mesh=group.children[0]
   assert.ok(mesh instanceof Mesh)
   const {data,width,height}=mesh.material.map.image
   let reachesVerge=false
   for(let j=0;j<height;j++) for(let i=0;i<width;i++){
     if(!data[4*(j*width+i)+3]) continue
+    // Grass leaves the painted track free, except for its ragged edge.
+    if(data[4*(j*width+i)+3]>150) assert.ok(path.room((j+.5)*speck-1,6-(i+.5)*speck)<.75)
     const {road}=network.at((j+.5)*speck-1,6-(i+.5)*speck)
     assert.ok(road>0)
     if(road<.3) reachesVerge=true

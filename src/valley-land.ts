@@ -4,21 +4,22 @@ import { farmPath } from './farm-path.ts'
 import { buildings, canopy, nearBuilding, farmProps } from './valley-scenery.ts'
 import { roadBuilder, tunnelRoad } from './road-mesh.ts'
 import type { Network } from './road-network.ts'
-import { speckledTexture } from './surfaces.ts'
+import { meadowMaterial, rockMaterial, vergeMaterial } from './ground-paint.ts'
 import * as T from 'three'
-import { createEarthworks, type Earthworks } from './earthworks.ts'
+import { createEarthworks, lip, type Earthworks } from './earthworks.ts'
 import { createBridges } from './bridges.ts'
 import { createTunnels } from './tunnels.ts'
 import { tunnelGeometry } from './tunnel-mesh.ts'
 import { buried, shade } from './tunnel-light.ts'
 import { bridgeGeometry, bridgeMaterials } from './bridge-mesh.ts'
-import { groundMeshes, vergeMaterial } from './valley-ground.ts'
+import { groundMeshes, shade as groundShade } from './valley-ground.ts'
 import { arms, hit, push, type Contact, type Obstacle } from './contact.ts'
 import { dt, type Car } from './simulation.ts'
 import { yardLogs } from './yards.ts'
 import { grade } from './valley-relief.ts'
 import { covers, damp, shoreline, surf, waterLevel, lakes as valleyLakes, rivers as valleyRivers, type Lake } from './water.ts'
 import { createRivers, type River } from './river.ts'
+import { grassField } from './grass-field.ts'
 import { waterView, wetGround } from './water-view.ts'
 
 export const size = 300, radius = 2, limit = (radius+.5)*size
@@ -105,12 +106,10 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
     (x,z,margin)=>works.touches(x,z,margin) || wet(x,z))
   // Shared resources live for the entire world. Each tile owns its terrain
   // buffers, instance attributes and collision list.
-  const grass = speckledTexture('hills')
-  grass.repeat.set(size/30,size/30)
-  const land = new T.MeshLambertMaterial({map:grass,vertexColors:true,flatShading:true})
-  const verge = wetGround(vergeMaterial(land),lakes,true)
+  const land = meadowMaterial()
+  const verge = wetGround(vergeMaterial(lip),lakes,true)
   wetGround(land,lakes)
-  const stone = new T.MeshLambertMaterial({color:0x857867,flatShading:true})
+  const stone = rockMaterial()
   const boulder = new T.DodecahedronGeometry(1)
   const timber = [0x6f4c30,0xc09a68,0xc09a68].map(color=>new T.MeshLambertMaterial({color,flatShading:true}))
   const trunk = new T.CylinderGeometry(1,1,1,7)
@@ -139,6 +138,26 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
     return mesh
   }
   const paths = network ? buildings.flatMap(b=>b.entrance ? [farmPath(b.entrance,network)] : []) : []
+  const nearPaths = paths.map((path,k)=>({path,...buildings.filter(b=>b.entrance)[k].entrance!}))
+  const field = grassField(scene,{
+    height,
+    shade:(x,z,tint)=>groundShade(x,z,terrain(x,z),!!network,tint),
+    // Neither on the slopes beside a road, nor in the water, the mud or the sand.
+    room(x,z) {
+      if(Math.max(Math.abs(x),Math.abs(z))>limit-3) return -1
+      let room = network ? network.at(x,z).clearance : Math.min(9,...(lap?.road ?? []).map(p=>Math.hypot(p.x-x,p.z-z)-4.5))
+      if(room<=-1.5) return room
+      if(network && (nearBuilding(x,z) || works.touches(x,z,-.6*lip)) || wet(x,z)) return -1.5
+      if(rivers.courses.length && (rivers.mud(x,z,height(x,z))?.bare ?? -1)>0) return -1.5
+      for(const {path,x:px,z:pz} of nearPaths) if(Math.abs(px-x)<60 && Math.abs(pz-z)<60) room = Math.min(room,path.room(x,z))
+      return Math.min(room,2)
+    },
+    // Never bald, but thinner under the pines, on the heights and here and there.
+    thick(x,z) {
+      const wave = .5+.25*Math.sin(x*.11+1.7*Math.sin(z*.05))+.25*Math.sin(z*.13+1.3*Math.sin(x*.07))
+      return (.62+.38*wave)*(network ? 1-.45*canopy(x,z) : 1)*(1-.6*T.MathUtils.smoothstep(terrain(x,z),14,40))
+    }
+  })
   const buildRoads = network && roadBuilder(network,height,size,works.along)
   // A bridge can span several tiles, so it belongs to none of them.
   const masonry = bridgeMaterials()
@@ -243,6 +262,7 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
     // Budget one speculative build per frame, even when moving diagonally.
     if(next) active.set(next.id,build(next))
     for(const tile of active.values()) tile.grove.update(car)
+    field.update(car)
     // The haze hides the sea from the rest of the valley.
     view.sheets.forEach((sheet,k)=>{ sheet.visible = k>=lakes.length || covers(lakes[k],car.x,car.z,345) })
     for(const mesh of spans) {
@@ -314,5 +334,5 @@ export function createLand(scene:T.Scene,network?:Network,assets=foliageAssets()
       }
     }
   }
-  return {active,update,resolve,forest,works,rivers,bridges,tunnels,water,flow,barren,ripple:view.update,breakers:view.breakers}
+  return {active,update,resolve,forest,field,works,rivers,bridges,tunnels,water,flow,barren,ripple:view.update,breakers:view.breakers}
 }

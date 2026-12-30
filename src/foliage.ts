@@ -167,7 +167,7 @@ export function foliageAssets(models?:T.Object3D) {
     if(!(mesh instanceof T.Mesh)) throw new Error('Missing pine variant '+n)
     return foliageUV(mesh.geometry,.13,true)
   })
-  return {focus,bark,pines,distant,bush:foliageUV(scrub(),.2),leaves:new T.MeshLambertMaterial(foliage),
+  return {focus,bark,pines,bush:foliageUV(scrub(),.2),leaves:new T.MeshLambertMaterial(foliage),
     grass:grassTuft(),straw:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})}
 }
 export type Foliage = ReturnType<typeof foliageAssets>

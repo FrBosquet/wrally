@@ -1,7 +1,6 @@
 import * as T from 'three'
 import { canopy } from './valley-scenery.ts'
 import { lip } from './earthworks.ts'
-import { speck } from './surfaces.ts'
 import type { Earthworks } from './earthworks.ts'
 import type { Rivers } from './river.ts'
 
@@ -10,59 +9,16 @@ type Point = {x:number,z:number}
 const cells = 100, parts = 3 // terrain cells along a tile, and finer ones per cell at a cutting or a hollow in a road
 export const sink = .045 // the roads lie this far above the ground
 
-const green = new T.Color(0x899858), straw = new T.Color(0xc5ac69), stone = new T.Color(0x877363)
-const earth = new T.Color(0xb98a58), rock = new T.Color(0x94765c)
-function shade(x:number,z:number,y:number,forest:boolean,tint:T.Color) {
+const green = new T.Color(0x8d8b5a), straw = new T.Color(0xb6986a), stone = new T.Color(0x877363)
+const litter = new T.Color(0x8d6f45), earth = new T.Color(0xb98a58), rock = new T.Color(0x94765c)
+export function shade(x:number,z:number,y:number,forest:boolean,tint:T.Color) {
   tint.copy(green).lerp(straw,.44+.24*Math.sin(x*.046+z*.031)+.18*Math.cos(z*.083))
-  if(forest) tint.multiplyScalar(1-.48*canopy(x,z))
+  if(forest) {
+    // Dry needles cover the ground under the pines.
+    const cover = canopy(x,z)
+    tint.lerp(litter,.45*cover).multiplyScalar(1-.42*cover)
+  }
   return tint.lerp(stone,T.MathUtils.smoothstep(y,12,39))
-}
-
-// Random values for a square, and smooth patches between them.
-export const noise = `
-  float speck(vec2 p) {
-    p = fract(p*vec2(.1031,.1137));
-    p += dot(p,p.yx+33.33);
-    return fract((p.x+p.y)*p.x*7.13);
-  }
-  float patches(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    f *= f*(3.-2.*f);
-    return mix(mix(speck(i),speck(i+vec2(1.,0.)),f.x),mix(speck(i+vec2(0.,1.)),speck(i+1.),f.x),f.y)-.5;
-  }`
-
-// Grass gives way to bare earth in ragged patches, decided for each pixel. The
-// `soil` of a vertex is the colour of its earth and how far inside the slope it is.
-export function vergeMaterial(land:T.MeshLambertMaterial) {
-  const material = land.clone()
-  // Facets would draw a saw edge along the rounded top of a slope.
-  material.flatShading = false
-  material.onBeforeCompile = shader=>{
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>',`#include <common>
-        attribute vec4 soil;
-        varying vec4 vSoil;
-        varying vec2 vPlace;`)
-      .replace('#include <begin_vertex>',`#include <begin_vertex>
-        vSoil = soil;
-        vPlace = (modelMatrix*vec4(position,1.)).xz;`)
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>',`#include <common>
-        varying vec4 vSoil;
-        varying vec2 vPlace;
-        ${noise}`)
-      .replace('#include <color_fragment>',`
-        // Decide square by square on the grid of the texture, until they are too
-        // small to see.
-        vec2 square = floor(vPlace/${speck});
-        float far = smoothstep(.35,1.,length(fwidth(vPlace))/${speck});
-        vec2 place = mix((square+.5)*${speck},vPlace,far);
-        float ragged = 1.1*patches(place*.55)+.8*patches(place*1.7+9.)+.45*patches(place*5.3+4.);
-        float barren = smoothstep(-.22,.22,vSoil.w-${lip.toFixed(2)}+ragged);
-        barren = mix(step(.04+.92*speck(square+.5),barren),barren,far);
-        diffuseColor.rgb *= mix(vColor.rgb,vSoil.rgb,barren);`)
-  }
-  return material
 }
 
 class Surface {

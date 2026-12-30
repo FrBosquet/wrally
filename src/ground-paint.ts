@@ -1,0 +1,297 @@
+import * as T from 'three'
+import { hash } from './pine-model.ts'
+import { speck } from './surfaces.ts'
+
+// The grounds of the valley are painted where they lie, square by square, so nothing
+// repeats and no picture is stored. A square is as large as those of the pine crowns.
+
+// Random values for a square, and smooth patches between them.
+const random = `
+  float speck(vec2 p) {
+    p = fract(p*vec2(.1031,.1137));
+    p += dot(p,p.yx+33.33);
+    return fract((p.x+p.y)*p.x*7.13);
+  }`
+export const noise = `${random}
+  float patches(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f *= f*(3.-2.*f);
+    return mix(mix(speck(i),speck(i+vec2(1.,0.)),f.x),mix(speck(i+vec2(0.,1.)),speck(i+1.),f.x),f.y)-.5;
+  }`
+
+// Squares double in size with the distance, so that they stay hard instead of
+// shimmering once they are smaller than a pixel. One size fades into the next.
+const squares = `
+  struct Grid {vec2 place; float size, fade, fine;};
+  Grid gridAt(vec2 p) {
+    vec2 across = dFdx(p), down = dFdy(p);
+    float level = max(0.,log2(1.6*sqrt(length(across)*length(down))/${speck}));
+    float size = ${speck}*exp2(floor(level));
+    return Grid((floor(p/size)+.5)*size,size,fract(level),1.-smoothstep(.7,1.7,level));
+  }
+  // Grain of one, two and four squares, softer the larger they have become.
+  float grainAt(vec2 p,float size,vec3 mixing) {
+    vec2 q = floor(p/size);
+    return (mixing.x*(speck(q+.5)-.5)+mixing.y*(speck(floor(q/2.)+7.5)-.5)+mixing.z*(speck(floor(q/4.)+3.5)-.5))
+      /(1.+.35*log2(size/${speck}));
+  }
+  float grain(vec2 p,Grid g,vec3 mixing) {
+    return mix(grainAt(p,g.size,mixing),grainAt(p,2.*g.size,mixing),smoothstep(.6,1.,g.fade));
+  }
+  // Loose stones of two by two squares: how much there is of one, and its light.
+  vec2 pebble(vec2 p,Grid g,float chance) {
+    vec2 q = floor(p/${speck}), cell = floor(q/4.), at = q-4.*cell;
+    if(g.fine<=0. || speck(cell+.5)>chance) return vec2(0.);
+    vec2 d = at-1.-floor(2.*vec2(speck(cell+7.3),speck(cell+3.1)));
+    float big = step(.55,speck(cell+5.7));
+    if(d.x>=0. && d.y<=0. && d.x<1.+big && d.y>-1.-big)
+      return vec2(g.fine,.72+.5*speck(cell+9.1)+(d.x<1. || d.y>-1. ? .16 : -.2)*big);
+    // Its shadow lies away from the sun.
+    return d.x>=1. && d.x<2.+big && d.y<0. && d.y>-2.-big ? vec2(.55*g.fine,.3) : vec2(0.);
+  }`
+
+// The grounds ask for up to a dozen patches at each pixel of most of the screen, so
+// they read the random values from a table, four at once.
+const side = 256
+let table:T.DataTexture|undefined
+function randomTable() {
+  if(table) return table
+  const values = Uint8Array.from({length:side**2},(_,i)=>256*hash(i%side,Math.floor(i/side)))
+  table = new T.DataTexture(values,side,side,T.RedFormat)
+  table.wrapS = table.wrapT = T.RepeatWrapping
+  table.magFilter = table.minFilter = T.LinearFilter
+  table.needsUpdate = true
+  return table
+}
+const common = `${random}
+  uniform sampler2D randomTable;
+  float patches(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    return texture2D(randomTable,(i+f*f*(3.-2.*f)+.5)/${side.toFixed(1)}).r-.5;
+  }`+squares
+
+// Meadow: blades and clumps, greener and drier patches, and bare spots with pebbles.
+const meadow = `
+  vec3 meadow(vec2 p,Grid g,vec3 tint) {
+    float tone = .86+grain(p,g,vec3(.27,.23,.19));
+    vec2 q = g.place;
+    float field = patches(q*.021)+.6*patches(q*.06+4.), clump = patches(q*.42)+.5*patches(q*1.3+9.);
+    // Long leaves lie in short strokes, each its own way.
+    vec2 stroke = floor(p/${speck}), tuft = floor(stroke/5.), turn = speck(tuft+2.5)>.5 ? stroke : stroke.yx;
+    float blade = speck(vec2(turn.x,floor(turn.y/4.+speck(vec2(turn.x,3.7))))+.5);
+    tone += g.fine*((blade>.86 ? .17 : 0.)-(blade<.12 ? .19 : 0.));
+    vec3 lush = tint*vec3(.8,.92,.64), dry = tint*vec3(1.12,1.,.74);
+    vec3 colour = mix(tint,field+.8*clump>0. ? lush : dry,min(1.,1.5*abs(field+.8*clump)));
+    float worn = smoothstep(.36,.62,patches(q*.23+31.)+.55*patches(q*.9+17.)+.3*(speck(floor(q/g.size)+.5)-.5));
+    colour = mix(colour,tint*vec3(1.16,.88,.68),.75*worn);
+    vec2 stone = pebble(p,g,.03+.16*worn);
+    colour = mix(colour*tone,vec3(.36,.33,.28)*stone.y,stone.x);
+    return colour;
+  }`
+
+// Bare earth: clods, streaks washed out by the rain and stones.
+const earth = `
+  vec3 soil(vec2 p,Grid g,vec3 tint) {
+    vec2 q = g.place;
+    float tone = .86+grain(p,g,vec3(.24,.2,.16))+.22*patches(q*.7)+.16*patches(q*2.3+5.);
+    vec2 stone = pebble(p,g,.13);
+    return mix(tint*tone,tint*vec3(.8,.92,1.05)*stone.y,stone.x);
+  }`
+
+type Shader = T.WebGLProgramParametersWithUniforms
+// `sampledDiffuseColor` is what the sand and the mud of the shore lie over.
+function paint(shader:Shader,functions:string,colour:string) {
+  shader.uniforms.randomTable = {value:randomTable()}
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>',`#include <common>
+      varying vec2 vPlace;`)
+    .replace('#include <begin_vertex>',`#include <begin_vertex>
+      vPlace = (modelMatrix*vec4(position,1.)).xz;`)
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>',`#include <common>
+      varying vec2 vPlace;
+      ${common}
+      ${functions}`)
+    .replace('#include <map_fragment>',`
+      Grid g = gridAt(vPlace);
+      vec4 sampledDiffuseColor = vec4(vec3(.86+grain(vPlace,g,vec3(.25,.22,.17))),1.);
+      ${colour}`)
+}
+
+export function meadowMaterial() {
+  const material = new T.MeshLambertMaterial({vertexColors:true,flatShading:true})
+  material.onBeforeCompile = shader=>{
+    paint(shader,meadow,'')
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb = meadow(vPlace,g,vColor.rgb);')
+  }
+  material.customProgramCacheKey = ()=>'meadow'
+  return material
+}
+
+// Grass gives way to bare earth in ragged patches, decided for each square. The
+// `soil` of a vertex is the colour of its earth and how far inside the slope it is.
+export function vergeMaterial(lip:number) {
+  const material = new T.MeshLambertMaterial({vertexColors:true})
+  material.onBeforeCompile = shader=>{
+    paint(shader,meadow+earth+'varying vec4 vSoil;','')
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>',`#include <common>
+        attribute vec4 soil;
+        varying vec4 vSoil;`)
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+        vSoil = soil;`)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>',`
+      float far = smoothstep(.35,1.,length(fwidth(vPlace))/${speck});
+      vec2 square = floor(vPlace/${speck}), place = mix((square+.5)*${speck},vPlace,far);
+      float ragged = 1.1*patches(place*.55)+.8*patches(place*1.7+9.)+.45*patches(place*5.3+4.);
+      float barren = smoothstep(-.22,.22,vSoil.w-${lip.toFixed(2)}+ragged);
+      barren = mix(step(.04+.92*speck(square+.5),barren),barren,far);
+      diffuseColor.rgb = barren<=0. ? meadow(vPlace,g,vColor.rgb) : barren>=1. ? soil(vPlace,g,vSoil.rgb)
+        : mix(meadow(vPlace,g,vColor.rgb),soil(vPlace,g,vSoil.rgb),barren);`)
+  }
+  material.customProgramCacheKey = ()=>'verge'
+  return material
+}
+
+// Roads. A \`lane\` says where a point lies on its road: metres from the axis, metres
+// along it, half its width, and how much of it is a road rather than a junction.
+// Dust and grit from the verge gather along the edge, over the tar and the paint alike.
+// The cleaner a surface, the farther in a stain has to reach before it shows there.
+const dust = `
+  float dust(vec2 p,Grid g,vec4 lane,float clean) {
+    vec2 q = g.place;
+    float side = lane.z-abs(lane.x)+clean;
+    float dusty = (1.-smoothstep(.1,.62,side+.55*patches(q*.8)+.35*patches(q*3.1)))*lane.w;
+    return mix(step(.05+.9*speck(floor(p/g.size)+4.5),dusty),dusty,1.-g.fine);
+  }`
+const asphalt = `
+  vec3 surface(vec2 p,Grid g,vec4 lane,vec3 tint) {
+    vec2 q = g.place;
+    float off = abs(lane.x), side = lane.z-off, on = lane.w;
+    float large = patches(q*.07)+.6*patches(q*.31+3.);
+    // Tyres polish two tracks in each direction, and oil darkens the middle.
+    float near = off-.5*lane.z, track = on*exp(-pow((abs(near)-.78)/.34,2.)), oil = on*exp(-pow(near/.3,2.));
+    float tone = .86+grain(p,g,vec3(.17,.12,.09)*(1.-.45*track))+.12*large+.09*track-.1*oil*(.6+patches(q*.5));
+    // Pale and dark chips in the tar.
+    float chip = speck(floor(p/${speck})+31.5);
+    tone += g.fine*(1.-.6*track)*(chip>.965 ? .34 : chip<.03 ? -.24 : 0.);
+    vec3 colour = tint*tone;
+    // Once every 300 m or so a stretch has been mended, with a seam of fresh tar around it.
+    float part = floor(lane.y/11.), pick = speck(vec2(part,lane.z+4.5));
+    if(on>.5 && pick>.966) {
+      float half_ = .7+1.1*speck(vec2(part,9.5)), length_ = 1.1+2.6*speck(vec2(part,2.5));
+      vec2 from = vec2(lane.x-(speck(vec2(part,6.5))-.5)*1.3*lane.z,mod(lane.y,11.)-5.5);
+      vec2 edge = abs(floor(from/g.size)*g.size)-vec2(half_,length_);
+      float out_ = max(edge.x,edge.y);
+      if(out_<0. && side>.25) colour = tint*(.74+.6*(tone-.86));
+      if(abs(out_)<.55*max(g.size,${(1.5*speck).toFixed(4)}) && side>.25) colour = mix(colour,tint*.42,.85*g.fine+.15);
+    }
+    // Cracks wander where the road is older.
+    float crack = abs(patches(q*.62+11.)+.42*patches(q*1.9)+.2*patches(q*5.1));
+    float old = smoothstep(.02,.22,patches(q*.052+21.)+.12*patches(q*.4));
+    if(crack<.017*old) colour = mix(colour,tint*.38,.8*g.fine);
+    return mix(colour,vec3(.42,.33,.22)*tone,.6*dust(p,g,lane,0.));
+  }`
+// The white lines wear off in squares, more in some stretches, and the tar shows through.
+const markings = `
+  vec3 surface(vec2 p,Grid g,vec4 lane,vec3 tint) {
+    float tone = .9+grain(p,g,vec3(.12,.08,.06));
+    float worn = .06+.3*smoothstep(.05,.4,patches(g.place*.35+15.));
+    worn = mix(step(speck(floor(p/g.size)+8.5),worn),worn,1.-g.fine);
+    vec3 colour = mix(tint*tone,vec3(.09,.09,.1)*tone,.7*worn);
+    // Only the large stains cross the line, and some white is left under them, so that
+    // it still shows the way through a bend.
+    return mix(colour,vec3(.42,.33,.22)*tone,.8*dust(p,g,lane,.12));
+  }`
+const dirt = `
+  vec3 surface(vec2 p,Grid g,vec4 lane,vec3 tint) {
+    vec2 q = g.place;
+    float on = lane.w, sway = .22*patches(vec2(lane.y*.09,lane.z)), off = abs(lane.x-sway);
+    float side = lane.z-abs(lane.x);
+    // Wheels press two ruts and push the stones to the crown and to the edges.
+    float rut = on*exp(-pow((off-.8+.1*patches(q*.7))/.3,2.));
+    float crown = on*(1.-smoothstep(.28,.6,off)), loose = mix(.6,clamp(crown+smoothstep(1.3,2.,off),0.,1.),on);
+    float damp = smoothstep(.1,.42,patches(q*.11+7.)+.5*patches(q*.45));
+    float sandy = smoothstep(.12,.45,patches(q*.17+40.)+.45*patches(q*.8+2.));
+    float tone = .86+grain(p,g,vec3(.22,.18,.14)*(1.-.5*rut))+.13*patches(q*1.1)-.13*rut;
+    // The rain runs along the ruts.
+    tone += .16*rut*patches(vec2(lane.x*7.,lane.y*.8));
+    vec3 colour = mix(tint,tint*vec3(1.13,1.12,1.06),sandy);
+    colour = mix(colour,tint*vec3(.7,.66,.64),.7*damp*(.45+.55*rut));
+    colour *= tone;
+    // Grass holds on along the crown, in places.
+    float green = crown*smoothstep(.02,.3,patches(q*.13+60.)+.5*patches(q*.9+8.));
+    if(speck(floor(p/g.size)+12.5)<.75*green) colour = mix(colour,vec3(.27,.255,.11)*(.8+.7*(tone-.6)),.85);
+    vec2 stone = pebble(p,g,.05+.4*loose+.12*smoothstep(.8,0.,side));
+    return mix(colour,mix(tint,vec3(.36,.32,.27),.45)*stone.y,stone.x);
+  }`
+
+const surfaces = {asphalt:dust+asphalt,dirt,markings:dust+markings}
+export function roadMaterial(kind:keyof typeof surfaces,color:number) {
+  const material = new T.MeshLambertMaterial({color})
+  material.onBeforeCompile = shader=>{
+    paint(shader,'varying vec4 vLane;'+surfaces[kind],'diffuseColor.rgb = surface(vPlace,g,vLane,diffuseColor.rgb);')
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>',`#include <common>
+        attribute vec4 lane;
+        varying vec4 vLane;`)
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+        vLane = lane;`)
+  }
+  material.customProgramCacheKey = ()=>'road '+kind
+  return material
+}
+
+// Boulders of worn granite: beds and cracks, pale lichen, and moss on top. Each face
+// is painted on its own plane, in the same squares.
+export function rockMaterial() {
+  const material = new T.MeshLambertMaterial({color:0x9a8f80,flatShading:true})
+  material.onBeforeCompile = shader=>{
+    shader.uniforms.randomTable = {value:randomTable()}
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>',`#include <common>
+        varying vec3 vSpot, vLocal;
+        varying float vTall, vOwn;`)
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+        vec4 spot = vec4(position,1.);
+        vOwn = 0.;
+        #ifdef USE_INSTANCING
+          spot = instanceMatrix*spot;
+          vOwn = fract(instanceMatrix[3].x*.37+instanceMatrix[3].z*.73);
+        #endif
+        vLocal = spot.xyz;
+        #ifdef USE_INSTANCING
+          vLocal -= instanceMatrix[3].xyz;
+        #endif
+        vTall = position.y;
+        vSpot = (modelMatrix*spot).xyz;`)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>',`#include <common>
+        varying vec3 vSpot, vLocal;
+        varying float vTall, vOwn;
+        ${common}`)
+      .replace('#include <map_fragment>',`
+        vec3 face = normalize(cross(dFdx(vLocal),dFdy(vLocal)));
+        // Level rows of squares on every face, whichever way it looks.
+        vec3 level = abs(face.y)>.97 ? vec3(1.,0.,0.) : normalize(vec3(face.z,0.,-face.x));
+        vec2 p = vec2(dot(vLocal,level),dot(vLocal,cross(face,level)))+vOwn*40.+floor(face.xz*3.+.5);
+        Grid g = gridAt(p);
+        vec2 q = g.place;
+        vec3 stone = diffuseColor.rgb*mix(vec3(.92,.96,1.04),vec3(1.1,1.,.88),vOwn);
+        float tone = .84+grain(p,g,vec3(.2,.2,.18))+.3*patches(q*.9)+.16*patches(q*2.7+6.);
+        // Beds that lean a little, each with its own shade.
+        float bed = vSpot.y+.18*vSpot.x+.3*patches(q*.6);
+        tone += .14*(speck(vec2(floor(bed*2.6),vOwn*50.))-.5);
+        float crack = abs(patches(q*.8+3.)+.45*patches(q*2.2)+.2*patches(q*5.7));
+        tone *= crack<.022 ? .5 : 1.;
+        stone *= tone;
+        float lichen = patches(q*1.5+20.)+.5*patches(q*4.1);
+        if(lichen>.34) stone = mix(stone,(vOwn>.5 ? vec3(.52,.47,.27) : vec3(.5,.52,.44))*tone,.6);
+        // The sun never dries the top of the moss, and the foot is damp and dark.
+        float moss = smoothstep(.3,.62,abs(face.y))*smoothstep(-.1,.75,vTall)+.8*patches(q*1.1+50.)+.5*patches(q*3.3);
+        if(moss>.95) stone = mix(stone,vec3(.17,.2,.07)*(.6+.7*tone),.85);
+        diffuseColor.rgb = stone*mix(.62,1.,smoothstep(-.55,.25,vTall+.3*patches(q*1.4)));`)
+  }
+  material.customProgramCacheKey = ()=>'boulder'
+  return material
+}
