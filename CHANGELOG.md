@@ -1,4 +1,5 @@
-- 2026-12-30 Add a pnpm lockfile
+- 2026-12-30 Add the dev server launch configuration for Claude Code
+- 2026-12-30 `8fb3cd4` Add a pnpm lockfile
 - 2026-12-30 `9df6f94` Add the open world study with an editable Blender reference of the coast and its export scripts
 - 2026-12-30 `dbbe53f` Add the raw generated images behind the concepts
 - 2026-12-30 `d6603ee` Add the car and architecture concept images with an inventory of pending buildings
